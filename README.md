@@ -102,6 +102,13 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v15.4: the stride
+
+| Area | What changed |
+|---|---|
+| **Runners were moonwalking** | The cause of "players running the wrong way" was inside the player figure. The head faces right (cap brim right, ear on the left), but the running legs were drawn striding left: lead leg with the raised knee on the left, push-off leg on the right. Every runner's legs ran backwards relative to their head. v15.1 to v15.3 fixed which way whole figures faced, which made the heads right and left the legs backwards. Found by looking at runners at 2× zoom; whole-field contact sheets are too small to show it. |
+| **The fix** | The stride now matches the head, and the arms pump opposite the legs with the elbows forward instead of crossing the chest. Runners heading at or away from the camera jog front-on with alternating knee lifts. Every runner has a bounce in their stride. Fielders breaking on the ball, the man covering second and the first baseman getting to the bag all face where they run. |
+
 ## v15.3: lefties, the shift, plays at the plate, replays
 
 | Area | What changed |

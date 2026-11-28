@@ -260,9 +260,12 @@ var UW = globalThis.UW = globalThis.UW || {};
     const PI = Math.PI;
     switch (pose) {
       case 'crouch': return { L: [-1.25, .35], R: [1.25, -.35], la: [.5, 1.5], ra: [-.5, -1.5] };
-      case 'run': case 'brawl': { const q = Math.sin(k * 12); const legs = { L: [.75 * q, .75 * q + .9 * Math.max(0, -q)], R: [-.75 * q, -.75 * q + .9 * Math.max(0, q)] };
+      // side-on: the lead leg (knee up) reaches toward +x, the way the head and cap brim face
+      case 'run': case 'brawl': { const q = Math.sin(k * 12); const legs = { L: [-.75 * q, -.75 * q - .9 * Math.max(0, -q)], R: [.75 * q, .75 * q - .9 * Math.max(0, q)] };
         if (pose === 'brawl') return Object.assign(legs, { la: [-1.7 + Math.sin(k * 9) * 1.1, -1.2 + Math.cos(k * 8)], ra: [1.7 + Math.cos(k * 8) * 1.1, 1.2 + Math.sin(k * 9)] });
-        return Object.assign(legs, { la: [-.7 * q - .15, -.7 * q + 1.3], ra: [.7 * q + .15, .7 * q - 1.3] }); }
+        return Object.assign(legs, { la: [.6 * q, .6 * q + .9], ra: [-.6 * q, -.6 * q + .9] }); } // arms pump opposite the legs, elbows bent forward
+      // toward or away from the camera: knees lift in turn, arms pump
+      case 'jog': { const q = Math.sin(k * 12); return { L: [-.14, -.14 + .7 * Math.max(0, q)], R: [.14, .14 - .7 * Math.max(0, -q)], la: [-.2 - .3 * q, .8], ra: [.2 - .3 * q, -.8] }; }
       case 'windup': return { L: [-1.7 * k, .25 * k], R: [.1, .03], la: [PI - .35 - .25 * k, PI + .25], ra: [PI + .35 + .25 * k, PI - .25] };
       case 'throw': return { L: [-.65, -.15], R: [.55, .95], la: [-.95, -1.7], ra: [lerp(PI + .5, -.55, k), lerp(PI + .9, -.2, k)] };
       case 'thumb': { const j = Math.sin(clamp(k, 0, 1) * PI) * .6; return { L: [-.15, -.05], R: [.15, .05], la: [-.35, .95], ra: [PI + .35 + j, PI + .95 + j] }; }
@@ -276,8 +279,10 @@ var UW = globalThis.UW = globalThis.UW || {};
   function player(c, x, y, s, color, pose, k, opts) {
     opts = opts || {};
     const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16';
+    if (pose === 'run' && opts.jog) pose = 'jog';
     const A = poseAngles(pose, k);
     c.save(); c.translate(x, y); c.scale(s, s);
+    if (pose === 'run' || pose === 'jog') c.translate(0, -Math.abs(Math.sin(k * 12)) * 2.2); // the bounce in a stride
     const sh = opts.shadows || LIGHT.shadows;
     sh.forEach(dx => ellipse(c, dx * 14, 2, 18 + Math.abs(dx) * 10, 5, `rgba(0,0,0,${.26 / sh.length + .04})`));
     if (opts.lean) c.rotate(opts.lean);
@@ -451,9 +456,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     const live = st.hitT && t >= st.hitT && t - st.hitT < 1300, dir = st.hitKind === 'hr' ? -1 : 1;
     spots.forEach(([x, y, s], i) => {
       let px = x, pose = 'stand';
-      if (live) { const k = Math.min(1, (t - st.hitT) / 900); px = x + dir * (i ? -1 : 1) * 40 * ease(k) * (which === 'middle' ? 1 : .5); pose = 'run'; }
+      let face = {};
+      if (live) { const k = Math.min(1, (t - st.hitT) / 900); px = x + dir * (i ? -1 : 1) * 40 * ease(k) * (which === 'middle' ? 1 : .5); pose = k < 1 ? 'run' : 'stand'; if (k < 1) face = runFacing(dir * (i ? -1 : 1), 0); }
       else if (st.pitchT && t - st.pitchT < 700) pose = 'crouch';
-      player(c, px, y, s, K.jersey, pose === 'crouch' ? 'stand' : pose, secs, { back: true, cap: K.cap, trim: K.trim, stripes: K.stripes, glove: 'L', numColor: K.num, number: String(10 + i * 7 + (which === 'middle' ? 3 : 0)) });
+      player(c, px, y, s, K.jersey, pose === 'crouch' ? 'stand' : pose, secs, Object.assign({ back: true, cap: K.cap, trim: K.trim, stripes: K.stripes, glove: 'L', numColor: K.num, number: String(10 + i * 7 + (which === 'middle' ? 3 : 0)) }, face, pose === 'run' ? { back: false } : {}));
     });
   }
   // The home team's mascot does a bit between half-innings, after a home run, and in rallies
@@ -621,8 +627,8 @@ var UW = globalThis.UW = globalThis.UW || {};
         if (pose === 'run') o = runFacing(sx - H0[0], sy - H0[1]);
         if (play.close && ms > Tb + 330 && ms < Tb + 560) pose = 'throw';
         if (ground && isOut && ms > throwT - 60 && ms < throwT + 200) pose = 'throw';
-      } else if (pos === cover) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[2][0] + 8, kc); y = lerp(y, HB[2][1] - 2, kc); pose = kc < 1 ? 'run' : 'stand'; }
-      else if (pos === '1B' && (ground || kind === 'DP')) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[1][0] - 6, kc); y = lerp(y, HB[1][1] - 6, kc); pose = kc < 1 ? 'run' : 'stand'; }
+      } else if (pos === cover) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[2][0] + 8, kc); y = lerp(y, HB[2][1] - 2, kc); pose = kc < 1 ? 'run' : 'stand'; if (kc < 1) o = runFacing(HB[2][0] - H0[0], HB[2][1] - H0[1]); }
+      else if (pos === '1B' && (ground || kind === 'DP')) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[1][0] - 6, kc); y = lerp(y, HB[1][1] - 6, kc); pose = kc < 1 ? 'run' : 'stand'; if (kc < 1) o = runFacing(HB[1][0] - H0[0], HB[1][1] - H0[1]); }
       else if (ms < Tb && !INFIELD.has(pos)) pose = 'stand';
       player(c, x, y, depth(y), K.field.jersey, pose, secs, Object.assign({ cap: K.field.cap, trim: K.field.trim, stripes: K.field.stripes, glove: 'L', shadows: [0] }, o));
     });
@@ -792,8 +798,8 @@ var UW = globalThis.UW = globalThis.UW || {};
   // A runner faces where he's going: his back going away from the camera, his front coming
   // toward it, and side-on with a forward lean running across the screen.
   function runFacing(dx, dy) {
-    const away = dy < -25 && Math.abs(dy) > Math.abs(dx) * .9, toward = dy > 25 && Math.abs(dy) > Math.abs(dx) * .45;
-    return { back: away, flip: dx < 0, profile: !away && !toward, lean: Math.sign(dx || 1) * (away || toward ? .1 : .2) };
+    const away = dy < -25 && Math.abs(dy) > Math.abs(dx) * .9, toward = dy > 25 && Math.abs(dy) > Math.abs(dx) * .9;
+    return { back: away, flip: dx < 0, profile: !away && !toward, jog: away || toward, lean: Math.sign(dx || 1) * (away || toward ? .06 : .2) };
   }
   const hrPath = q => [lerp(P.plate[0], 140, q), lerp(P.plate[1] - 30, -30, q) - Math.sin(q * Math.PI) * 120];
 
