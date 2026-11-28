@@ -2,11 +2,13 @@
 
 *A sabermetrics simulator for antagonism.*
 
+**Play it: [https://willtran87.github.io/project-real-baseball/](https://willtran87.github.io/project-real-baseball/)**
+
 You're the GM of a bad baseball team. Your new coach has a theory: baseball's unwritten rules aren't etiquette, they're mechanics you can exploit. Research them, assign them to the right players, make the big calls during games, and stay ahead of a league that adapts to you, copies you, plays dirty back, and keeps rewriting its rulebook to stop you. Do it for as many seasons as the owner will put up with you.
 
 ## Running it
 
-Open `index.html` in a browser, or serve it with `node tools/serve.js` (http://localhost:8765; needed for art and audio packs). There's no build step. Saves live in `localStorage`; Settings → Saves can download a backup, and the last three autosaves of each slot can be restored.
+Play it online at https://willtran87.github.io/project-real-baseball/, open `index.html` in a browser, or serve it with `node tools/serve.js` (http://localhost:8765; needed for art and audio packs). There's no build step. Saves live in `localStorage`; Settings → Saves can download a backup, and the last three autosaves of each slot can be restored.
 
 - In game: `1`–`3` pick a decision, `Space` pauses, `S` steps, 🔈 toggles sound (off by default).
 - Three save slots, a daily challenge, league codes, the ladder, scenarios, a story campaign, careers and a Hall of GMs.
@@ -41,8 +43,9 @@ Also: `node tools/season.js` (plays a season through the UI and reports repetiti
 | `js/art.js`, `js/art2.js`, `js/art3.js` | Procedural SVG illustration; art packs (`art/`) |
 | `js/figure.js` | The broadcast's ballplayer figure (`UW.FIG`) |
 | `js/broadcast.js` | The canvas TV broadcast: the projected field, both cameras, plays, graphics |
-| `js/ui.js` | All screens |
+| `js/ui.js`, `js/ui-league.js` | The screens: title, office, plan, notebook and the live game; the League, Team and between-game screens |
 | `docs/` | `ART_DIRECTION.md`, `PLAYTEST.md`, `HOSTING.md`, `ART_BRIEF.md`, `AUDIO_SOURCES.md` |
+| `.github/workflows/` | `check` (fast checks on every push) and `pages` (publishes the game to GitHub Pages) |
 
 What changed, version by version: **[CHANGELOG.md](CHANGELOG.md)**.
 

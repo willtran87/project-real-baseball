@@ -98,7 +98,7 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 
 ## The ballpark and its people (v12)
 
-- **One hand:** every figure on the canvas has an ink outline under its color and halftone-dot shading, like the drawn illustrations. Never flat gray shading.
+- **Broadcast figures (since v16.1):** clean sports illustration rather than halftone: about 6½ heads tall, each part outlined in a darker shade of its own color, one soft shadow side matching the light. Never flat gray shading. The newspaper illustrations keep the two-tone halftone look.
 - **Who's on the field from CAM 1:** pitcher, catcher, umpire (masked), batter, on-deck hitter, the four infielders, two base coaches, runners, and sometimes the bullpen and the mascot. Outfielders only appear in CAM 3.
 - **Mascots** are original critters in the home team's color; they hold a sign, never speak.
 - **Type:** the condensed sans (`--f-cond`) is for numbers and labels in tight spaces (scoreboards, the tabloid, stat labels). It never sets body text.

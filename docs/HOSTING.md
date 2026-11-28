@@ -1,20 +1,22 @@
 # Putting Unwritten online
 
+The game is live at **https://willtran87.github.io/project-real-baseball/** (repository: https://github.com/willtran87/project-real-baseball). Every push to `main` republishes it.
+
 The game is plain static files (no server code, no build), so any static host works. The two
 easiest routes, both free:
 
 ## GitHub (recommended: backup, history, checks and hosting in one place)
 
-1. Create a **private** repository on GitHub (e.g. `unwritten`). Private repos can still publish Pages
-   on paid plans; on a free plan make the repo public or use itch.io below for the playable build.
+1. Create a repository on GitHub (this one is public: `project-real-baseball`). Pages on a private repository
+   needs a paid plan; itch.io below works either way.
 2. In this folder:
    ```
-   git remote add origin https://github.com/<your-name>/unwritten.git
+   git remote add origin https://github.com/<your-name>/project-real-baseball.git
    git push -u origin main
    ```
 3. Repository **Settings → Pages → Source: GitHub Actions**.
 4. The `pages` workflow (`.github/workflows/pages.yml`) publishes the game on every push to `main`:
-   `https://<your-name>.github.io/unwritten/`. It copies only the game files, not the tools.
+   `https://<your-name>.github.io/project-real-baseball/`. It copies only the game files, not the tools.
 5. The `check` workflow runs the fast checks (tests, CSS, lint) on every push. The browser checks
    still run locally with `npm run check`.
 

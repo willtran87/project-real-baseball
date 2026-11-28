@@ -6,8 +6,8 @@ infield, amateur-looking players) was found by a person looking, not by a check.
 
 ## Setting up a session
 
-1. Serve the game: `node tools/serve.js`, then open http://localhost:8765 (or share it on your
-   network). A fresh browser profile gives the true first-time experience.
+1. Send testers the live link, https://willtran87.github.io/project-real-baseball/, or serve it locally with `node tools/serve.js`
+   (http://localhost:8765). A fresh browser profile (or a private window) gives the true first-time experience.
 2. Ask the tester to think out loud. Don't explain anything up front; the game has to do that.
 3. Plan for about 30 minutes: the first season's opening series plus a few more games.
 

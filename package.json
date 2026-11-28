@@ -2,7 +2,9 @@
   "name": "unwritten",
   "version": "0.18.0",
   "private": true,
-  "description": "A sabermetrics simulator for antagonism. Open index.html to play.",
+  "description": "A sabermetrics simulator for antagonism: a baseball GM game about weaponizing the unwritten rules.",
+  "homepage": "https://willtran87.github.io/project-real-baseball/",
+  "repository": { "type": "git", "url": "https://github.com/willtran87/project-real-baseball.git" },
   "scripts": {
     "test": "node tools/test.js",
     "balance": "node tools/balance.js 100 full",

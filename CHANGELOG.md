@@ -4,6 +4,8 @@ Newest first. Balance tables from earlier versions are at the end.
 
 ## v18: from the second review
 
+Published at https://willtran87.github.io/project-real-baseball/ (https://github.com/willtran87/project-real-baseball).
+
 | Area | What changed |
 |---|---|
 | **Phones** | Game Plan's lineup and rotation are one card per player on a phone: name, ratings and archetype, then the rule slots side by side. Before, the rule slots were off-screen in a sideways-scrolling table. The farm table stacks the same way. The layout check now flags any control hidden in a sideways-scrolling box; it found the farm table's controls too. The series opener is a compact band on a phone, so the field stays in view. |
