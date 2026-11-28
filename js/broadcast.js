@@ -99,10 +99,20 @@ var UW = globalThis.UW = globalThis.UW || {};
       st.pitchT = t; st.hitT = t + 360; st.hitKind = isHit ? 'hit' : 'out'; st.swingT = t + 330; st.stop = { at: t + 360, dur: isHit ? 60 : 30 }; st.ptype = null;
       // cut to the high home camera to show the play
       const b0 = st.lastBat;
+      play.speed = b0 && b0.speed;
       play.shift = B.shifted(b0) ? (B.bats(b0) === 'L' ? 1 : -1) : 0; // in CAM 3, a righty's pull side is screen-left
       play.close = play.kind === '1B' && !!(play.bases && play.bases[1]) && !INFIELD.has(play.at); // the runner from second tries to score
       st.camNext = null;
-      st.cam = { kind: 'high', t: t + 520, until: t + B.playMs(play.kind, play.close), play };
+      st.cam = { kind: 'high', t: t + CUT, until: t + B.playMs(play.kind, play.close), play };
+      // in the center-field shot the ball leaves the bat toward where it's going (left field is screen right from out there)
+      const sp = SPOT[play.at] || SPOT.CF, gr = play.kind === 'GB' || play.kind === 'DP' || play.at === 'HOLE' || play.at === 'EYE';
+      st.hitTo = { x: 480 - (sp[0] - 480) * 1.1, y: gr ? 300 : play.kind === 'FB' ? 60 : 150, peak: gr ? 4 : play.kind === 'FB' ? 130 : play.kind === 'LO' ? 14 : 60, dur: 520 };
+      // the sounds of the play, on the timeline
+      (st.sfx || []).forEach(clearTimeout); st.sfx = [];
+      const TL = timeline(play), sfx = (name, ms) => { if (ms >= 0) st.sfx.push(setTimeout(() => UW.FX && UW.FX.play(name), CUT + ms)); };
+      if (TL.isOut || TL.ground) sfx('glove', TL.Tb);
+      if (TL.ground && TL.isOut) { sfx('glove', TL.callT); if (TL.two) sfx('glove', TL.throwT + TL.throwMs); }
+      if (play.close) { sfx('slide', TL.homeAt - 160); sfx('glove', TL.throwHome.at + TL.throwHome.dur); sfx('swell', TL.homeAt + 60); }
       // a double play gets a slow-motion replay of the turn at second
       if (play.kind === 'DP' && !play.fc && !lo()) {
         const at = st.cam.until + 150;
@@ -273,6 +283,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       case 'kick': { const e = Math.sin(clamp(k, 0, 1) * PI); return { L: [-.12, -.04], R: [.12 + 1.15 * e, .1 + .5 * e], la: [-.25, -.1], ra: [.25, .1] }; }
       case 'cheer': return { L: [-.2, -.05], R: [.2, .05], la: [PI + .45, PI + .3], ra: [PI - .45, PI - .3] };
       case 'slide': return { L: [.05, 0], R: [.35, .25], la: [PI + .3, PI + .2], ra: [.7, 1] };
+      case 'safe': { const e = ease(clamp(k, 0, 1)); return { L: [-.2, -.05], R: [.2, .05], la: [lerp(-.3, -1.62, e), lerp(-.2, -1.58, e)], ra: [lerp(.3, 1.62, e), lerp(.2, 1.58, e)] }; }
       default: return { L: [-.13, -.04], R: [.13, .04], la: [-.22, -.06], ra: [.22, .06] };
     }
   }
@@ -280,6 +291,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     opts = opts || {};
     const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16';
     if (pose === 'run' && opts.jog) pose = 'jog';
+    if (pose === 'run' && opts.profile) return sideRunner(c, x, y, s, color, k, opts);
     const A = poseAngles(pose, k);
     c.save(); c.translate(x, y); c.scale(s, s);
     if (pose === 'run' || pose === 'jog') c.translate(0, -Math.abs(Math.sin(k * 12)) * 2.2); // the bounce in a stride
@@ -342,6 +354,52 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
     if (opts.flushed) { c.fillStyle = `rgba(220,40,30,${opts.flushed})`; c.beginPath(); c.ellipse(0, ty - 9, 8, 9, 0, 0, Math.PI * 2); c.fill(); }
     c.restore();
+  }
+
+  // A runner drawn side-on, facing +x: profile head (nose, eye, ear, cap brim forward), a
+  // narrow torso, the far arm and leg behind the body in shade, a real running gait — lead knee
+  // up, trailing heel kicked toward the seat — and arms pumping opposite the legs.
+  function sideRunner(c, x, y, s, color, k, opts) {
+    const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16';
+    const q = Math.sin(k * 12);
+    c.save(); c.translate(x, y); c.scale(s, s);
+    const sh = opts.shadows || LIGHT.shadows;
+    sh.forEach(dx => ellipse(c, dx * 14, 2, 16 + Math.abs(dx) * 10, 5, `rgba(0,0,0,${.26 / sh.length + .04})`));
+    c.translate(0, -Math.abs(q) * 2.4);
+    if (opts.lean) c.rotate(opts.lean);
+    if (opts.flip) c.scale(-1, 1);
+    const ty = -54, hipY = -26;
+    const leg = (p, far) => {
+      const thigh = .8 * p, shin = p > 0 ? thigh - .55 * p : thigh - 1.5 * -p; // forward: knee up, shin down; back: heel kicked up
+      const [fx, fy, kx, ky] = limb(c, far ? 2 : -1, hipY, thigh, shin, 14, 13, far ? '#bdb6a6' : pants, far ? '#bdb6a6' : pants, 7);
+      line(c, lerp(kx, fx, .45), lerp(ky, fy, .45), fx, fy, sock, 6);
+      ellipse(c, fx + 2.5, fy + 1, 5, 2.6, '#16120e'); // the cleat, toe forward
+    };
+    const arm = (p, far) => {
+      const up = -.95 * p, fore = up + 1.45; // elbow bent ~90°, hand pumping forward
+      const [hx, hy] = limb(c, far ? 3 : 0, ty + 6, up, fore, 11, 10, far ? shadeOf(color) : color, far ? '#b8875f' : skin, 5.5);
+      ellipse(c, hx, hy, 2.6, 2.6, far ? '#b8875f' : skin);
+    };
+    arm(q, true); leg(-q, true); // far side, behind the body
+    // torso: narrow, chest forward
+    c.beginPath(); c.moveTo(-6, hipY + 4); c.lineTo(-7.5, ty + 2); c.quadraticCurveTo(0, ty - 7, 7.5, ty + 1); c.quadraticCurveTo(9, ty + 14, 6.5, hipY + 4); c.closePath();
+    c.fillStyle = color; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
+    if (opts.stripes) { c.save(); c.clip(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.2; for (let sx = -6; sx <= 7; sx += 4) { c.beginPath(); c.moveTo(sx, hipY + 4); c.lineTo(sx, ty - 6); c.stroke(); } c.restore(); }
+    rect(c, -6.5, hipY + 1, 13.5, 3, opts.trim || '#1f1b16');
+    leg(q, false); arm(-q, false); // near side, over the body
+    // head in profile
+    ellipse(c, 1.5, ty - 9, 8.4, 9.4, INK); ellipse(c, 1.5, ty - 9, 7.6, 8.6, skin);
+    ellipse(c, 8.6, ty - 7.5, 2.2, 1.8, skin); // nose
+    ellipse(c, 5, ty - 10, 1.1, 1.1, '#1f1b16'); // eye
+    ellipse(c, -1.5, ty - 8, 1.9, 2.6, '#c99572'); // ear
+    if (!opts.capless) { c.fillStyle = opts.cap || color; c.beginPath(); c.ellipse(1, ty - 13, 8.6, 6, 0, Math.PI, 0); c.fill(); rect(c, 4, ty - 14, 11, 3, opts.cap || color); }
+    else ellipse(c, 0, ty - 15, 7, 3.5, '#2a1f18');
+    c.restore();
+  }
+  function shadeOf(hex) { // a darker version of a #rrggbb colour, for limbs on the far side
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
+    const n = parseInt(m[1], 16), d = v => Math.round(v * .72);
+    return `rgb(${d(n >> 16)},${d((n >> 8) & 255)},${d(n & 255)})`;
   }
 
   // SVG → Image (cached): lets the canvas reuse the game's SVG faces and crests
@@ -567,9 +625,27 @@ var UW = globalThis.UW = globalThis.UW || {};
     else at = h % 2 ? 'RL' : 'LCg';
     return { kind, at, moveUp: has(/runners move up/), fc: has(/fielder's choice/) };
   };
+  // When each thing happens in a play (ms from the cut to CAM 3). The drawing, the umpires and
+  // the sounds all read this, so they agree. Runner speed comes from each player's speed rating.
+  const pace = v => 880 * (1.15 - clamp(v > 1 ? v : 50, 20, 99) / 100 * .3);
+  function timeline(play) {
+    const kind = play.kind, hit = kind === '1B' || kind === '2B' || kind === '3B';
+    const ground = kind === 'GB' || kind === 'DP' || (hit && (INFIELD.has(play.at) || play.at === 'HOLE' || play.at === 'EYE'));
+    const isOut = kind === 'GB' || kind === 'DP' || kind === 'FB' || kind === 'LO';
+    const Tb = kind === 'LO' ? 330 : kind === 'FB' ? (INFIELD.has(play.at) ? 950 : 1150) : ground ? (INFIELD.has(play.at) ? 560 : 760) : 820;
+    const throwT = Tb + 140, throwMs = 360, two = kind === 'DP' && !play.fc;
+    const callT = throwT + throwMs + (two ? throwMs + 160 : 0); // the ball reaches the bag that ends the play
+    const batOut = (kind === 'GB' || two) && ground;
+    const batPace = batOut ? Math.max(pace(play.speed), callT + 110 - 40) : pace(play.speed); // on a ground out he's a step late
+    const homeAt = play.close ? 120 + 2 * pace(play.bases && play.bases[1]) : 0;
+    const throwHome = play.close ? { at: Tb + 380, dur: Math.max(480, homeAt + 90 - (Tb + 380)) } : null;
+    const infieldHit = hit && INFIELD.has(play.at);
+    return { kind, hit, ground, isOut, Tb, throwT, throwMs, two, callT, batPace, homeAt, throwHome, infieldHit, firstAt: 40 + batPace };
+  }
   // how long CAM 3 stays on each kind of play (ms, from the cut)
   const PLAY_MS = { '1B': 1900, '2B': 2500, '3B': 3100, GB: 1750, DP: 2050, FB: 1900, LO: 1150 };
-  B.playMs = (kind, close) => (PLAY_MS[kind] || 1600) + 520 + (close ? 900 : 0);
+  B.playMs = (kind, close) => (PLAY_MS[kind] || 1600) + CUT + (close ? 900 : 0);
+  const CUT = 620; // contact at 360; the ball leaves the frame in the center-field shot, then the cut
   // a point along the base paths, from base `from` (0 = home) going `n` bases, k in 0..1
   function pathAt(from, n, k) {
     const d = clamp(k, 0, 1) * n, seg = Math.min(from + n - 1, from + Math.floor(d)), q = d - (seg - from);
@@ -604,16 +680,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     c.save(); c.translate(480, 392); rect(c, -4, -3, 8, 6, '#f3ecd9'); c.restore();
     const play = cam.play || { kind: '1B', at: 'CF', bases: [0, 0, 0] };
     const spot = SPOT[play.at] || SPOT.CF, who = spot[2], kind = play.kind;
-    const hit = kind === '1B' || kind === '2B' || kind === '3B';
-    const ground = kind === 'GB' || kind === 'DP' || (hit && (INFIELD.has(play.at) || play.at === 'HOLE' || play.at === 'EYE'));
-    // ball travel time, then what happens after it's fielded
-    const Tb = kind === 'LO' ? 330 : kind === 'FB' ? (INFIELD.has(play.at) ? 950 : 1150) : ground ? (INFIELD.has(play.at) ? 560 : 760) : 820;
+    const TL = timeline(play), { hit, ground, Tb, isOut, throwT, throwMs } = TL;
     const kb = clamp(ms / Tb, 0, 1);
-    const isOut = kind === 'GB' || kind === 'DP' || kind === 'FB' || kind === 'LO';
     // fielders: everyone at their spot; the one with the play goes to the ball; the shortstop or
     // second baseman covers second on a double play; the first baseman takes the throw
     const cover = kind === 'DP' ? (who === '2B' ? 'SS' : '2B') : null;
-    const throwT = Tb + 140, throwMs = 360;
     Object.keys(HF).forEach(pos => {
       if (pos === 'C' && who !== 'C' && !play.close) return; // behind the camera unless there's a play at the plate
       const H0 = [HF[pos][0] + (SHIFTX[pos] || 0) * (play.shift || 0), HF[pos][1]];
@@ -625,7 +696,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         pose = kf < 1 ? 'run' : 'stand';
         if (kind === 'LO' && pos !== 'CF' && ms < Tb + 200 && ms > Tb - 120) pose = 'slide';
         if (pose === 'run') o = runFacing(sx - H0[0], sy - H0[1]);
-        if (play.close && ms > Tb + 330 && ms < Tb + 560) pose = 'throw';
+        if (play.close && ms > TL.throwHome.at - 50 && ms < TL.throwHome.at + 180) pose = 'throw';
         if (ground && isOut && ms > throwT - 60 && ms < throwT + 200) pose = 'throw';
       } else if (pos === cover) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[2][0] + 8, kc); y = lerp(y, HB[2][1] - 2, kc); pose = kc < 1 ? 'run' : 'stand'; if (kc < 1) o = runFacing(HB[2][0] - H0[0], HB[2][1] - H0[1]); }
       else if (pos === '1B' && (ground || kind === 'DP')) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[1][0] - 6, kc); y = lerp(y, HB[1][1] - 6, kc); pose = kc < 1 ? 'run' : 'stand'; if (kc < 1) o = runFacing(HB[1][0] - H0[0], HB[1][1] - H0[1]); }
@@ -641,12 +712,18 @@ var UW = globalThis.UW = globalThis.UW || {};
       const base = i + 1;
       const n = hit ? Math.min(4 - base, kind === '1B' ? (base === 1 ? 1 : 2) : kind === '2B' ? (base === 1 ? 2 : 4 - base) : 4 - base)
         : (kind === 'DP' && base === 1) || (play.moveUp && (kind === 'GB' || kind === 'DP')) ? 1 : 0;
-      runners.push({ from: base, n, out: kind === 'DP' && base === 1 });
+      runners.push({ from: base, n, out: kind === 'DP' && base === 1, pace: pace(on) });
     });
-    runners.push({ from: 0, n: hit ? adv : 1, batter: true, stopAt: hit ? 1 : kind === 'GB' || kind === 'DP' ? 1 : .35 });
-    const perBase = 880;
+    runners.push({ from: 0, n: hit ? adv : 1, batter: true, stopAt: hit ? 1 : kind === 'GB' || kind === 'DP' ? 1 : .35, pace: TL.batPace });
+    // the umpires: at first, at second, and behind the plate on a play there
+    const ump = (ux, uy, pose, k0) => player(c, ux, uy, depth(uy), '#22262b', pose, k0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', shadows: [0] });
+    const firstCall = ground && isOut && !play.fc ? TL.callT : TL.infieldHit ? TL.firstAt + 30 : -1;
+    ump(652, 284, firstCall > 0 && ms > firstCall ? (TL.infieldHit ? 'safe' : 'thumb') : 'stand', firstCall > 0 ? (ms - firstCall) / 400 : 0);
+    const secondCall = kind === 'DP' ? throwT + throwMs : -1;
+    ump(528, 212, secondCall > 0 && ms > secondCall ? 'thumb' : 'stand', secondCall > 0 ? (ms - secondCall) / 400 : 0);
+    if (play.close) ump(430, 400, ms > TL.homeAt + 40 ? 'safe' : 'stand', (ms - TL.homeAt - 40) / 300);
     runners.forEach(R => {
-      const total = Math.max(1, R.n) * perBase, k = clamp((ms - (R.batter ? 40 : 120)) / total, 0, R.stopAt || 1);
+      const total = Math.max(1, R.n) * R.pace, k = clamp((ms - (R.batter ? 40 : 120)) / total, 0, R.stopAt || 1);
       const p = R.n ? pathAt(R.from, R.n, k) : HB[R.from].concat([0, 0]);
       const lead = R.n ? 0 : 14; // holding: a short lead
       const moving = R.n && k > 0 && k < (R.stopAt || 1);
@@ -664,7 +741,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     } else {
       const toSecond = [sx, sy, HB[2][0], HB[2][1], throwT];
       const legs = ground && isOut ? (kind === 'DP' ? (play.fc ? [toSecond] : [toSecond, [HB[2][0], HB[2][1], HB[1][0], HB[1][1], throwT + throwMs + 160]]) : [[sx, sy, HB[1][0], HB[1][1], throwT]])
-        : play.close ? [[sx, sy, HB[4][0] + 6, HB[4][1] - 6, Tb + 380, 760]] : hit ? [[sx, sy, 480, 262, Tb + 380]] : [];
+        : play.close ? [[sx, sy, HB[4][0] + 6, HB[4][1] - 6, TL.throwHome.at, TL.throwHome.dur]] : hit ? [[sx, sy, 480, 262, Tb + 380]] : [];
       bx = sx; by = sy - 10;
       legs.forEach(([x1, y1, x2, y2, at, dur]) => {
         if (ms >= at) { const q = clamp((ms - at) / (dur || throwMs), 0, 1); bx = lerp(x1, x2, q); by = lerp(y1, y2, q) - 10; lift = Math.sin(q * Math.PI) * 14; }
@@ -674,12 +751,12 @@ var UW = globalThis.UW = globalThis.UW || {};
     ellipse(c, bx, by - lift, 3.2 + lift / 60, 3.2 + lift / 60, '#fff');
     if (!ground && !isOut && ms > Tb - 40 && ms < Tb + 500) for (let i = 0; i < 3; i++) ellipse(c, sx + Math.sin(i * 2 + secs) * 10, sy + 2, 10 - i * 2, 3, 'rgba(190,150,105,.35)');
     // the call at the plate: the runner beats the throw
-    if (play.close && ms > 1900 && ms < 2800) {
+    if (play.close && ms > TL.homeAt + 40 && ms < TL.homeAt + 900) {
       c.font = '800 15px "IBM Plex Sans Condensed", sans-serif'; rect(c, HB[4][0] - 96, HB[4][1] - 74, 50, 20, 'rgba(12,20,14,.8)');
       c.fillStyle = '#ffd36b'; c.fillText('SAFE!', HB[4][0] - 90, HB[4][1] - 59);
     }
     // the call: at first, or at second on a fielder's choice
-    const two = kind === 'DP' && !play.fc, callAt = play.fc ? HB[2] : HB[1], callT = throwT + throwMs + (two ? throwMs + 160 : 0);
+    const two = TL.two, callAt = play.fc ? HB[2] : HB[1], callT = TL.callT;
     if (ground && isOut && ms > callT && ms < callT + 900) {
       c.font = '800 15px "IBM Plex Sans Condensed", sans-serif'; rect(c, callAt[0] + 18, callAt[1] - 66, two ? 62 : 40, 20, 'rgba(12,20,14,.8)');
       c.fillStyle = '#f6f1de'; c.fillText(two ? 'TWO!' : 'OUT', callAt[0] + 24, callAt[1] - 51);
@@ -1078,16 +1155,17 @@ var UW = globalThis.UW = globalThis.UW || {};
       grp('zone'); c.font = '700 9px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = '#f6f1de'; c.fillText(`${pt.name} · ${pt.mph}`, zx + zw + 6, zy + 9); grp('scene');
     }
     if (st.hitT && t >= st.hitT) {
-      const isHR = st.hitKind === 'hr', dur = isHR ? 1400 : 800;
+      const isHR = st.hitKind === 'hr', dur = isHR ? 1400 : st.hitTo ? st.hitTo.dur : 800;
       const hk = Math.min(1, (t - st.hitT) / dur);
-      const tx = isHR ? 140 : 680, tyy = isHR ? -30 : 210, peak = isHR ? 120 : 50;
+      const to = !isHR && st.hitTo || null;
+      const tx = isHR ? 140 : to ? to.x : 680, tyy = isHR ? -30 : to ? to.y : 210, peak = isHR ? 120 : to ? to.peak : 50;
       const at = q => [lerp(P.plate[0], tx, q), lerp(P.plate[1] - 30, tyy, q) - Math.sin(q * Math.PI) * peak];
       const rr = q => lerp(2.6, isHR ? 1.2 : 5, q);
       // ground shadow runs out toward where the ball comes down
       ellipse(c, lerp(P.plate[0], tx, hk), lerp(P.plate[1] + 2, isHR ? 150 : 214, hk), rr(hk) * 1.4, rr(hk) * .5, 'rgba(0,0,0,.25)');
       for (let j = 6; j >= 1; j--) { const q = Math.max(0, hk - j * .025), p = at(q); ellipse(c, p[0], p[1], rr(q) * (1 - j * .1), rr(q) * (1 - j * .1), `rgba(255,255,255,${.35 - j * .05})`); }
       const p = at(hk); ellipse(c, p[0], p[1], rr(hk), rr(hk), '#ffffff');
-      if (hk >= 1) { if (!isHR) for (let i = 0; i < 14; i++) st.chalk.push({ x: tx, y: 212, vx: (Math.random() - .5) * 2.4, vy: -Math.random() * 1.6, life: 1 }); st.hitT = 0; }
+      if (hk >= 1) { st.hitTo = null; if (!isHR) for (let i = 0; i < 14; i++) st.chalk.push({ x: tx, y: Math.max(160, tyy), vx: (Math.random() - .5) * 2.4, vy: -Math.random() * 1.6, life: 1 }); st.hitT = 0; }
     }
     // particles
     const part = (arr, fn) => arr.filter(p => { fn(p); return p.life > 0; });

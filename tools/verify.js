@@ -37,8 +37,8 @@ const resolve = page => page.evaluate(() => { let g = 0; while (document.querySe
   await click(page, '[data-act="new"]'); await click(page, '[data-act="closeModal"]'); await resolve(page);
 
   // 1. Sound: every effect builds and starts an audio graph without errors
-  const snd = await page.evaluate(async () => { const names = ['crack', 'roar', 'boo', 'kazoo', 'whistle', 'thud', 'chime', 'ding', 'organ', 'groan', 'stinger', 'tension', 'gavel', 'type', 'swell', 'sting']; const before = window.__audio.started; let err = null; for (const n of names) { try { UW.FX.play(n); } catch (e) { err = n + ': ' + e.message; } } await new Promise(r => setTimeout(r, 300)); return { started: window.__audio.started - before, err, n: names.length }; });
-  check('Sound: all 16 effects start audio', snd.started >= snd.n && !snd.err, `${snd.started} sources started${snd.err ? ', error ' + snd.err : ''}`);
+  const snd = await page.evaluate(async () => { const names = ['crack', 'roar', 'boo', 'kazoo', 'whistle', 'thud', 'chime', 'ding', 'organ', 'groan', 'stinger', 'tension', 'gavel', 'type', 'swell', 'sting', 'glove', 'slide']; const before = window.__audio.started; let err = null; for (const n of names) { try { UW.FX.play(n); } catch (e) { err = n + ': ' + e.message; } } await new Promise(r => setTimeout(r, 300)); return { started: window.__audio.started - before, err, n: names.length }; });
+  check('Sound: all 18 effects start audio', snd.started >= snd.n && !snd.err, `${snd.started} sources started${snd.err ? ', error ' + snd.err : ''}`);
 
   // 2. Lineup card: tap one name, then another slot
   await resolve(page); await resolve(page);

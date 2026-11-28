@@ -102,6 +102,16 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v15.5: runners, umpires, the sound of a play
+
+| Area | What changed |
+|---|---|
+| **Side-on runner** | Runners crossing the screen use a figure drawn side-on: a profile head (nose, eye, ear, cap brim forward), a narrow torso, the far arm and leg shaded behind the body, the lead knee up, the trailing heel kicked toward the seat, and arms pumping with bent elbows. Runners heading straight at or away from the camera keep the front and back figures. |
+| **The ball off the bat** | In the center-field shot the ball now streaks toward where the play goes: a grounder skips toward the camera, a fly climbs, and left field is screen right. The cut to the camera behind home comes a beat later (620 ms), so you see it. |
+| **Run speed** | Runners move at a pace set by their speed rating (about ±12% from average). Ground outs still look right: the throw beats the batter by a step whatever his speed. On a close play the throw home is timed so the runner just beats it. |
+| **Umpires** | A first-base umpire, a second-base umpire, and the plate umpire on a play at home. They signal the call: thumb up and pump for an out, arms spread for safe, including on infield hits. |
+| **Sound** | New glove pop and slide sounds. A play now sounds like one: the pop when the ball is fielded and again at the bag, both outs of a double play, and on a play at the plate the slide, the catch and a crowd swell on "SAFE!". The timing for drawing, umpires and sound comes from one shared timeline, so they always agree. |
+
 ## v15.4: the stride
 
 | Area | What changed |

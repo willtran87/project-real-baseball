@@ -78,6 +78,19 @@ var UW = globalThis.UW = globalThis.UW || {};
     chime() { const t = ctx.currentTime; [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, t + i * 0.08, 0.3, 0.12)); },
     ding() { const t = ctx.currentTime; tone('triangle', 1319, t, 0.25, 0.12); tone('triangle', 1760, t + 0.09, 0.3, 0.1); },
     organ() { const t = ctx.currentTime; [392, 523, 659, 784, 659, 784].forEach((f, i) => tone('square', f, t + i * 0.13, 0.12, 0.07)); },
+    // a ball into a glove: a short, dull pop
+    glove() {
+      const t = ctx.currentTime, n = noise(0.05), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = 'lowpass'; f.frequency.value = 1400; env(g, t, 0.001, 0.5, 0.005, 0.04);
+      n.connect(f); f.connect(g); g.connect(ctx.destination); n.start(t);
+      const o = tone('sine', 170, t, 0.07, 0.35); o.frequency.exponentialRampToValueAtTime(90, t + 0.07);
+    },
+    // a runner sliding into a base: a dirt hiss that falls away
+    slide() {
+      const t = ctx.currentTime, n = noise(0.45), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = 'bandpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(700, t + 0.4); f.Q.value = 0.8; env(g, t, 0.02, 0.22, 0.12, 0.3);
+      n.connect(f); f.connect(g); g.connect(ctx.destination); n.start(t);
+    },
     groan() { const t = ctx.currentTime; const o = tone('sawtooth', 220, t, 0.7, 0.06); o.frequency.linearRampToValueAtTime(140, t + 0.7); }
   };
   FX.play = name => {
