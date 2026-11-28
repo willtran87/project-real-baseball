@@ -663,7 +663,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 // expansion, saves, hall of GMs, daily challenge
 // ===========================================================================
 (function () {
-  const { clamp, pick, randint, chance, money, shuffle } = UW.util;
+  const { clamp, pick, chance, shuffle } = UW.util;
   const fix2 = x => +x.toFixed(2);
   UW.hooks.newSeason = UW.hooks.newSeason || [];
 
@@ -714,8 +714,53 @@ var UW = globalThis.UW = globalThis.UW || {};
   const SAVE = 'unwritten-save-v2';
   UW.slot = 1;
   const keyOf = n => (n > 1 ? `${SAVE}-s${n}` : SAVE);
-  UW.save = S => { try { localStorage.setItem(keyOf(UW.slot), JSON.stringify(S)); } catch (e) { /* ignore */ } };
-  UW.load = n => { try { const s = localStorage.getItem(keyOf(n || UW.slot)); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
+  // Text inside a save is shown on screen. Saves can come from anywhere (a pasted code, a backup
+  // file, a hand-edited browser), so whatever is loaded keeps only the game's own harmless markup.
+  const TAG_OK = /^<\/?(b|i|em|strong|u|s|span)( class="[\w -]*")?>$|^<br ?\/?>$/i;
+  UW.cleanText = t => String(t).replace(/<[^>]*>?/g, tag => (TAG_OK.test(tag) ? tag : ''));
+  UW.cleanSave = (o, depth) => {
+    depth = depth || 0;
+    if (depth > 14 || o === null || typeof o !== 'object') return o;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'string') { if (v.indexOf('<') >= 0) o[k] = UW.cleanText(v); }
+      else if (v && typeof v === 'object') UW.cleanSave(v, depth + 1);
+    }
+    if (depth === 0 && typeof o.teamName === 'string') o.teamName = o.teamName.replace(/[<>&"]/g, '').slice(0, 32) || 'Port Hollis Dirtbags';
+    return o;
+  };
+  // The last three autosaves of each slot are kept (rotated once per game day), in case a bug or a bad
+  // import needs undoing: Settings → Saves.
+  const lastDay = {};
+  UW.save = S => {
+    try {
+      const key = keyOf(UW.slot), stamp = `${S.season || 1}:${S.day}`;
+      if (lastDay[key] === undefined) { try { const p = JSON.parse(localStorage.getItem(key) || 'null'); lastDay[key] = p ? `${p.season || 1}:${p.day}` : stamp; } catch (e) { lastDay[key] = stamp; } }
+      if (lastDay[key] !== stamp) {
+        const prev = localStorage.getItem(key);
+        if (prev) {
+          let ring = []; try { ring = JSON.parse(localStorage.getItem(key + '-bk') || '[]'); } catch (e) { /* ignore */ }
+          const [se, dy] = lastDay[key].split(':');
+          ring.unshift({ at: Date.now(), label: `Season ${se} · after game ${+dy}`, data: prev });
+          try { localStorage.setItem(key + '-bk', JSON.stringify(ring.slice(0, 3))); } catch (e) { /* storage full: keep going without */ }
+        }
+        lastDay[key] = stamp;
+      }
+      localStorage.setItem(key, JSON.stringify(S));
+    } catch (e) { /* ignore */ }
+  };
+  UW.autosaves = n => { try { return JSON.parse(localStorage.getItem(keyOf(n || UW.slot) + '-bk') || '[]').map((b, i) => ({ i, at: b.at, label: b.label })); } catch (e) { return []; } };
+  UW.restoreAutosave = (n, i) => {
+    try {
+      const key = keyOf(n), ring = JSON.parse(localStorage.getItem(key + '-bk') || '[]'), b = ring[i];
+      if (!b) return false;
+      const cur = localStorage.getItem(key);
+      ring.splice(i, 1); if (cur) ring.unshift({ at: Date.now(), label: 'Before restoring', data: cur }); // a restore can itself be undone
+      localStorage.setItem(key + '-bk', JSON.stringify(ring.slice(0, 3)));
+      localStorage.setItem(key, b.data); delete lastDay[key]; return true;
+    } catch (e) { return false; }
+  };
+  UW.load = n => { try { const s = localStorage.getItem(keyOf(n || UW.slot)); return s ? UW.cleanSave(JSON.parse(s)) : null; } catch (e) { return null; } };
   UW.clearSave = n => { try { localStorage.removeItem(keyOf(n || UW.slot)); } catch (e) { /* ignore */ } };
   UW.listSaves = () => [1, 2, 3].map(n => ({ n, S: UW.load(n) }));
   const HALL = 'unwritten-hall';
@@ -934,7 +979,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 // playtest log, first-session setup, playoff race
 // ===========================================================================
 (function () {
-  const { clamp, pick, randint, chance, money } = UW.util;
+  const { clamp, pick, chance } = UW.util;
   const fix2 = x => +x.toFixed(2);
 
   // Make upgrades a real tradeoff against re-signing your stars
@@ -1107,7 +1152,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     const sp = UW.nextStarter(S);
     sp.scouted = true; const top = UW.notableTags(sp)[0]; if (top && !sp.known.includes(top)) sp.known.push(top);
     S.identity = null; S.crisisDone = false; S.archRival = null;
-    S.events.unshift({ type: 'identity', ctx: {} });
+    // v17: one decision before the first pitch. "Who are we?" waits until you've seen a game.
+    S.identityAfter = 1;
   });
   UW.hooks.newSeason.push(S => {
     S.crisisDone = false;
@@ -1117,6 +1163,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   UW.hooks.afterGame.push((S, g, rep) => {
     const tg = UW.totalGames(S);
+    if (S.identityAfter && tg >= S.identityAfter && !S.identity && !S.events.some(e => e.type === 'identity')) { S.events.unshift({ type: 'identity', ctx: {} }); S.identityAfter = 0; }
     // midseason crisis
     if (S.phase === 'office' && !S.crisisDone && S.day >= Math.floor(tg * 0.55)) {
       S.crisisDone = true;

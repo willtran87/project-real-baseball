@@ -12,7 +12,7 @@ const css = fs.readFileSync(FILE, 'utf8');
 
 // tokenize into rules with their context; comments are kept as-is
 const rules = []; // { start, end, ctx, sel, bodyStart, bodyEnd }
-let i = 0, ctx = [], depth = 0;
+let i = 0, ctx = [];
 const stack = [];
 while (i < css.length) {
   if (css.startsWith('/*', i)) { i = css.indexOf('*/', i) + 2; continue; }

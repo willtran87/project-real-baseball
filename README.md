@@ -102,6 +102,29 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v17: from the review
+
+Built from the comprehensive review (overall grade B). Items that need people or assets (playtesters, recorded audio, hand-drawn art) now have the hooks and guides to drop straight in.
+
+| Area | What changed |
+|---|---|
+| **Onboarding** | A first-time player sees one **Play ball** button (Villains, 30 games, General Manager). Everything else is under "More ways to play". Returning players get the daily challenge and league codes after 5 games, and the ladder and scenarios after a season; nothing is locked. The first morning holds one decision (the press conference). "Who are we?" comes after game 1, the first series-prep card with series 2, and the first ire spike explains itself. |
+| **Balance** | "General Manager" is now a real difficulty: your roster starts 3 points of contact and stuff below the league. Engaged play: 47% wins, 63% playoffs (was 55% / 83%). Default kit, never changed: 18% playoffs. Brawls are about 5× as common (any hit batter may charge, more likely with a grudge or a rivalry; Ice Men and Villains never do), so about 4 a season for an engaged player. "Why you lost" now names over-aggression ("they drilled your hitters 3 times…"). |
+| **A decision every inning** | The **pressure point**: when you come up against a pitcher already at 55+ ire, lean on him (+14 ire, +3 heat, he may throw at somebody), stay the course, or let him stew (−10 ire, −3 heat, your dugout settles). At most once an inning, three a game. |
+| **Rule cards** | The 18 rule dropdowns on Game Plan are now cards: tap a rule, then a slot (or drag it there on a computer). Tap a filled slot to clear it. Keyboard and screen-reader friendly. |
+| **Readability** | Rule effects and in-game rule lines use the body font; the marker font is kept for flavor. High and low ratings carry ▲/▼ as well as colour. |
+| **Front Office** | Tonight's matchup comes first; the desk illustration moves below. |
+| **Phones** | In broadcast view the broadcast goes first and stays pinned while the rest scrolls. |
+| **Broadcast** | A pitch cam: the center-field shot eases in about 12% while the pitcher works and back out on contact, smoothed so rapid pitches don't pump. Graphics wait their turn: the series opener, then the ace's card, then the batter's name. |
+| **Play-by-play** | About 2.5× the lines (147 checked against the play reader, 0 misread), plus extra pools late in close games and for your hitters against a rattled pitcher. Still exactly one random draw per line, so replays and balance are unchanged. |
+| **Security** | Saves are cleaned whenever they're loaded (pasted codes, backup files, hand-edited storage): only the game's own formatting tags survive, and the team name is plain text. Five unescaped team-name spots are fixed. The last three autosaves of each slot are kept (Settings → Saves), and restoring one is itself undoable. |
+| **Code health** | ESLint is set up and part of `npm run check` (undefined names, shadowed names, fall-through, dead code). It found a real bug: every extras decision (showdowns, rain calls) fell through into another case and silently cost 0.5 morale. Also removed: 18 unused variables, 2 dead functions, and 18 shadowed names, some of them confusing. The player figure moved from broadcast.js into **js/figure.js** (`UW.FIG`). ui.js is not split yet (see below). |
+| **Checks** | `tools/live.js` plays real games: runner dots must stay on the base paths in the Manager view, and every ball in play the play-by-play describes must reach the play camera and be understood. Frame cost is the middle of three runs. `npm run check` is 8 steps. |
+| **Drop-in assets** | **Player sprites:** `art/pack.json` → `players` replaces broadcast figures pose by pose, with optional jersey masks for team colours (see art/README.md). **Audio:** `audio/pack.json` replaces synthesized sounds with recordings (alternate takes, per-sound volume, a looping crowd bed; see audio/README.md). Both tested with throwaway files. |
+| **Playtesting** | `docs/PLAYTEST.md`: how to run a session, what to watch for, and the questions to ask. |
+
+Not done: splitting ui.js (2,100 lines) by screen. Its screens share a lot of state, so it's a careful refactor of its own, best done as a separate step with the live and UI checks as a safety net.
+
 ## v16.1: polish
 
 | Area | What changed |

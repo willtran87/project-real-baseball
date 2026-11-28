@@ -6,11 +6,8 @@ var UW = globalThis.UW = globalThis.UW || {};
   const ART = UW.ART = {};
   let uid = 0;
   const id = p => `${p}${++uid}`;
-  const INK = '#1f1b16', PAPER = '#f4f2ec';
+  const INK = '#1f1b16';
 
-  // Halftone dot pattern defs (dark and light screens)
-  const halftone = (k, dark) => `<pattern id="${k}" width="${dark ? 4 : 5}" height="${dark ? 4 : 5}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <circle cx="2" cy="2" r="${dark ? 1.55 : 1}" fill="${INK}"/></pattern>`;
 
   // ---------------------------------------------------------------------------
   // Rule icons (flat, single color — drawn on the colored card header)
@@ -45,19 +42,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   // Halftone newspaper "photos"
   // ---------------------------------------------------------------------------
-  const figure = (x, y, s, opts) => {
-    // a simple ballplayer silhouette; opts.arm: 'up' | 'swing' | 'point' | 'down'; opts.cap
-    s = s || 1;
-    const arm = { up: `M${x} ${y - 30 * s} L${x + 14 * s} ${y - 52 * s}`, swing: `M${x} ${y - 30 * s} L${x + 22 * s} ${y - 34 * s}`, point: `M${x} ${y - 30 * s} L${x + 24 * s} ${y - 40 * s}`, down: `M${x} ${y - 30 * s} L${x + 8 * s} ${y - 10 * s}`, fist: `M${x} ${y - 30 * s} L${x + 18 * s} ${y - 44 * s}` }[opts.arm || 'down'];
-    return `<g>
-      <path d="M${x - 10 * s} ${y} L${x - 4 * s} ${y - 22 * s} L${x + 4 * s} ${y - 22 * s} L${x + 10 * s} ${y}" stroke="${INK}" stroke-width="${6 * s}" fill="none" stroke-linecap="round"/>
-      <path d="M${x - 9 * s} ${y - 22 * s} L${x - 8 * s} ${y - 44 * s} Q${x} ${y - 50 * s} ${x + 8 * s} ${y - 44 * s} L${x + 9 * s} ${y - 22 * s} Z" fill="url(#${opts.fill})" stroke="${INK}" stroke-width="2"/>
-      <path d="${arm}" stroke="${INK}" stroke-width="${5 * s}" stroke-linecap="round"/>
-      <path d="M${x} ${y - 30 * s} L${x - 14 * s} ${y - 16 * s}" stroke="${INK}" stroke-width="${5 * s}" stroke-linecap="round"/>
-      <circle cx="${x}" cy="${y - 56 * s}" r="${8 * s}" fill="url(#${opts.fill})" stroke="${INK}" stroke-width="2"/>
-      <path d="M${x - 9 * s} ${y - 58 * s} Q${x} ${y - 70 * s} ${x + 9 * s} ${y - 58 * s} L${x + 15 * s} ${y - 57 * s}" fill="${INK}" stroke="${INK}" stroke-width="2"/>
-    </g>`;
-  };
+
   // (newspaper photos: see art2.js)
   ART.photoFor = (events, rep) => {
     const has = t => (events || []).some(e => e.type === t);

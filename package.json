@@ -1,6 +1,6 @@
 {
   "name": "unwritten",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "description": "A sabermetrics simulator for antagonism. Open index.html to play.",
   "scripts": {
@@ -15,9 +15,13 @@
     "check": "node tools/check.js",
     "check:quick": "node tools/check.js --quick",
     "season": "node tools/season.js",
-    "verify": "node tools/verify.js"
+    "verify": "node tools/verify.js",
+    "lint": "eslint .",
+    "live": "node tools/live.js"
   },
   "devDependencies": {
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
     "playwright": "^1.65.1"
   }
 }

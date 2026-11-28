@@ -109,7 +109,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // =========================================================================
   UW.DIFF = {
     rookie:    { name: 'Rookie', contact: 4, stuff: 3, heat: 0.8, desc: 'Your hitters +4 contact, pitchers +3 stuff, heat −20%.' },
-    gm:        { name: 'General Manager', contact: 0, stuff: 0, heat: 1, desc: 'As designed.' },
+    gm:        { name: 'General Manager', contact: -3, stuff: -3, heat: 1, desc: 'The intended challenge: your roster starts a little worse than the league. Your notebook makes up the difference.' },
     nightmare: { name: "Commissioner's Nightmare", contact: -6, stuff: -5, heat: 1.35, desc: 'Much weaker roster, heat +35%, a less patient owner.' }
   };
   const diffOf = S => UW.DIFF[S.difficulty] || UW.DIFF.gm;
@@ -693,7 +693,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // --- plate appearance probabilities --------------------------------------
   const ZERO = { bb: 0, k: 0, hit: 0, hr: 0, hbp: 0 };
-  const BAL = UW.BAL = { knee: 15, past: .4, earlyIre: 50, early: 2.0 }; // tuned with tools/balance.js (learner ~53% wins, villain ~49%)
+  const BAL = UW.BAL = { knee: 15, past: .4, earlyIre: 50, early: 2.0, brawl: .1 }; // tuned with tools/balance.js
   function probs(c, pw, sp, stuff, ctl, comp, m) {
     // a composed pitcher (75+) suffers nothing; past 30 points of rattling, returns diminish (v15 balance)
     const wx = Math.max(0, 75 - comp), wildX = wx <= BAL.knee ? wx : BAL.knee + (wx - BAL.knee) * BAL.past;
@@ -843,7 +843,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         return slide ? 'grounds into a fielder\'s choice — but the hard slide breaks up two' : 'grounds into a fielder\'s choice';
       }
       if (g.outs < 3) advanceAll(g, 1, null);
-      return pick(PBP.GB) + ', runners move up';
+      return pbp(g, 'GB') + ', runners move up';
     }
     g.outs++;
     if (kind === 'FB' && B[2] && g.outs < 3 && chance(0.55)) {
@@ -854,7 +854,15 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (B[2] && chance(0.5)) { runScores(g, B[2]); B[2] = null; }
       if (B[1] && !B[2]) { B[2] = B[1]; B[1] = null; }
     }
-    return pick(PBP[kind]);
+    return pbp(g, kind);
+  }
+  // A line for an outcome: the situation can widen the pool (late and close; or your hitter against a
+  // rattled pitcher). Still exactly one random draw, so replays and balance are unchanged.
+  function pbp(g, res) {
+    let pool = PBP[res];
+    if (g.inning >= 8 && Math.abs(g.score.us - g.score.them) <= 2 && UW.PBP_LATE && UW.PBP_LATE[res]) pool = pool.concat(UW.PBP_LATE[res]);
+    if (weBat(g) && g.oppP && g.oppP.comp < 35 && UW.PBP_RATTLED && UW.PBP_RATTLED[res]) pool = pool.concat(UW.PBP_RATTLED[res]);
+    return pick(pool);
   }
 
   // --- pitcher changes ------------------------------------------------------
@@ -996,6 +1004,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         break;
       default:
         if (UW.moments[kind]) UW.moments[kind](g, o, ctx);
+        break; // (v17: this used to fall through into 'error' and cost 0.5 morale on every showdown, rain call…)
       case 'error':
         if (o === 'rub') {
           if (g.active.has('chorus')) { fire(g, 'chorus', null); addTilt(g, 5 * wall(g)); }
@@ -1021,7 +1030,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // Moments checked before our plate appearance. Return true if paused.
   function preMoments(g) {
-    const P = g.oppP, S = g.S;
+    const P = g.oppP;
     const bat = g.lineup[g.li % 9];
     if (P.ire >= 58 && !P.edgeAsked) {
       P.edgeAsked = true;
@@ -1131,8 +1140,12 @@ var UW = globalThis.UW = globalThis.UW || {};
       log(g, 'rule', `${bat.name} blows a kiss to the mound and jogs to first. The Villain absorbs it.`);
       S.villainy = clamp(S.villainy + 2, 0, 100);
     }
-    // Hotheads don't wait for permission
-    if (bat.arch === 'hothead' && g.cool <= 0 && !g.brawled && chance(0.45)) return brawl(g, bat, false);
+    // Hotheads don't wait for permission; anyone else might not either, if it's personal (v17: brawls
+    // were ~1 a season; the theme's payoff should be a real risk). Ice Men and Villains never charge.
+    if (g.cool <= 0 && !g.brawled && bat.arch !== 'iceman' && bat.arch !== 'villain') {
+      const odds = bat.arch === 'hothead' ? 0.45 : BAL.brawl + Math.min(2, grudge) * 0.06 + (g.O.rivalry || 0) / 100 * 0.1;
+      if (chance(odds)) return brawl(g, bat, false);
+    }
     let tossed = false;
     if (g.warned) {
       log(g, 'big', `${g.ump.name} had warned both benches. ${P.name} is EJECTED.`);
@@ -1347,7 +1360,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     g.eventFrac = frac;
     switch (res) {
       case 'BB':
-        bat.stats.bb++; forceAdvance(g, bat); reach(g, bat, frac); text = pick(PBP.BB);
+        bat.stats.bb++; forceAdvance(g, bat); reach(g, bat, frac); text = pbp(g, 'BB');
         log(g, 'pbp', `${bat.name} ${text}.${frac >= 0.3 ? ' <i class="mal">(rattled)</i>' : ''}`);
         g.eventFrac = 0;
         if (g.active.has('chorus') && chance(0.6)) { fire(g, 'chorus', null, { ire: 4 }); addTilt(g, 3 * wall(g)); }
@@ -1355,7 +1368,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       case 'HBP':
         forceAdvance(g, bat); reach(g, bat, frac); log(g, 'pbp', `${bat.name} is hit by a pitch.`); g.eventFrac = 0; return;
       case 'K':
-        g.eventFrac = 0; bat.stats.k++; g.outs++; log(g, 'pbp', `${bat.name} ${pick(PBP.K)}.`);
+        g.eventFrac = 0; bat.stats.k++; g.outs++; log(g, 'pbp', `${bat.name} ${pbp(g, 'K')}.`);
         if (g.hitRun && g.bases[0] && g.outs < 3 && chance(0.45)) { log(g, 'pbp', `${g.bases[0].name} was running on the hit-and-run — thrown out at second.`); g.credit.delete(g.bases[0]); g.bases[0] = null; g.outs++; }
         return;
       case '1B': case '2B': case '3B': case 'HR':
@@ -1367,7 +1380,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         if (res === 'HR') { bat.stats.hr++; advanceAll(g, 4, null, 'HR'); }
         g.eventFrac = 0;
         if (res !== 'HR') reach(g, bat, frac);
-        log(g, res === 'HR' ? 'hr' : 'pbp', `${bat.name} ${pick(PBP[res])}${frac >= 0.3 ? ' <i class="mal">(hanging pitch)</i>' : ''}`);
+        log(g, res === 'HR' ? 'hr' : 'pbp', `${bat.name} ${pbp(g, res)}${frac >= 0.3 ? ' <i class="mal">(hanging pitch)</i>' : ''}`);
         if (res === 'HR') {
           g.score.us++; g.halfRuns++; g.malice += frac;
           if (hasRule(g, bat, 'trot')) fire(g, 'trot', bat, { text: `${bat.name} begins the slowest trot of his career. A pitching change could happen in the time it takes.` });
@@ -1506,7 +1519,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     P.bf++;
     echoTick(g, res, 'them');
     switch (res) {
-      case 'BB': forceAdvance(g, bat); log(g, 'pbp', `${bat.name} ${pick(PBP.BB)}.`); break;
+      case 'BB': forceAdvance(g, bat); log(g, 'pbp', `${bat.name} ${pbp(g, 'BB')}.`); break;
       case 'HBP':
         forceAdvance(g, bat); addTilt(g, 8);
         log(g, 'warn', `${P.name} hits ${bat.name}. The ${g.T.name} dugout chirps back.`);
@@ -1520,18 +1533,18 @@ var UW = globalThis.UW = globalThis.UW || {};
         }
         break;
       case 'K':
-        g.outs++; log(g, 'pbp', `${bat.name} ${pick(PBP.K)}.`);
+        g.outs++; log(g, 'pbp', `${bat.name} ${pbp(g, 'K')}.`);
         if (sp && hasRule(g, sp, 'stare')) {
           fire(g, 'stare', sp, { quiet: !chance(0.4) });
           g.rattle = Math.min(0.07, g.rattle + (combo(g, 'message') ? 0.02 : 0.01));
           addTilt(g, 2);
         }
         break;
-      case '1B': single(g, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pick(PBP['1B'])}.`); break;
-      case '2B': double(g, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pick(PBP['2B'])}.`); break;
-      case '3B': advanceAll(g, 3, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pick(PBP['3B'])}.`); break;
+      case '1B': single(g, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pbp(g, '1B')}.`); break;
+      case '2B': double(g, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pbp(g, '2B')}.`); break;
+      case '3B': advanceAll(g, 3, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pbp(g, '3B')}.`); break;
       case 'HR':
-        advanceAll(g, 4, null); g.score.them++; g.halfRuns++; g.hits.them++; log(g, 'hrthem', `${bat.name} ${pick(PBP.HR)}`);
+        advanceAll(g, 4, null); g.score.them++; g.halfRuns++; g.hits.them++; log(g, 'hrthem', `${bat.name} ${pbp(g, 'HR')}`);
         if (useTactic(g, 'admire') && cf) {
           P.comp = clamp(P.comp - 8 * cf, 25, 100); addOurTilt(g, 6);
           log(g, 'warn', `${bat.name} stands and admires it. The ${g.T.name} learned that from somebody.`);
@@ -1771,6 +1784,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (hrThem >= 2) c.push([hrThem, `they hit ${hrThem} home runs — sometimes that's just baseball`]);
     if (g.events.some(e => e.type === 'injury' || e.type === 'brawl')) c.push([2, 'you lost a hitter to the chaos you started']);
     if (g.ourP.starter === false && g.ourP.bf > 0 && g.score.them >= 5) c.push([1, 'your bullpen couldn\'t hold it']);
+    // pushing too hard has costs the player should hear about
+    const drilled = g.events.filter(e => e.type === 'retaliation').length;
+    if (drilled >= 2) c.push([drilled + .5, `you pushed too hard: they drilled your hitters ${drilled} times, and every one let their pitcher blow off steam`]);
+    if (g.events.some(e => e.type === 'chased') && g.score.them > g.score.us && g.ireTotal >= 120) c.push([1.5, 'you chased their starter, and the fresh reliever hadn\'t heard any of it yet']);
     if (!c.length) {
       if (g.ireTotal < 20) return `Why you lost: you barely provoked anyone (${Math.round(g.ireTotal)} ire). They just out-played you.`;
       if (g.hits.them > g.hits.us) return `Why you lost: they out-hit you ${g.hits.them}-${g.hits.us}.`;

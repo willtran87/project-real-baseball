@@ -59,7 +59,8 @@ const MOMENTS = [
   await page.waitForTimeout(5200); // let the series-opener card finish
   const fps = await page.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(n / ((performance.now() - t0) / 1000)); }; requestAnimationFrame(f); }));
   console.log(`requestAnimationFrame: ${fps.toFixed(1)} fps${fps < 20 ? '  (throttled: try --headed)' : ''}`);
-  const ms = await page.evaluate(() => { UW.FX.reducedMotion = true; const t0 = performance.now(); UW.BCAST.audit = false; UW.BCAST.redraw(); const t1 = performance.now(); for (let i = 0; i < 30; i++) UW.BCAST.redraw(); const v = (performance.now() - t1) / 30; void t0; UW.FX.reducedMotion = false; return v; });
+  // the middle of three runs of 30: a single run varies by about a millisecond
+  const ms = await page.evaluate(() => { UW.FX.reducedMotion = true; UW.BCAST.audit = false; UW.BCAST.redraw(); const runs = []; for (let r = 0; r < 3; r++) { const t1 = performance.now(); for (let i = 0; i < 30; i++) UW.BCAST.redraw(); runs.push((performance.now() - t1) / 30); } UW.FX.reducedMotion = false; return runs.sort((a, b) => a - b)[1]; });
   console.log(`cost of one broadcast frame: ${ms.toFixed(2)} ms (budget ~4 ms)`);
   // every text draw is checked: off the canvas, or one overlay's text over another's
   await page.evaluate(() => { UW.BCAST.audit = true; });

@@ -93,9 +93,51 @@ var UW = globalThis.UW = globalThis.UW || {};
     },
     groan() { const t = ctx.currentTime; const o = tone('sawtooth', 220, t, 0.7, 0.06); o.frequency.linearRampToValueAtTime(140, t + 0.7); }
   };
+  // Audio packs (v17): put recordings in audio/ and list them in audio/pack.json. A listed sound
+  // replaces the synthesized one (several files = alternate takes, picked at random); "crowd" is a
+  // loop that replaces the noise bed under the game. Anything not listed stays synthesized.
+  const PACK = { raw: {}, buf: {}, vol: {} };
+  FX.audioPack = PACK;
+  FX.loadAudioPack = async () => {
+    if (typeof fetch !== 'function' || typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return 0;
+    try {
+      const r = await fetch('audio/pack.json', { cache: 'no-cache' });
+      if (!r.ok) return 0;
+      const pk = await r.json(); let n = 0;
+      for (const [name, v] of Object.entries(pk.sounds || {})) {
+        const files = (Array.isArray(v) ? v : [v]).filter(f => typeof f === 'string');
+        const bufs = await Promise.all(files.map(f => fetch('audio/' + f).then(x => (x.ok ? x.arrayBuffer() : null)).catch(() => null)));
+        PACK.raw[name] = bufs.filter(Boolean); n += PACK.raw[name].length;
+      }
+      Object.assign(PACK.vol, pk.volume || {});
+      return n;
+    } catch (e) { return 0; }
+  };
+  // recordings are decoded once the audio context exists (it needs a click or key first)
+  function decoded(name) {
+    if (PACK.buf[name]) return PACK.buf[name].length ? PACK.buf[name] : null;
+    const raw = PACK.raw[name];
+    if (!raw || !raw.length || !ctx) return null;
+    PACK.buf[name] = [];
+    raw.forEach(ab => { try { ctx.decodeAudioData(ab.slice(0), b => PACK.buf[name].push(b), () => {}); } catch (e) { /* skip a bad file */ } });
+    return null; // ready from the next time it plays
+  }
+  function playBuffer(name, loop) {
+    const bufs = decoded(name);
+    if (!bufs) return null;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = bufs[Math.floor(Math.random() * bufs.length)]; src.loop = !!loop;
+    g.gain.value = PACK.vol[name] !== undefined ? PACK.vol[name] : 1;
+    src.connect(g); g.connect(ctx.destination); src.start();
+    return { src, gain: g };
+  }
   FX.play = name => {
-    if (!FX.soundOn || !SOUNDS[name]) return;
-    try { if (ensure()) SOUNDS[name](); } catch (e) { /* audio is optional */ }
+    if (!FX.soundOn) return;
+    try {
+      if (!ensure()) return;
+      if (PACK.raw[name] && playBuffer(name)) return; // a recording, when the pack has one
+      if (SOUNDS[name]) SOUNDS[name]();
+    } catch (e) { /* audio is optional */ }
   };
 
   // ---------------------------------------------------------------------------
@@ -344,6 +386,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       return;
     }
     if (!ensure()) return;
+    if (!amb && PACK.raw.crowd) { const p = playBuffer('crowd', true); if (p) { p.gain.gain.value = 0.0001; amb = { src: p.src, gain: p.gain, last: 0, rec: true }; } }
     if (!amb) {
       const n = noise(4); n.loop = true;
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 650; f.Q.value = 0.4;
@@ -351,7 +394,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       n.connect(f); f.connect(gn); gn.connect(ctx.destination); n.start();
       amb = { src: n, gain: gn, last: 0 };
     }
-    const target = 0.015 + Math.min(1, level / 100) * 0.06;
+    const target = amb.rec ? (PACK.vol.crowd !== undefined ? PACK.vol.crowd : 1) * (0.25 + Math.min(1, level / 100) * 0.75) : 0.015 + Math.min(1, level / 100) * 0.06;
     amb.gain.gain.linearRampToValueAtTime(target, ctx.currentTime + 0.8);
     if (level >= 70 && amb.last < 70) FX.play('organ');
     amb.last = level;
@@ -405,7 +448,6 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   // Broadcast view: a canvas-drawn field with a pitch animation, crowd and banners
   // ---------------------------------------------------------------------------
-  const lerp = (a, b, t) => Math.round(a + (b - a) * t);
   // (the broadcast camera lives in broadcast.js)
   // ---------------------------------------------------------------------------
   // Music: a generative organ bed that follows the tension

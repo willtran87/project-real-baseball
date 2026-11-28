@@ -147,7 +147,7 @@ test('rule packs load, validate and register', () => {
 });
 
 test('4-team bracket: semifinal then final', () => {
-  let reachedFinal = false, champs = 0;
+  let reachedFinal = false;
   for (let k = 0; k < 25 && !reachedFinal; k++) {
     const S = UW.newState('T', 'villain', 'short', 'rookie');
     UW.RESEARCH.forEach(n => { S.rp = 99; UW.doResearch(S, n.id); });
@@ -156,7 +156,7 @@ test('4-team bracket: semifinal then final', () => {
     if (S.playoff) {
       assert(S.playoff.round >= 1 && S.playoff.seed >= 1 && S.playoff.seed <= 4, 'bad seed');
       if (S.playoff.round === 2) reachedFinal = true;
-      if (S.outcome === 'champion') champs++;
+
     }
   }
   assert(reachedFinal, 'never reached the final in 25 boosted seasons');
@@ -268,7 +268,7 @@ test('UI: a full season through the stubbed DOM', () => {
   let modalRoot = null;
   globalThis.document = { getElementById: id => (els[id] = els[id] || mk(id)), createElement: () => (modalRoot = modalRoot || mk('modal')), body: Object.assign(mk('body'), { appendChild() {} }), addEventListener() {} };
   globalThis.setTimeout = () => 1; globalThis.clearTimeout = () => {}; globalThis.setInterval = () => 1; globalThis.clearInterval = () => {}; globalThis.requestAnimationFrame = f => f(); globalThis.performance = globalThis.performance || { now: () => Date.now() };
-  require(JS('fx.js')); require(JS('art.js')); require(JS('art2.js')); require(JS('art3.js')); require(JS('broadcast.js')); require(JS('ui.js'));
+  require(JS('fx.js')); require(JS('art.js')); require(JS('art2.js')); require(JS('art3.js')); require(JS('figure.js')); require(JS('broadcast.js')); require(JS('ui.js'));
   const app = els.app;
   const click = (act, data) => app.handlers.click({ target: { closest: () => ({ dataset: Object.assign({ act }, data || {}), disabled: false, checked: false }) }, preventDefault() {} });
   const bad = h => { const m = h.match(/.{0,40}(undefined|NaN|\[object Object\]).{0,20}/); return m && m[0]; };

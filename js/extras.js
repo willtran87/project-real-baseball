@@ -5,9 +5,8 @@
 var UW = globalThis.UW = globalThis.UW || {};
 
 (function () {
-  const { clamp, pick, randint, chance, money, shuffle } = UW.util;
+  const { clamp, pick, randint, chance, shuffle } = UW.util;
   const fix2 = x => +x.toFixed(2);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const weBat = g => g.api.weBat();
   const headline = (S, t) => UW._headline(S, t);
 
@@ -118,6 +117,20 @@ var UW = globalThis.UW = globalThis.UW || {};
         if (r && (r.kind === 'team' || r.kind === 'office') && g.active.has(id)) g.api.fire(id, null, { quiet: !chance(0.45), text: `Your dugout runs "${r.name}." ${r.flavor || ''}` });
       });
     }
+    // v17: the pressure point. When you come up to bat against a pitcher who's already rattled, you decide
+    // how hard to lean on him: the brawl-or-bust tension the game is about, as a real choice.
+    // At most once an inning, three times a game; it doesn't use up the cap other moments rely on.
+    const Pp = g.oppP;
+    if (weBat(g) && !g.pending && g.inning <= 8 && Pp.ire >= 55 && Pp.ire < 98 && !g.asked['press' + g.inning] && (g.pressures || 0) < 3) {
+      g.asked['press' + g.inning] = true; g.pressures = (g.pressures || 0) + 1;
+      const m = g.moments; g.moments = 0;
+      g.api.ask('pressure', `🔥 <b>PRESSURE POINT:</b> ${Pp.name} is at <b>${Math.round(Pp.ire)} ire</b> (composure ${Math.round(Pp.comp)}). Your dugout is looking at you.`, [
+        { id: 'push', label: 'Lean on him', desc: 'Everyone gets in his ear this inning: +14 ire, +3 heat. He may throw at somebody.', odds: Pp.ire >= 75 ? 'Retaliation risk: high' : 'Retaliation risk: rising' },
+        { id: 'steady', label: 'Stay the course', desc: 'Keep doing what you are doing.' },
+        { id: 'ease', label: 'Let him stew', desc: 'Go quiet: −10 ire, −3 heat, your own dugout settles. Live to needle another day.' }
+      ], 'steady');
+      g.moments = m;
+    }
     // rain delay
     if (g.weather === 'rain' && !g.rainDone && g.inning >= 5 && g.inning <= 7 && chance(0.3)) {
       g.rainDone = true;
@@ -134,6 +147,11 @@ var UW = globalThis.UW = globalThis.UW || {};
       }
     }
   });
+  UW.moments.pressure = (g, o) => {
+    const P = g.oppP;
+    if (o === 'push') { const x = 14 * g.api.ireMult('chatter', null); g.api.addIre(x); g.heatGain += 3; g.ireByRule.coach = (g.ireByRule.coach || 0) + x; g.api.log('rule', `Your whole dugout leans on ${P.name}. He hears every word. +${Math.round(x)} ire`); }
+    else if (o === 'ease') { P.ire = Math.max(0, P.ire - 10); g.heatGain = Math.max(0, g.heatGain - 3); g.ourTilt = Math.max(0, g.ourTilt - 6); g.api.log('pbp', `Your dugout goes quiet. ${P.name} looks almost disappointed.`); }
+  };
   UW.moments.rain = (g, o) => {
     if (o === 'stall') {
       g.heatGain += 5;
@@ -432,7 +450,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     S.tutorial = true;
     if (UW.newOpts.randomLeague) randomizeLeague(S);
     UW.registerCustom(S);
-    offerDraft(S);
+    // (v17: the first series-prep card comes with series 2, not before the very first pitch)
   });
 
   UW.hooks.newSeason.push(S => {

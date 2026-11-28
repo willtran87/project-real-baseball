@@ -4,7 +4,7 @@
 var UW = globalThis.UW = globalThis.UW || {};
 
 (function () {
-  const { clamp, pick, randint, chance, money, shuffle } = UW.util;
+  const { clamp, pick, chance, shuffle } = UW.util;
   const fix2 = x => +x.toFixed(2);
   const headline = (S, t) => UW._headline(S, t);
   const LS = {
@@ -297,7 +297,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (!raw.startsWith('UNWSAVE:')) return { err: 'That isn\'t an Unwritten save code.' };
       const S = JSON.parse(decodeURIComponent(escape(atob(raw.slice(8)))));
       if (!S || !S.roster || !S.standings) return { err: 'The save code is damaged.' };
-      UW.migrate(S);
+      UW.cleanSave(S); UW.migrate(S);
       return { S };
     } catch (e) { return { err: 'The save code could not be read.' }; }
   };

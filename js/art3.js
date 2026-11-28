@@ -528,7 +528,26 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Art packs: drop your own images into art/ and list them in art/pack.json.
   // Anything listed replaces the generated art; anything missing stays generated.
   // ---------------------------------------------------------------------------
-  UW.ARTPACK = { portraits: {}, photos: {}, crests: {} };
+  UW.ARTPACK = { portraits: {}, photos: {}, crests: {}, players: {} };
+  // Broadcast player sprites (v17): "players": { pose: { front|back|side: file, mask: file } }.
+  // Drawn feet-down, facing right for side views; an optional mask (white where the jersey is)
+  // lets one set of drawings take every team's colours.
+  const spriteCache = new Map();
+  UW.ARTPACK.sprite = (pose, view, jersey) => {
+    const P = UW.ARTPACK.players[pose] || (pose === 'jog' ? UW.ARTPACK.players.run : null);
+    const im = P && (P[view] || P.front);
+    if (!im || !im.complete || !im.naturalWidth) return null;
+    const mask = P.masks && P.masks[view];
+    if (!mask || !mask.complete || !mask.naturalWidth || !jersey || typeof document === 'undefined') return im;
+    const key = pose + view + jersey;
+    if (spriteCache.has(key)) return spriteCache.get(key);
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const tx = t.getContext('2d');
+    tx.drawImage(mask, 0, 0, cv.width, cv.height); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = jersey; tx.fillRect(0, 0, cv.width, cv.height);
+    x.globalCompositeOperation = 'multiply'; x.drawImage(t, 0, 0);
+    spriteCache.set(key, cv); return cv;
+  };
   const imgTag = (src, w, h, cls, alt) => `<img class="packart ${cls || ''}" src="${esc(src)}" width="${w}" height="${h}" alt="${esc(alt || '')}" loading="lazy">`;
   const svgImage = (src, w, h, alt) => `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(alt || '')}"><image href="${esc(src)}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/></svg>`;
   ART.loadArtPack = async () => {
@@ -538,7 +557,12 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (!r.ok) return false;
       const pk = await r.json(), base = 'art/';
       ['portraits', 'photos', 'crests'].forEach(k => Object.entries(pk[k] || {}).forEach(([id, f]) => { if (f) UW.ARTPACK[k][id] = base + f; }));
-      const n = Object.values(UW.ARTPACK).reduce((a, o) => a + Object.keys(o).length, 0);
+      const loadImg = f => { const im = new Image(); im.src = base + f; return im; };
+      Object.entries(pk.players || {}).forEach(([pose, views]) => {
+        const e = UW.ARTPACK.players[pose] = { masks: {} };
+        Object.entries(views || {}).forEach(([v, f]) => { if (typeof f !== 'string') return; if (v === 'mask') e.masks.front = e.masks.back = e.masks.side = loadImg(f); else if (/^mask-/.test(v)) e.masks[v.slice(5)] = loadImg(f); else e[v] = loadImg(f); });
+      });
+      const n = ['portraits', 'photos', 'crests', 'players'].reduce((a, k) => a + Object.keys(UW.ARTPACK[k]).length, 0);
       if (!n) return false;
       const P = UW.ARTPACK;
       const pPortrait = ART.portrait, pChar = ART.character, pPhoto = ART.newsPhoto, pCrest = ART.crest;

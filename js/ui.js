@@ -164,16 +164,30 @@
     const mode = (act, ico, name, sub, extra) => `<button class="mode" data-act="${act}" ${extra || ''}><span class="ico">${UW.ART.modeIcon(ico)}</span><span><b>${name}</b><span>${sub}</span></span></button>`;
     if (!titleSeqDone && !UW.FX.reducedMotion) setTimeout(showTitleSeq, 0);
     titleSeqDone = true;
+    // v17: show what a player is ready for. A first-timer gets one button; the daily challenge and
+    // league codes appear after a few games; the ladder and scenarios after a season. Nothing is
+    // locked: everything else sits under "More ways to play".
+    const veteran = UW.hall().length > 0 || Object.keys(ach).length > 0;
+    const anySave = saves.some(x => x.S), firstTime = !veteran && !anySave;
+    const played = veteran || saves.some(x => x.S && x.S.day >= 5);
+    const firstEmpty = (saves.find(x => !x.S) || saves[0]).n;
+    const quick = `<div class="quickstart card">
+        <label class="small muted" for="teamName">Your team</label>
+        <input id="teamName" type="text" value="Port Hollis Dirtbags" maxlength="32">
+        <button class="big" data-act="new" data-n="${firstEmpty}">Play ball →</button>
+        <div class="small muted">A 30-game season as the Villains. The coach will show you the rest as you go.</div></div>`;
     return `<div class="title-screen">
       <div class="hero-art">${UW.ART.titleHero()}
         <div class="hero-title"><h1 class="wordmark" aria-label="Unwritten">${[...'UN'].map((ch, i) => `<span class="ltr" style="--i:${i}" aria-hidden="true">${ch}</span>`).join('')}<span class="strike" aria-hidden="true">${[...'WRITTEN'].map((ch, i) => `<span class="ltr" style="--i:${i + 2}">${ch}</span>`).join('')}<span class="pencil">${UW.ART.ui('pen', 38)}</span></span></h1><div class="tag">a sabermetrics simulator for antagonism</div></div></div>
       <p class="pitch">You are the General Manager of a bad baseball team. Your new coach has a theory:
       baseball's unwritten rules aren't etiquette. <b>They're exploitable mechanics.</b> Document them. Weaponize them. Make everyone else lose their minds.</p>
+      ${firstTime ? quick : ''}
+      ${firstTime ? '<details class="drawer more"><summary>More ways to play <span class="muted small">team styles, season length, difficulty, coaches, challenges</span></summary>' : ''}
       <div class="title-main">
         <div class="cover">
           <div class="label">PROPERTY OF THE GM</div>
           <h2>A new notebook</h2>
-          <input id="teamName" type="text" value="Port Hollis Dirtbags" maxlength="32" aria-label="Team name">
+          ${firstTime ? '' : '<input id="teamName" type="text" value="Port Hollis Dirtbags" maxlength="32" aria-label="Team name">'}
           <div class="phils">${Object.entries(UW.PHILOSOPHIES).map(([id, ph]) => `<button class="phil ${newPhil === id ? 'on' : ''}" data-act="phil" data-id="${id}"><b>${ph.name}</b><i>${ph.blurb}</i><span>${ph.desc}</span></button>`).join('')}</div>
           <div class="flexrow small"><span>Season</span>
             <button class="ghost tiny ${newLen === 'short' ? 'on' : ''}" data-act="len" data-id="short">15 games</button>
@@ -196,13 +210,13 @@
           <div class="modes">
             ${mode('story', 'story', 'Story', `The Unwritten Act${ach.scn_story ? ' ✓' : ''}`)}
             ${mode('exhibition', 'exhibition', 'Exhibition', 'One game, nothing saved')}
-            ${mode('daily', 'daily', 'Daily challenge', today ? `Played today: ${today.w}-${today.l}` : UW.todayStr())}
+            ${played || firstTime ? mode('daily', 'daily', 'Daily challenge', today ? `Played today: ${today.w}-${today.l}` : UW.todayStr()) : ''}
             ${mode('importsave', 'import', 'Import a save', 'Paste a save code')}
           </div>
-          <div class="card mt"><h3>League code <span class="muted small">same league for everyone who enters it</span></h3>
+          ${played || firstTime ? '' : '<div hidden>'}<div class="card mt"><h3>League code <span class="muted small">same league for everyone who enters it</span></h3>
             <div class="flexrow"><input type="text" id="codeIn" class="small-input" placeholder="UNW-XXXXXX-0S1N" value="${esc(codeInput)}" aria-label="League code">
               <button class="tiny" data-act="playcode">Play</button><button class="tiny ghost" data-act="newcode">New code</button></div>
-            ${(() => { const d = UW.duels()[codeInput.toUpperCase()]; return d ? `<div class="small mt">Duel: ${d.map(x => `<b>${esc(x.team)}</b> ${x.w}-${x.l}, ${x.malice} malice`).join(' · ')}</div>` : ''; })()}</div>
+            ${(() => { const d = UW.duels()[codeInput.toUpperCase()]; return d ? `<div class="small mt">Duel: ${d.map(x => `<b>${esc(x.team)}</b> ${x.w}-${x.l}, ${x.malice} malice`).join(' · ')}</div>` : ''; })()}</div>${played || firstTime ? '' : '</div>'}
           <div class="flexrow mt small">
             <button class="ghost tiny" data-act="achievements">🏆 ${Object.keys(ach).filter(k => !k.startsWith('scn_')).length}/${Object.keys(UW.ACHIEVEMENTS).length}</button>
             <button class="ghost tiny" data-act="hall">Hall of GMs (${UW.hall().length})</button>
@@ -216,7 +230,8 @@
         </div>
       </div>
       <div style="max-width:1020px;margin:0 auto">
-        <details class="drawer" open><summary>The Ladder <span class="muted small">eight escalating challenges</span></summary>
+        ${firstTime || veteran ? '' : '<details class="drawer more"><summary>More ways to play <span class="muted small">the ladder, scenarios, rule packs</span></summary>'}
+        <details class="drawer" ${veteran ? 'open' : ''}><summary>The Ladder <span class="muted small">eight escalating challenges</span></summary>
           <div class="grid g4 mt">${UW.LADDER.map((d, i) => `<div class="scn ${ach['scn_' + d.id] ? 'done' : ''}"><div class="small muted">RUNG ${i + 1}</div><b>${d.name.replace(/^Rung \d+: /, '')}</b><div class="small">${d.desc}</div>
             ${UW.ladderUnlocked(i) ? `<button class="tiny mt" data-act="scenario" data-id="${d.id}">${ach['scn_' + d.id] ? 'Replay' : 'Climb'}</button>` : '<div class="small muted mt">🔒 Locked</div>'}</div>`).join('')}</div></details>
         <details class="drawer"><summary>Scenarios <span class="muted small">${scen.filter(([id]) => ach['scn_' + id]).length}/${scen.length} beaten</span></summary>
@@ -240,7 +255,9 @@
             <li>During games you make the <b>big calls</b>: admire the homer? push him over the edge? hit back?</li>
             <li>Angry pitchers <b>retaliate</b>, furious teams <b>rally</b>, opponents <b>adapt</b>, and the league <b>copies you</b>.</li>
             <li>At 100 heat, the Commissioner writes your favorite trick into the official rulebook.</li></ul></details>
+        ${firstTime || veteran ? '' : '</details>'}
       </div>
+      ${firstTime ? '</details>' : ''}
     </div>`;
   }
 
@@ -309,7 +326,7 @@
   function tabHTML() {
     switch (tab) {
       case 'plan': return planHTML();
-      case 'office': return deskHTML() + officeHTML();
+      case 'office': return officeHTML() + `<div class="mt">${deskHTML()}</div>`; // v17: tonight first; the desk (its items are also tabs and actions) below
       case 'notebook': return subtab.notebook === 'research' ? researchHTML() : subtab.notebook === 'arms' ? armsHTML() : rulebookHTML();
       case 'team': return subtab.team === 'market' ? marketHTML() : clubhouseHTML();
       case 'league': return subtab.league === 'career' ? careerHTML() : subtab.league === 'analytics' ? analyticsHTML() : subtab.league === 'shame' ? shameHTML() : leagueHTML();
@@ -603,8 +620,8 @@
   }
 
   function meter(label, v, cls, note) {
-    const tip = TIPS[label] || TIPS[Object.keys(TIPS).find(k => label.endsWith(k)) || ''] || '';
-    return `<div class="meter ${cls}" ${tip ? `title="${esc(tip)}"` : ''} role="meter" aria-label="${esc(label)}" aria-valuenow="${Math.round(v)}" aria-valuemin="0" aria-valuemax="100"><div class="lbl"><span>${label}${note ? ' · <span class="pen">' + note + '</span>' : ''}</span><b>${Math.round(v)}</b></div>
+    const hint = TIPS[label] || TIPS[Object.keys(TIPS).find(k => label.endsWith(k)) || ''] || '';
+    return `<div class="meter ${cls}" ${hint ? `title="${esc(hint)}"` : ''} role="meter" aria-label="${esc(label)}" aria-valuenow="${Math.round(v)}" aria-valuemin="0" aria-valuemax="100"><div class="lbl"><span>${label}${note ? ' · <span class="pen">' + note + '</span>' : ''}</span><b>${Math.round(v)}</b></div>
       <div class="track"><i style="width:${U.clamp(v, 0, 100)}%"></i></div></div>`;
   }
 
@@ -619,13 +636,22 @@
   // =========================================================================
   // Game plan
   // =========================================================================
-  function ruleSelect(pid, slot, kinds, current) {
-    const opts = Object.keys(UW.RULES).filter(id => kinds.includes(R(id).kind) && UW.usable(S, id));
-    return `<select data-chg="slot" data-pid="${pid}" data-slot="${slot}">
-      <option value="">— empty —</option>
-      ${opts.map(id => `<option value="${id}" ${current === id ? 'selected' : ''}>${R(id).name}${UW.ruleLevel(S, id) > 1 ? ' (Lv' + UW.ruleLevel(S, id) + ')' : ''}</option>`).join('')}
-    </select>`;
+  // v17: rules are cards. Tap a card, then the slot it goes in (or drag it there). Tap a filled slot
+  // with no card picked to clear it. Every card and slot is a real button, so keyboards work too.
+  let rulePick = null;
+  function ruleTray(kinds, label) {
+    const ids = Object.keys(UW.RULES).filter(id => kinds.includes(R(id).kind) && UW.usable(S, id));
+    if (!ids.length) return '';
+    return `<div class="rtray" role="group" aria-label="${label}"><span class="small muted">${label}:</span>
+      ${ids.map(id => { const lv = UW.ruleLevel(S, id); return `<button class="rchip k-${R(id).kind} ${rulePick === id ? 'on' : ''}" data-act="rpick" data-id="${id}" draggable="true" data-drag-rule="${id}" aria-pressed="${rulePick === id}" title="${esc(R(id).desc || '')}">${R(id).name}${lv > 1 ? ` <i>Lv${lv}</i>` : ''}</button>`; }).join('')}
+      ${rulePick && kinds.includes(R(rulePick).kind) ? '<span class="small pen">now tap a slot →</span>' : ''}</div>`;
   }
+  function ruleSlot(pid, slot, kinds, current, who) {
+    const can = rulePick && kinds.includes(R(rulePick).kind);
+    const lbl = current ? `${R(current).name}, assigned to ${who}. Activate to ${can ? 'replace it with ' + R(rulePick).name : 'clear it'}.` : `Empty rule slot for ${who}.${can ? ' Activate to place ' + R(rulePick).name + '.' : ' Pick a rule card first.'}`;
+    return `<button class="rslot ${current ? 'full k-' + R(current).kind : ''} ${can ? 'can' : ''}" data-act="rslot" data-pid="${pid}" data-slot="${slot}" data-kinds="${kinds.join(',')}" aria-label="${esc(lbl)}">${current ? `${R(current).name}${UW.ruleLevel(S, current) > 1 ? ' <i>Lv' + UW.ruleLevel(S, current) + '</i>' : ''}<span class="x" aria-hidden="true">${can ? '⇄' : '×'}</span>` : `<span class="plus">${can ? '+ ' + R(rulePick).name : '+ rule'}</span>`}</button>`;
+  }
+
   const moodDot = p => { const m = p.mood === undefined ? 60 : p.mood; return `<span class="mood-dot" title="Mood ${Math.round(m)}" style="background:${m >= 65 ? '#3c8a4a' : m >= 40 ? '#c9a227' : '#c2281d'}"></span>`; };
   const rt = v => `<span class="rating ${v >= 62 ? 'r-hi' : v <= 45 ? 'r-lo' : ''}">${v}</span>`;
   const archHTML = (a, hidden) => hidden ? '<span class="arch sealed" title="Interview free agents (office action) to open the file">sealed file</span>'
@@ -639,6 +665,7 @@
       <div>
         <div class="card">
           <h3>Batting order</h3>
+          ${ruleTray(['batter'], 'Hitter rules')}
           <table>
             <tr><th>#</th><th>Player</th><th>Pos</th><th>Con</th><th>Pow</th><th>Spd</th><th>Archetype</th><th>Rule 1</th><th>Rule 2</th><th></th></tr>
             ${S.roster.map((p, i) => `<tr>
@@ -646,14 +673,15 @@
               <td class="who">${UW.FX.playerFace(p, 26)}<span>${esc(p.name)}${mark(p)} ${status(p)} ${moodDot(p)}</span></td><td>${p.pos}</td>
               <td>${rt(p.contact)}</td><td>${rt(p.power)}</td><td>${rt(p.speed)}</td>
               <td>${archHTML(p.arch)}</td>
-              <td>${ruleSelect(p.id, 0, ['batter'], p.rules[0])}</td>
-              <td>${ruleSelect(p.id, 1, ['batter'], p.rules[1])}</td>
+              <td>${ruleSlot(p.id, 0, ['batter'], p.rules[0], esc(p.name))}</td>
+              <td>${ruleSlot(p.id, 1, ['batter'], p.rules[1], esc(p.name))}</td>
               <td style="white-space:nowrap"><button class="tiny ghost" data-act="move" data-i="${i}" data-d="-1">▲</button><button class="tiny ghost" data-act="move" data-i="${i}" data-d="1">▼</button></td>
             </tr>`).join('')}
           </table>
         </div>
         <div class="card mt">
           <h3>Rotation</h3>
+          ${ruleTray(['pitcher'], 'Pitcher rules')}
           <table>
             <tr><th></th><th>Pitcher</th><th>Stuff</th><th>Control</th><th>Stamina</th><th>Archetype</th><th>Rule</th></tr>
             ${S.pitchers.map((p, i) => `<tr>
@@ -661,7 +689,7 @@
               <td class="who">${UW.FX.playerFace(p, 26)}<span>${esc(p.name)} ${status(p)}</span></td>
               <td>${rt(p.stuff)}</td><td>${rt(p.control)}</td><td class="num">${p.stamina}</td>
               <td>${archHTML(p.arch)}</td>
-              <td>${ruleSelect(p.id, 0, ['pitcher'], p.rules[0])}</td>
+              <td>${ruleSlot(p.id, 0, ['pitcher'], p.rules[0], esc(p.name))}</td>
             </tr>`).join('')}
           </table>
           ${Object.keys(S.copied).length ? `<div class="small mt out">Copycats active: ${Object.keys(S.copied).map(id => R(id).name).join(', ')} — opponents use these on your pitchers. Ice Men are immune; Hotheads suffer 50% more.</div>` : ''}
@@ -674,7 +702,8 @@
         <div class="card tape mt">
           <h3>Team tactics</h3>
           <div class="small muted" style="margin-bottom:8px">Dugout-wide and front-office schemes. Three slots.</div>
-          ${[0, 1, 2].map(i => `<div style="margin:6px 0">${ruleSelect('plan', i, ['team', 'office'], S.plan[i])}</div>`).join('')}
+          ${ruleTray(['team', 'office'], 'Team tactics')}
+          ${[0, 1, 2].map(i => `<div style="margin:6px 0">${ruleSlot('plan', i, ['team', 'office'], S.plan[i], 'the team')}</div>`).join('')}
         </div>
         <div class="card mt">
           <h3>Archetypes</h3>
@@ -1167,8 +1196,8 @@
       return '';
     };
     G._prevCells = G._prevCells || {};
-    const cv = (side, i) => { const v = cell(side, i), k = side + i, ch = v !== '' && G._prevCells[k] !== undefined && G._prevCells[k] !== v; G._prevCells[k] = v; return v === '' ? '' : `<span class="cellv ${ch ? 'flip' : ''}">${v}</span>`; };
-    const row = side => `<tr><td class="tm">${nm(side)}</td>${Array.from({ length: innings }, (_, i) => `<td>${cv(side, i)}</td>`).join('')}
+    const cellHTML = (side, i) => { const v = cell(side, i), k = side + i, ch = v !== '' && G._prevCells[k] !== undefined && G._prevCells[k] !== v; G._prevCells[k] = v; return v === '' ? '' : `<span class="cellv ${ch ? 'flip' : ''}">${v}</span>`; };
+    const row = side => `<tr><td class="tm">${nm(side)}</td>${Array.from({ length: innings }, (_, i) => `<td>${cellHTML(side, i)}</td>`).join('')}
       <td class="r">${g.score[side]}</td><td>${g.hits[side]}</td><td>${g.errs[side]}</td></tr>`;
     const B = g.bases;
     document.getElementById('sb').innerHTML = `<table><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>R</th><th>H</th><th>E</th></tr>
@@ -1287,7 +1316,7 @@
     if (view === 'broadcast') {
       const cv = document.getElementById('bcast');
       UW.BCAST.attach(cv, () => G);
-      if (cv && cv.setAttribute) { const on = ['first', 'second', 'third'].filter((b, i) => g.bases[i]); cv.setAttribute('aria-label', `Broadcast. ${g.done ? 'Final' : (g.top ? 'Top' : 'Bottom') + ' of the ' + g.inning}. ${g.T.name} ${g.score.them}, ${S.teamName} ${g.score.us}. ${g.outs} out${g.outs === 1 ? '' : 's'}${on.length ? ', runner' + (on.length > 1 ? 's' : '') + ' on ' + on.join(' and ') : ''}. ${g.oppP.name} pitching, ire ${Math.round(g.oppP.ire)}.`); }
+      if (cv && cv.setAttribute) { const on = ['first', 'second', 'third'].filter((b, i) => g.bases[i]); cv.setAttribute('aria-label', `Broadcast. ${g.done ? 'Final' : (g.top ? 'Top' : 'Bottom') + ' of the ' + g.inning}. ${g.T.name} ${g.score.them}, ${esc(S.teamName)} ${g.score.us}. ${g.outs} out${g.outs === 1 ? '' : 's'}${on.length ? ', runner' + (on.length > 1 ? 's' : '') + ' on ' + on.join(' and ') : ''}. ${g.oppP.name} pitching, ire ${Math.round(g.oppP.ire)}.`); }
       const spike = g.oppP.ire - (G._lastIre || 0);
       if (g.stepN !== G._lastStep) {
         const fresh = g.log.slice(G._bcLog || 0);
@@ -1303,9 +1332,9 @@
         G._lastOpp = g.oppP.name;
         // between half-innings, the line score wraps across the frame
         if (G._lastTop !== undefined && G._lastTop !== g.top && g.top && g.inning > 1 && !g.done) {
-          const away = g.home ? g.T.name : String(S.teamName).split(' ').pop(), home = g.home ? String(S.teamName).split(' ').pop() : g.T.name;
+          const awayName = g.home ? g.T.name : String(S.teamName).split(' ').pop(), homeName = g.home ? String(S.teamName).split(' ').pop() : g.T.name;
           const as = g.home ? g.score.them : g.score.us, hs = g.home ? g.score.us : g.score.them;
-          UW.BCAST.event('wrap', { text: `END OF ${g.inning - 1} · ${away.toUpperCase()} ${as} — ${home.toUpperCase()} ${hs}` });
+          UW.BCAST.event('wrap', { text: `END OF ${g.inning - 1} · ${awayName.toUpperCase()} ${as} — ${homeName.toUpperCase()} ${hs}` });
         }
         G._lastTop = g.top;
         if (fresh.some(e => e.t === 'hr' || e.t === 'hrthem')) { const ours = fresh.some(e => e.t === 'hr'); UW.BCAST.event('hr', { ours }); if (ours) { buzz([40, 30, 40]); setTimeout(() => UW.FX.play('swell'), 1800); } }
@@ -1316,6 +1345,7 @@
         if (spike >= 18) UW.BCAST.event('dugout', { label: `CAM 5 · THE ${String(S.teamName).split(' ').pop().toUpperCase()} DUGOUT IS ENJOYING THIS` });
         if (/strikes out|goes down (looking|swinging)|punched out|caught looking/.test(txt)) UW.BCAST.event('kdirt');
         if (spike >= 10) {
+          tip('ire', 'That jump is ire. Every rule your hitters trigger rattles their pitcher; a rattled pitcher walks people and hangs pitches. That is where malice runs come from.');
           UW.BCAST.event('banner', { text: `IRE SPIKE +${Math.round(spike)} — ${g.oppP.name.toUpperCase()}` });
           UW.BCAST.event('react', { svg: UW.ART.moodFace(g.oppP, g.oppP.ire, g.oppP.comp, 120), label: `REACTION CAM · ${g.oppP.name.toUpperCase().slice(0, 16)}` });
           UW.BCAST.event('float', { text: `+${Math.round(spike)} IRE`, color: '#ff6b5e' });
@@ -1334,8 +1364,8 @@
               nameB: `${g.T.city} ${g.T.name}`, recB: `${them.w}-${them.l}`, colorB: UW.BCAST.clash(g.T.color || '#25508f', '#b8241b') ? '#2c3445' : (g.T.color || '#25508f'), crestB: UW.ART.crest(g.T, 96), rivalry: (S.opps[g.T.id] || {}).rivalry || 0 });
           }
         }
-        const sp = g.oppStarter;
-        if (sp.ace && g.oppP.starter && !G._aceShown && !(G._tapeUntil && Date.now() < G._tapeUntil)) { G._aceShown = true; UW.BCAST.event('card', { title: `${sp.name}`, sub: `"${sp.nick}" — ace`, body: sp.bio }); }
+        const ace = g.oppStarter;
+        if (ace.ace && g.oppP.starter && !G._aceShown && !(G._tapeUntil && Date.now() < G._tapeUntil)) { G._aceShown = true; UW.BCAST.event('card', { title: `${ace.name}`, sub: `"${ace.nick}" — ace`, body: ace.bio }); }
       }
     }
     if (view === 'broadcast' && g.done && !G._endFx) { G._endFx = true; if (g.win && g.home && !g.top) { UW.BCAST.event('walkoff'); UW.FX.play('organ'); buzz([30, 30, 30, 30, 80]); } }
@@ -1500,15 +1530,7 @@
     if (modal.type === 'post' && modal.rep && modal.rep.ban && !modal.rep._gavel) { modal.rep._gavel = true; setTimeout(() => UW.FX.play('gavel'), 420); }
   }
 
-  function eventHTML() {
-    const ev = S.events[0];
-    if (!ev) { modal = null; return ''; }
-    const E = UW.EVENTS[ev.type], c = ev.ctx || {};
-    return `<div class="muted small">${ev.type === 'hearing' ? 'LEAGUE OFFICE' : 'CLUBHOUSE'}</div>
-      <h2>${E.title(S, c)}</h2>
-      <div class="paper-clip">${E.text(S, c)}</div>
-      <div class="opts mt">${E.options(S, c).map(o => `<button data-act="event" data-id="${o.id}" ${o.disabled ? 'disabled' : ''}>${o.label}<span>${o.desc}</span></button>`).join('')}</div>`;
-  }
+
 
   function briefingHTML() {
     const evs = S.events;
@@ -1565,7 +1587,6 @@
   function settingsHTML() {
     const off = (S && S.settings && S.settings.off) || {};
     const A = (S && S.assistant) || {};
-    const coachDone = Object.keys(UW.COSMETICS);
     return `<h2>⚙ Settings</h2>
       ${S ? `<h3>Systems <span class="muted small">turn off what you don't enjoy (this save)</span></h3>
         <div class="toggles">${Object.entries(UW.TOGGLES).map(([k, n]) => `<label><input type="checkbox" data-act="toggle" data-id="${k}" ${off[k] ? '' : 'checked'}> ${n}</label>`).join('')}</div>
@@ -1606,6 +1627,7 @@
       <div class="small muted">Saves live in this browser. Clearing site data deletes them, so keep a backup.</div>
       <div class="flexrow mt">${S ? '<button class="ghost tiny" data-act="exportsave">Export save code</button>' : ''}<button class="ghost tiny" data-act="backup">Download a backup (everything)</button>
         <label class="ghost tiny filebtn">Restore a backup<input type="file" accept="application/json,.json" data-chg="restore" hidden></label></div>
+      ${(() => { const bk = UW.autosaves(UW.slot); return bk.length ? `<div class="small mt">Earlier autosaves of slot ${UW.slot}: ${bk.map(b => `<button class="ghost tiny" data-act="autosave" data-i="${b.i}" title="${new Date(b.at).toLocaleString()}">${esc(b.label)}</button>`).join(' ')}</div>` : ''; })()}
       <div class="small muted mt">Keys: <kbd>P</kbd> play ball · <kbd>Space</kbd> pause · <kbd>S</kbd> step · <kbd>1</kbd>–<kbd>3</kbd> decide · <kbd>Esc</kbd> close</div>
       <div class="mt"><button data-act="closeModal">Done</button></div>`;
   }
@@ -1753,6 +1775,12 @@
   modalRoot.addEventListener('click', onClick);
   // drag a name on the lineup card to a new slot
   let dragFrom = null;
+  let dragRule = null;
+  app.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-drag-rule]'); if (c) { dragRule = c.dataset.dragRule; try { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', dragRule); } catch (err) { /* ignore */ } } });
+  app.addEventListener('dragover', e => { const sl = dragRule && e.target.closest && e.target.closest('.rslot'); if (sl && sl.dataset.kinds.split(',').includes(R(dragRule).kind)) { e.preventDefault(); sl.classList.add('over'); } });
+  app.addEventListener('dragleave', e => { const sl = e.target.closest && e.target.closest('.rslot'); if (sl) sl.classList.remove('over'); });
+  app.addEventListener('drop', e => { const sl = dragRule && e.target.closest && e.target.closest('.rslot'); if (!sl) return; e.preventDefault(); const id = dragRule; dragRule = null; if (sl.dataset.kinds.split(',').includes(R(id).kind)) setSlot(sl.dataset.pid, +sl.dataset.slot, id); });
+  app.addEventListener('dragend', () => { dragRule = null; });
   app.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('[data-drag]'); if (!r) return; dragFrom = +r.dataset.drag; r.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (err) { /* ignore */ } });
   app.addEventListener('dragover', e => { const r = e.target.closest && e.target.closest('[data-drag]'); if (r && dragFrom !== null) { e.preventDefault(); app.querySelectorAll('.lc-row.over').forEach(x => x.classList.remove('over')); r.classList.add('over'); } });
   app.addEventListener('drop', e => {
@@ -1935,7 +1963,7 @@
       case 'rm': UW.FX.reducedMotion = !UW.FX.reducedMotion; try { localStorage.setItem('uw-rm', UW.FX.reducedMotion ? '1' : '0'); } catch (err) { /* ignore */ } document.body.classList.toggle('rm', UW.FX.reducedMotion); break;
       case 'share': {
         const st = S.standings.us;
-        const txt = S.daily ? UW.dailyShare(S) : `UNWRITTEN — ${S.teamName}, Season ${S.season || 1}\n${st.w}-${st.l} · ${({ champion: '🏆 Champion', lost: '🥈 Runner-up', missed: '❌ Missed playoffs' })[S.outcome] || ''}\n${S.malice.toFixed(1)} malice runs · villainy ${Math.round(S.villainy)} · ${S.written.length} rules written because of me`;
+        const txt = S.daily ? UW.dailyShare(S) : `UNWRITTEN — ${esc(S.teamName)}, Season ${S.season || 1}\n${st.w}-${st.l} · ${({ champion: '🏆 Champion', lost: '🥈 Runner-up', missed: '❌ Missed playoffs' })[S.outcome] || ''}\n${S.malice.toFixed(1)} malice runs · villainy ${Math.round(S.villainy)} · ${S.written.length} rules written because of me`;
         try { navigator.clipboard.writeText(txt); toast('Copied to clipboard.'); } catch (err) { toast(esc(txt).replace(/\n/g, '<br>')); }
         return;
       }
@@ -2044,8 +2072,8 @@
       case 'savepng': {
         const st = S.standings.us;
         const opts = d.k === 'front' && modal && modal.rep
-          ? { headline: modal.rep.headlines[0] || `${S.teamName} ${modal.rep.win ? 'win' : 'lose'} ${modal.rep.score.us}-${modal.rep.score.them}`, sub: `Season ${S.season || 1}, game ${S.day} · ${modal.rep.malice.toFixed(1)} malice runs · ire ${modal.rep.ire}` }
-          : { headline: S.outcome === 'champion' ? `${S.teamName} are champions. Nobody is happy about it.` : `${S.teamName} finish ${st.w}-${st.l}`, sub: `Season ${S.season || 1} · ${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about them` };
+          ? { headline: modal.rep.headlines[0] || `${esc(S.teamName)} ${modal.rep.win ? 'win' : 'lose'} ${modal.rep.score.us}-${modal.rep.score.them}`, sub: `Season ${S.season || 1}, game ${S.day} · ${modal.rep.malice.toFixed(1)} malice runs · ire ${modal.rep.ire}` }
+          : { headline: S.outcome === 'champion' ? `${esc(S.teamName)} are champions. Nobody is happy about it.` : `${esc(S.teamName)} finish ${st.w}-${st.l}`, sub: `Season ${S.season || 1} · ${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about them` };
         UW.ART.saveImage(S, opts, `unwritten-${d.k}-s${S.season || 1}.png`).then(ok => toast(ok ? 'Image saved.' : 'Could not make the image in this browser.'));
         return;
       }
@@ -2062,6 +2090,19 @@
         while (k < i) { UW.moveLineup(S, k, 1); k++; }
         while (k > i) { UW.moveLineup(S, k, -1); k--; }
         persist(); break;
+      }
+      case 'rpick': rulePick = rulePick === d.id ? null : d.id; render(); return;
+      case 'rslot': {
+        const kinds = String(d.kinds || '').split(','), arr = d.pid === 'plan' ? S.plan : findPlayer(d.pid).rules, cur = arr[+d.slot];
+        if (rulePick && kinds.includes(R(rulePick).kind)) { setSlot(d.pid, +d.slot, rulePick); return; }
+        if (rulePick) { toast(`${R(rulePick).name} doesn't go there.`); return; }
+        if (cur) { setSlot(d.pid, +d.slot, ''); return; }
+        toast('Pick a rule card first, then tap this slot.'); return;
+      }
+      case 'autosave': {
+        if (typeof confirm === 'function' && !confirm('Go back to this autosave? Your current progress in this slot is replaced (it stays in the list).')) return;
+        if (UW.restoreAutosave(UW.slot, +d.i)) { S = UW.load(UW.slot); UW.ensureTeams(S); G = null; modal = null; tab = 'office'; toast('Autosave restored.'); render(); }
+        return;
       }
       case 'backup': {
         const all = {}; Object.keys(localStorage).filter(k => /^(unwritten|uw-)/.test(k)).forEach(k => { all[k] = localStorage.getItem(k); });
@@ -2138,5 +2179,6 @@
   UW.BCAST.onSay = t => { const el = document.getElementById && document.getElementById('bcast-say'); if (el) el.textContent = t; };
   if (UW.BCAST.loadClips) UW.BCAST.loadClips();
   if (UW.ART.loadArtPack) UW.ART.loadArtPack().then(n => { if (n) { toast(`Art pack loaded: ${n} image${n === 1 ? '' : 's'}.`); render(); } });
+  if (UW.FX.loadAudioPack) UW.FX.loadAudioPack().then(n => { if (n) toast(`Audio pack loaded: ${n} recording${n === 1 ? '' : 's'}.`); });
   render();
 })();
