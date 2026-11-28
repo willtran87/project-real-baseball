@@ -102,6 +102,15 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v15.6: the Manager view's runners
+
+| Area | What changed |
+|---|---|
+| **Runners cut across the diamond** | The Manager view (Settings → Game view → Manager) draws its own field, and its runner dots slid in a straight line from old spot to new. A double went from home straight up the middle to second. First-to-third cut across the infield. Any runner leaving the bases, including one put out at second, slid backwards to home plate. Measured in a live game: 87 position samples off the base paths, up to 37 units into the infield. This view was never part of the v15.1 to v15.5 broadcast work. |
+| **Now** | Runners follow the base paths (home → 1st → 2nd → 3rd → home), base by base. Runners who score carry on to home; runners put out fade where they stand. A home run gets a trot all the way around. Same live measurement: 0 samples off the paths. |
+| **The ball** | It goes where the play-by-play says (shared with the broadcast's play reader): left field is up and to the left, grounders stay in the infield. Outs get the ball too. "Grounds into a double play" no longer plays the base-hit crack. |
+| **Checks** | The contrast check judges the "CHASED!" style stamps at full strength instead of mid-fade, which had produced false failures. |
+
 ## v15.5: runners, umpires, the sound of a play
 
 | Area | What changed |

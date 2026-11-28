@@ -137,8 +137,8 @@ var UW = globalThis.UW = globalThis.UW || {};
   FX.onLog = (e, el) => {
     const t = e.text;
     announce(e);
-    if (e.t === 'hr') { FX.play('crack'); setTimeout(() => FX.play('roar'), 120); fly(el, 'hr'); FX.swing(el); return; }
-    if (e.t === 'hrthem') { FX.play('crack'); setTimeout(() => FX.play('groan'), 150); fly(el, 'hr'); return; }
+    if (e.t === 'hr') { FX.play('crack'); setTimeout(() => FX.play('roar'), 120); fly(el, 'hr'); FX.swing(el); setTimeout(() => FX.trot(el, true), 700); return; }
+    if (e.t === 'hrthem') { FX.play('crack'); setTimeout(() => FX.play('groan'), 150); fly(el, 'hr'); setTimeout(() => FX.trot(el, false), 700); return; }
     if (e.t === 'combo') { FX.play('chime'); return; }
     if (e.t === 'big') {
       if (/EJECTED|tosses|HAD it/i.test(t)) FX.play('whistle');
@@ -157,18 +157,26 @@ var UW = globalThis.UW = globalThis.UW || {};
       return;
     }
     if (e.t === 'pbp') {
-      if (/singles|bloops|grounds one through|slaps a single|double|triple|single/i.test(t)) { FX.play('crack'); fly(el, 'hit'); FX.swing(el); }
-      else if (/strikes out swinging|whiffs|swings through|chases|grounds|flies|pops|lines/i.test(t)) FX.swing(el);
+      const play = UW.BCAST && UW.BCAST.classify ? UW.BCAST.classify(t) : null;
+      if (play && /^[123]B$/.test(play.kind)) { FX.play('crack'); fly(el, 'hit', play); FX.swing(el); }
+      else if (play) { fly(el, 'hit', play); FX.swing(el); }
+      else if (/strikes out swinging|whiffs|swings through|chases/i.test(t)) FX.swing(el);
     }
   };
 
-  function fly(el, kind) {
+  // where each kind of ball goes on the clipboard field (left field is up and to the left)
+  const AIM = { P: [0, -50], C: [-4, -14], FOUL: [50, -16], '1B': [52, -54], '2B': [26, -80], SS: [-26, -80], '3B': [-52, -54],
+    LF: [-90, -122], CF: [0, -138], RF: [90, -122], LFs: [-68, -100], CFs: [0, -110], RFs: [68, -100], LL: [-112, -100], RL: [112, -100],
+    LCg: [-50, -140], RCg: [50, -140], LW: [-100, -150], CW: [0, -160], RW: [100, -150], HOLE: [-70, -84], EYE: [70, -84] };
+  function fly(el, kind, play) {
     if (!el || FX.reducedMotion) return;
     const b = el.querySelector('.ball');
     if (!b) return;
     b.classList.remove('fly-hit', 'fly-hr');
     void b.getBBox; // reflow hint for SVG
-    b.style.setProperty('--dx', (Math.random() * 140 - 70).toFixed(0) + 'px');
+    const aim = play && AIM[play.at];
+    b.style.setProperty('--dx', (aim ? aim[0] : Math.random() * 140 - 70).toFixed(0) + 'px');
+    b.style.setProperty('--dy', (aim ? aim[1] : -70) + 'px');
     requestAnimationFrame(() => b.classList.add(kind === 'hr' ? 'fly-hr' : 'fly-hit'));
   }
 
@@ -205,6 +213,29 @@ var UW = globalThis.UW = globalThis.UW || {};
   FX.reducedMotion = false;
   try { FX.reducedMotion = localStorage.getItem('uw-rm') === '1' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* ignore */ }
 
+  const place = (c, xy) => { if (c.style) c.style.transform = `translate(${xy[0]}px, ${xy[1]}px)`; };
+  // base index: -1 = home (batting), 0..2 = first..third, 3 = home (scoring)
+  const at = b => b < 0 || b > 2 ? POS.home : POS[b];
+  function run(c, from, to, perBase) {
+    const pts = []; for (let b = from; b <= to; b++) pts.push(at(b));
+    if (pts.length < 2 || FX.reducedMotion || typeof c.animate !== 'function') { place(c, at(to)); return 0; }
+    const ms = (perBase || 420) * (pts.length - 1);
+    const frames = pts.map((p, i) => ({ transform: `translate(${p[0]}px, ${p[1]}px)`, offset: i / (pts.length - 1) }));
+    place(c, at(to));
+    c.animate(frames, { duration: ms, easing: 'linear' });
+    return ms;
+  }
+  // a home run: the hitter's dot trots all the way around
+  FX.trot = (el, ours) => {
+    const svg = el && el.querySelector && el.querySelector('svg.field'), layer = svg && svg.querySelector('.runners');
+    if (!layer || !document.createElementNS || FX.reducedMotion) return;
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('r', '6'); c.setAttribute('cx', '0'); c.setAttribute('cy', '0'); c.setAttribute('class', 'runner on' + (ours ? ' ours' : ''));
+    layer.appendChild(c); place(c, POS.home);
+    const ms = run(c, -1, 3, 650);
+    setTimeout(() => c.classList && c.classList.add('gone'), ms);
+    setTimeout(() => c.parentNode && c.parentNode.removeChild(c), ms + 500);
+  };
   FX.field = (el, g) => {
     if (!el) return;
     if (!el.querySelector('svg.field')) {
@@ -241,7 +272,14 @@ var UW = globalThis.UW = globalThis.UW || {};
     const weBat = g.home ? !g.top : g.top;
     const seen = new Set();
     const map = el._runners || (el._runners = new Map());
-    const place = (c, xy) => { if (c.style) c.style.transform = `translate(${xy[0]}px, ${xy[1]}px)`; };
+    // Runners travel the base paths, never across the diamond: a double goes home → 1st → 2nd,
+    // first-to-third goes by way of second, a run scores by carrying on to home. A runner put out
+    // fades where he stands; he doesn't walk back to the plate.
+    const half = `${g.inning}${g.top ? 't' : 'b'}`;
+    if (el._half !== undefined && el._half !== half) { map.forEach(R => { if (R.c.parentNode) R.c.parentNode.removeChild(R.c); }); map.clear(); }
+    const runsNow = weBat ? g.score.us : g.score.them;
+    let scored = el._half === half && el._runs !== undefined ? Math.max(0, runsNow - el._runs) : 0;
+    el._half = half; el._runs = runsNow;
     [0, 1, 2].forEach(i => {
       const r = g.bases[i];
       const b = svg.querySelector('.b' + (i + 1));
@@ -249,28 +287,25 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (!r || !layer || !document.createElementNS) return;
       const id = r.id || r.name;
       seen.add(id);
-      let c = map.get(id);
-      if (!c) {
-        c = document.createElementNS(NS, 'circle');
+      let R = map.get(id);
+      if (!R) {
+        const c = document.createElementNS(NS, 'circle');
         c.setAttribute('r', '6'); c.setAttribute('cx', '0'); c.setAttribute('cy', '0');
         c.setAttribute('class', 'runner on' + (weBat ? ' ours' : ''));
-        place(c, POS.home);
         layer.appendChild(c);
-        map.set(id, c);
-        if (FX.reducedMotion) place(c, POS[i]);
-        else requestAnimationFrame(() => requestAnimationFrame(() => place(c, POS[i])));
-      } else place(c, POS[i]);
+        R = { c, base: -1 }; map.set(id, R);
+        place(c, POS.home);
+      }
+      if (R.base !== i) { run(R.c, R.base, i); R.base = i; }
     });
-    // runners who left the bases: scored (walk home) or were put out (fade)
-    map.forEach((c, id) => {
-      if (seen.has(id)) return;
+    // runners who left the bases: the lead runners score (as many as the runs that just came in),
+    // the rest were put out
+    [...map.entries()].filter(([id]) => !seen.has(id)).sort((a, b) => b[1].base - a[1].base).forEach(([id, R]) => {
       map.delete(id);
-      place(c, POS.home);
-      if (c.classList) c.classList.add('gone');
-      setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); }, 700);
+      const c = R.c;
+      if (scored > 0) { scored--; const ms = run(c, R.base, 3); setTimeout(() => c.classList && c.classList.add('gone'), ms); setTimeout(() => c.parentNode && c.parentNode.removeChild(c), ms + 500); }
+      else { if (c.classList) c.classList.add('gone', 'out'); setTimeout(() => { if (c.parentNode) c.parentNode.removeChild(c); }, 700); }
     });
-    // clear everyone at the end of a half-inning
-    if (g._lastHalf !== undefined && g._lastHalf !== g.top) map.forEach((c, id) => { map.delete(id); if (c.parentNode) c.parentNode.removeChild(c); });
     g._lastHalf = g.top;
     const bt = svg.querySelector('.batter');
     if (bt && bt.classList) bt.classList.toggle('ours', weBat);

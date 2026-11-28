@@ -63,6 +63,7 @@ function audit() {
     if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     let op = 1; for (let e = el; e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
     if (op < .35) continue;
+    if (el.closest('.flash')) op = 1; // the stamp slams in and fades out: judge it as it looks once landed, not mid-fade
     const fg0 = parse(cs.color); if (!fg0 || fg0.a === 0) continue;
     if (/color-mix|gradient/.test(cs.backgroundImage) && !el.matches('.printout, .modal.news')) { /* decorative surface: still measured against what is behind */ }
     const bg = bgOf(el), fg = over(Object.assign({}, fg0, { a: fg0.a * op }), bg);
