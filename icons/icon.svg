@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#f4f2ec"/>
+  <g fill="none" stroke="#c9bfa8" stroke-width="6"><path d="M40 150H472M40 230H472M40 310H472M40 390H472"/></g>
+  <path d="M96 40V472" stroke="#d9534f" stroke-width="8"/>
+  <text x="290" y="370" text-anchor="middle" font-family="Georgia, 'Playfair Display', serif" font-weight="900" font-size="330" fill="#1f1b16">U</text>
+  <path d="M130 268 Q290 236 450 250" stroke="#b8241b" stroke-width="34" stroke-linecap="round" fill="none"/>
+  <circle cx="410" cy="420" r="44" fill="#fff" stroke="#1f1b16" stroke-width="8"/>
+  <path d="M384 392q14 28 0 56M436 392q-14 28 0 56" stroke="#b8241b" stroke-width="6" fill="none"/>
+</svg>

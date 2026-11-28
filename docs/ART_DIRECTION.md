@@ -1,0 +1,115 @@
+# Unwritten — Art Direction
+
+**One sentence:** a 1970s scorebook, a tabloid front page, and a GM's case file, all lying on the same desk.
+
+Every screen is a *physical object*: the notebook (your rules), the newspaper (consequences), the dossier (scouting), the scoreboard (the game), the corkboard (research and rivals). If a new element can't be described as a physical object on that desk, it probably doesn't belong.
+
+## Inks (one meaning each)
+
+| Ink | Token | Means |
+|---|---|---|
+| Red pencil | `--red` | Your rules, ire, anything *you* did to someone |
+| Blue ballpoint | `--blue` | Notes, analysis, consequences, echoes |
+| Highlighter | `--hi` | Discoveries: combos, confirmations, new entries |
+| Typewriter black | `--ink` | Anything official: league notices, the rulebook, headlines |
+| Scoreboard gold | `--gold` | The game state: runs, runners, malice on the board |
+
+## Type
+
+| Role | Face | Use |
+|---|---|---|
+| Headlines | Playfair Display 900 | Newspaper heads, screen titles, big numbers |
+| Typewriter | Special Elite | Labels, card titles, official documents, scoreboard names |
+| Handwriting | Permanent Marker | Annotations only, never body text. Short phrases, tilted. |
+| Body & numbers | IBM Plex Sans | Everything readable. All numbers use `tabular-nums`. |
+
+Type scale: 11 · 12.5 · 14.5 · 17 · 22 · 30 · 48 · 92 px.
+
+## Surfaces
+
+- **Paper** (`--paper`) is the page: ruled lines, a red margin, a grain texture.
+- **Card** (`--card`) is anything lying on the page: index cards, clippings, dossiers. A 1px warm border and a 2px offset shadow. No soft drop shadows; things are flat paper.
+- **Newsprint** (`--news`) is reserved for newspaper content and is cooler and grayer than the notebook.
+- **Field** (`--field`) is reserved for the scoreboard and broadcast.
+
+## Rules
+
+- **Props are seasoning:** at most one tape strip, paperclip or coffee ring per screen region.
+- **Rotation is subtle:** −2° to +2° for pinned items; 0° for anything you read at length.
+- **Stamps** (BANNED, CHASED!, CLOSED) are the only elements allowed to be loud, and they animate in once.
+- **Illustrations are two-tone halftone** (ink plus paper), never full color. Team colors appear only in crests, uniforms and scoreboard accents.
+- **Motion** has a physical cause: things slam, slide, flip or turn like paper. Everything has a reduced-motion fallback (fade, or nothing).
+- **Night mode** is a stadium at night, not inverted paper: chalkboard surfaces, light ink, and the field glows.
+
+## Motion tokens
+
+Four durations and four curves, shared by CSS (`--dur-*`, `--ease-*`) and the canvas (`UW.MOTION`). Pick by what the thing physically does:
+
+| Token | Duration | Curve | Use it for |
+|---|---|---|---|
+| snap | 120 ms | `--ease-snap` | Hover, tooltips, the outgoing half of a page change |
+| settle | 320 ms | `--ease-settle` | Cards, modals, broadcast cards and the tale of the tape sliding in |
+| slam | 450 ms | `--ease-slam` (overshoots) | Stamps, the gavel, the umpire's call |
+| drift | 900 ms+ | `--ease-drift` | Ambient motion: steam, blinking, idle portraits, parallax |
+
+Big moments get **impact**: a 60–130 ms hit-stop and a faint flash on contact, a camera push-in on home runs, and a screen jolt on brawls and ejections. In reduced motion the same moments become short cross-fades and still frames.
+
+## Team style tiles
+
+Each team has a kit (`UW.KITS` in `js/art3.js`): a home uniform in the team color (pinstripes for the Pilgrims and Senators), a gray away uniform trimmed in the team color, a cap, a lettering style, and the scoreboard skin you see at their park. The live versions are in Settings → Style guide.
+
+| Team | Lettering | Home | Their scoreboard | Motto |
+|---|---|---|---|---|
+| Pilgrims | Serif | Blue pinstripes, black cap | Black and gold | Since before you were born |
+| Lumberjacks | Slab (typewriter) | Orange, black cap | Wood brown and amber | Timber! |
+| Senators | Serif | Teal pinstripes, navy cap | Navy and parchment | Order. Decorum. Bunts. |
+| Crabs | Script (marker) | Gold, gold cap | Deep teal and gold | Pinch hitters |
+| Mirage | Block (sans) | Pink, plum cap | Plum and amber | Now you see us |
+| Gators | Block (sans) | Green, dark green cap | Swamp green and gold | Bite first |
+| Monks | Serif | Violet, indigo cap | Indigo and gold | Silence is a strategy |
+| You | Typewriter | Red pinstripes | The default broadcast bug | — |
+
+## The papers
+
+Which paper covers a game depends on what happened (`UW.ART.paperFor`):
+
+| Paper | When | Look |
+|---|---|---|
+| **The Daily Box Score** (broadsheet) | Clean games, most wins | Serif masthead, double rule, two columns with a drop cap, a pull quote |
+| **The Daily Screamer** (tabloid) | Any incident, a ban, or 120+ ire | Red masthead, italic sans, an all-caps sans headline, a yellow kicker |
+| **The [City] Courier** (the rival town's paper) | A loss to a team whose rivalry is 40+ | Italic serif masthead, a rule in their color, a gloating kicker |
+
+Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through the season (yellowing, a fold crease, a coffee ring that stays in the same place for that save).
+
+## The world shows your choices
+
+- **You** (`UW.ART.manager`): five looks, from clean-cut to sunglasses and a toothpick, based on malice, rules written about you and villainy.
+- **The desk**: trophies on the shelf, a Hall of Shame clipping pinned to the corkboard for every front page, cease-and-desist letters stacking by the fax, and a coffee that goes from steaming to cold (with rings multiplying) as you sour.
+- **The rulebook**: red-pen strike-throughs on banned rules, tally marks for every use, sticky notes in the margin, and a page edge that thickens with every rule written about you.
+
+## Characters and cameras (v11)
+
+- **Players** are built from jointed limbs with consistent proportions: thigh 14, shin 13, upper arm 12, forearm 11 (scene units). Light comes from the sun at upper right (one shadow down-left, shading on the right of the torso) or from two light towers at night (two shadows, a warm rim light).
+- **Portraits** are busts on their own colored card, each with a silhouette you can read at thumbnail size: the commissioner tall and narrow with a bow tie, the owner wide in a three-piece suit, the coach in a red windbreaker, the rival in a turtleneck and shades, the beat writer in a fedora, the umpire in his chest protector.
+- **Cameras**: CAM 1 center field (default), CAM 3 high home (balls in play), the blimp (series openers), CAM 5 dugout (your bench, on big ire spikes). Cuts are hard, with a small camera label; replays hide the score bugs.
+- **Parks** have a color grade each, applied over the whole frame at 8–12% strength. Never more: the kits still have to read.
+- **Seasons** have a palette: fresh in the early weeks, amber in September, cool in the offseason. The office wall, the paper tint and the turf all follow it.
+- **Lettering** (`UW.ART.lettered`) is reserved for three words: CHAMPIONS, FIRED and CLOSED FOREVER.
+
+## The ballpark and its people (v12)
+
+- **One hand:** every figure on the canvas has an ink outline under its color and halftone-dot shading, like the drawn illustrations. Never flat gray shading.
+- **Who's on the field from CAM 1:** pitcher, catcher, umpire (masked), batter, on-deck hitter, the four infielders, two base coaches, runners, and sometimes the bullpen and the mascot. Outfielders only appear in CAM 3.
+- **Mascots** are original critters in the home team's color; they hold a sign, never speak.
+- **Type:** the condensed sans (`--f-cond`) is for numbers and labels in tight spaces (scoreboards, the tabloid, stat labels). It never sets body text.
+- **High contrast** drops texture, props and the sketch filter, and draws every edge in black. Anything new must stay legible there (`node tools/contrast.js` checks it).
+
+## Art packs and print (v13)
+
+- **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).
+- **Print** keeps the paper and drops the desk: no tabs, buttons, props or shadows; rule cards and photos never split across pages.
+- **The broadcast package** (lower thirds, the inning wrap, captions) sits bottom-left and bottom-right, clear of the score bug and the pitcher bug; `tools/motion.js` checks that no two overlap.
+
+## Variety (v14)
+
+- Anything a player sees after every game (photos, pundit lines, story paragraphs, routine headlines) needs at least four versions, chosen deterministically (by date or game, never the engine's RNG). `node tools/season.js` flags anything that shows in more than a quarter of a season's games.

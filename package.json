@@ -1,0 +1,23 @@
+{
+  "name": "unwritten",
+  "version": "0.15.0",
+  "private": true,
+  "description": "A sabermetrics simulator for antagonism. Open index.html to play.",
+  "scripts": {
+    "test": "node tools/test.js",
+    "balance": "node tools/balance.js 100 full",
+    "check:contrast": "node tools/contrast.js",
+    "check:layout": "node tools/layout.js",
+    "check:css": "node tools/lint-css.js",
+    "motion": "node tools/motion.js",
+    "shots": "node tools/shoot.js",
+    "review": "node tools/review.js",
+    "check": "node tools/check.js",
+    "check:quick": "node tools/check.js --quick",
+    "season": "node tools/season.js",
+    "verify": "node tools/verify.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}

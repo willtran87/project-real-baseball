@@ -1,0 +1,519 @@
+// Unwritten — v6 systems built on the engine's hook API:
+// managing, showdowns, opposing manager calls, weather, rule-card drafts,
+// custom rules & rule packs, league randomizer/editor, ironman, box scores,
+// awards, history wall, their file on you, farm system, umpire lobbying, quotes.
+var UW = globalThis.UW = globalThis.UW || {};
+
+(function () {
+  const { clamp, pick, randint, chance, money, shuffle } = UW.util;
+  const fix2 = x => +x.toFixed(2);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const weBat = g => g.api.weBat();
+  const headline = (S, t) => UW._headline(S, t);
+
+  // ===========================================================================
+  // 1. Managing: pinch hitter, hit-and-run, intentional walk, pull your pitcher
+  // ===========================================================================
+  UW.MANAGE = {
+    pinch: { name: 'Pinch-hit', desc: 'A fresh bench bat (55/55) hits for the next batter, for the rest of the game. Once per game.',
+      can: g => weBat(g) && !g.used.pinch && !g.pinch },
+    hitrun: { name: 'Hit-and-run', desc: 'Runner on first goes: no double play, first-to-third on a single — but caught 45% of the time on a strikeout.',
+      can: g => weBat(g) && g.bases[0] && !g.bases[1] && g.outs < 2 && !g.hitRun },
+    ibb: { name: 'Intentional walk', desc: 'Put their next hitter on. Walking their best hitter is a provocation (+4 tilt).',
+      can: g => !weBat(g) && !g.bases[0] && !g.ibbNext },
+    pull: { name: 'Pull your pitcher', desc: 'Go to the bullpen now.',
+      can: g => !weBat(g) && g.ourP.starter }
+  };
+  UW.Game.canManage = (g, id) => !g.done && !g.pending && UW.MANAGE[id].can(g);
+  UW.Game.manage = (g, id) => {
+    if (!UW.Game.canManage(g, id)) return false;
+    UW.Game.record(g, 'manage', id);
+    if (id === 'pinch') {
+      g.used.pinch = true;
+      g.pinch = UW.makeBatter({ name: 'PH ' + pick(UW.LAST), contact: 55, power: 55, speed: 50, bench: true });
+      g.api.log('pbp', `You call on ${g.pinch.name} off the bench.`);
+    } else if (id === 'hitrun') { g.hitRun = true; g.api.log('pbp', 'The hit-and-run is on.'); }
+    else if (id === 'ibb') { g.ibbNext = true; }
+    else if (id === 'pull') { g.api.log('pbp', 'You make the walk to the mound yourself.'); g.api.pullOurPitcher(); }
+    return true;
+  };
+
+  // ===========================================================================
+  // 2. Showdown at-bats (pitch-by-pitch flavor, real odds shifts)
+  // ===========================================================================
+  const SHOW = {
+    take: { label: 'Take: make him throw strikes', desc: 'More walks, a few more strikeouts.', m: { bb: 0.07, k: 0.03, hit: -0.02 } },
+    protect: { label: 'Protect: shorten up, put it in play', desc: 'Far fewer strikeouts, less power.', m: { k: -0.08, hr: -0.04, hit: 0.01 } },
+    sit: { label: 'Sit on the fastball', desc: 'Swing big. Great vs a rattled pitcher, bad vs a calm one.', m: { hr: 0.05, k: 0.05 } }
+  };
+  UW.hooks.preMoment.push((g, bat) => {
+    const P = g.oppP;
+    if ((g.showdowns || 0) >= 2 || g.asked['show' + g.inning]) return false;
+    const late = g.inning >= 7 && Math.abs(g.score.us - g.score.them) <= 2 && (g.bases[1] || g.bases[2]);
+    const aceLoaded = P.starter && g.oppStarter.ace && g.bases[0] && g.bases[1] && g.bases[2];
+    if (!late && !aceLoaded) return false;
+    g.asked['show' + g.inning] = true;
+    g.showdowns = (g.showdowns || 0) + 1;
+    const calm = P.comp >= 50;
+    return g.api.ask('showdown', `⚔️ <b>SHOWDOWN:</b> ${bat.name} vs ${P.name}${P.nick ? ` "${P.nick}"` : ''}, runners in scoring position. Composure ${Math.round(P.comp)}. What's the approach?`,
+      Object.entries(SHOW).map(([id, x]) => ({ id, label: x.label, desc: x.desc,
+        odds: id === 'take' ? 'Walk chance +7 pts' : id === 'protect' ? 'Strikeout chance −8 pts' : `Homer chance +5 pts · hit chance ${calm ? '−2' : '+3'} pts (he's ${calm ? 'calm' : 'rattled'})` })),
+      'protect', { bat });
+  });
+  UW.moments.showdown = (g, o) => { g.showdown = o; };
+  const PITCHES = ['Fastball, outside. Ball.', 'Slider, swung on and missed.', 'Fastball, fouled straight back.', 'Curveball in the dirt. Ball.', 'Changeup, fouled off.', 'Fastball at the knees. Called strike.', 'Slider, just misses. Ball.'];
+
+  // ===========================================================================
+  // 3. Opposing manager calls, 4. weather, cards, custom rules, ump
+  // ===========================================================================
+  const WEATHER = {
+    clear: { label: 'Clear skies' }, sun: { label: 'Day game, bright sun', note: 'Fly balls get lost in the sun: everyone hits a little better.' },
+    cold: { label: 'Cold night', note: 'Cold hands: pitchers recover composure more slowly.' },
+    rain: { label: 'Rain in the forecast', note: 'A delay is possible. If you\'re ahead after five, you could try to get it called.' }
+  };
+  UW.WEATHER = WEATHER;
+
+  UW.CARDS = {
+    lineup:     { name: 'Stolen Lineup Card', desc: 'This series: opponents start every game +10 tilt.' },
+    rosin:      { name: 'Loaded Rosin Bag', desc: 'This series: your starters get +3 stuff.' },
+    homeump:    { name: 'Hometown Umpire', desc: 'This series: home-plate umpires have +40% patience at your park.' },
+    press:      { name: 'Fake Press Release', desc: 'This series: their starters begin at +8 ire.' },
+    icebath:    { name: 'Ice Baths', desc: 'This series: your team\'s tilt is halved every half-inning.' },
+    hecklers:   { name: 'Season Tickets for Hecklers', desc: 'This series: +4 ire every home half-inning you bat. +1 heat each.' },
+    intern:     { name: 'Analytics Intern', desc: 'This series: projections are free and exact, +1 RP per game.' },
+    translation:{ name: 'Bad Translation', desc: 'This series: their counter-scouting report on you is gibberish (no counter).' },
+    nephew:     { name: 'The Groundskeeper\'s Nephew', desc: 'This series: the infield is wet at every home game (more errors for them).' }
+  };
+  UW.cardOn = (S, id) => !!(S.card && S.card.id === id && S.card.sIdx === S.sIdx && S.card.phase === S.phase);
+
+  UW.hooks.create.push((S, g) => {
+    g.used = {};
+    // weather
+    g.weather = pick(['clear', 'clear', 'clear', 'clear', 'sun', 'cold', 'rain']);
+    if (UW.isOff && UW.isOff(S, 'weather')) g.weather = 'clear';
+    if (g.weather !== 'clear') g.api.log('pbp', `Weather: ${WEATHER[g.weather].label}. ${WEATHER[g.weather].note}`);
+    // league randomizer overrides
+    if (S.teamTactics && S.teamTactics[g.oppId]) g.oppTactics = S.teamTactics[g.oppId].concat((S.extraTactics || {})[g.oppId] || []);
+    if (S.mgrOverride && S.mgrOverride[g.oppId]) g.mgr = S.mgrOverride[g.oppId];
+    // rule cards
+    if (UW.cardOn(S, 'lineup')) { g.api.addTilt(10); g.api.log('rule', 'Stolen Lineup Card: they can\'t find their batting order. <b>+10 tilt</b>'); }
+    if (UW.cardOn(S, 'rosin')) g.ourP.stuff += 3;
+    if (UW.cardOn(S, 'homeump') && g.home) { g.ump.pat = Math.round(g.ump.pat * 1.4); g.ump.max = g.ump.pat; g.ump.start = g.ump.pat; }
+    if (UW.cardOn(S, 'press')) { g.api.addIre(8); g.api.log('rule', `${g.oppP.name} read a "press release" about himself. <b>+8 ire</b>`); }
+    if (UW.cardOn(S, 'translation')) g.O.counter = null;
+    if (UW.cardOn(S, 'nephew') && g.home) { g.wet = true; g.api.log('rule', 'The infield is soaked. The groundskeeper\'s nephew shrugs.'); }
+    // box score snapshot
+    g.box0 = {};
+    g.lineup.forEach(p => { g.box0[p.id] = Object.assign({}, p.stats); });
+  });
+
+  UW.hooks.halfStart.push(g => {
+    const S = g.S;
+    if (UW.cardOn(S, 'icebath')) g.ourTilt = Math.floor(g.ourTilt / 2);
+    if (weBat(g)) {
+      if (UW.cardOn(S, 'hecklers') && g.home) { const x = 4 * g.api.ireMult('chatter', null); g.api.addIre(x); g.heatGain += 1; g.ireByRule.coach = (g.ireByRule.coach || 0) + x; }
+      // custom & pack rules of team/office kind fire each of your half-innings
+      Object.keys(S.customRules || {}).concat(Object.keys(UW.PACK_RULES || {})).forEach(id => {
+        const r = UW.RULES[id];
+        if (r && (r.kind === 'team' || r.kind === 'office') && g.active.has(id)) g.api.fire(id, null, { quiet: !chance(0.45), text: `Your dugout runs "${r.name}." ${r.flavor || ''}` });
+      });
+    }
+    // rain delay
+    if (g.weather === 'rain' && !g.rainDone && g.inning >= 5 && g.inning <= 7 && chance(0.3)) {
+      g.rainDone = true;
+      const P = g.oppP;
+      g.api.log('big', '🌧️ RAIN DELAY. The tarp comes out.');
+      if (g.inning >= 6 && g.score.us > g.score.them) {
+        g.api.ask('rain', `🌧️ Rain delay, and you're ahead ${g.score.us}-${g.score.them} in the ${g.inning}th. The game is official. Do you…`, [
+          { id: 'stall', label: 'Stall until they call it', desc: 'Your grounds crew "can\'t find" the tarp crank. 55%: the game is called and you win. +5 heat.', odds: 'Called game: 55%' },
+          { id: 'play', label: 'Play on', desc: 'Wait it out like gentlemen. Their pitcher gets a breather.' }
+        ], 'play');
+      } else {
+        P.comp = Math.min(P.base, P.comp + 10); P.ire = Math.max(0, P.ire - 15); g.ourTilt = Math.max(0, g.ourTilt - 10);
+        g.api.log('pbp', 'Forty minutes later, play resumes. Everyone has cooled off.');
+      }
+    }
+  });
+  UW.moments.rain = (g, o) => {
+    if (o === 'stall') {
+      g.heatGain += 5;
+      if (chance(0.55)) {
+        g.api.log('big', '🌧️ The umpires call it. RAIN-SHORTENED VICTORY. Your grounds crew is "devastated."');
+        g.api.pushEvt({ type: 'rainCalled' });
+        (g.flashes = g.flashes || []).push({ big: 'CALLED: RAIN', small: 'You win', type: 'rain' });
+        g.api.finish();
+        return;
+      }
+      g.api.log('pbp', 'The rain stops. Play resumes. Everyone knows what you tried.');
+      g.api.addTilt(8);
+    } else { g.oppP.comp = Math.min(g.oppP.base, g.oppP.comp + 10); g.api.log('pbp', 'Play resumes after a long delay.'); }
+  };
+
+  UW.hooks.preOurPA.push((g, bat, m) => {
+    const S = g.S, P = g.oppP;
+    // showdown approach
+    if (g.showdown) {
+      const x = SHOW[g.showdown].m;
+      Object.keys(x).forEach(k => (m[k] += x[k]));
+      if (g.showdown === 'sit') m.hit += P.comp < 50 ? 0.03 : -0.02;
+      g.api.log('pbp', `<i>${pick(PITCHES)} ${pick(PITCHES)} ${pick(PITCHES)}</i>`);
+      g.showdown = null;
+    }
+    if (g.halfPlay === 'ambush' && UW.cardOn(S, 'intern')) m.hit += 0.005;
+    // weather
+    if (g.weather === 'sun') m.hit += 0.01;
+    if (g.weather === 'cold') P.comp = Math.max(3, P.comp - 0.4);
+    // custom/pack batter rules
+    Object.keys(S.customRules || {}).concat(Object.keys(UW.PACK_RULES || {})).forEach(id => {
+      const r = UW.RULES[id];
+      if (r && r.kind === 'batter' && g.api.hasRule(bat, id) && chance(0.5)) g.api.fire(id, bat, { quiet: !chance(0.35), text: `${bat.name}: "${r.name}." ${r.flavor || ''}` });
+    });
+    // opposing manager: intentional walk to your dangerous hitter
+    if (g.mgr && (g.mgr.style === 'oldschool' || g.mgr.style === 'analyst') && !g.used.oppIBB && g.inning >= 7 &&
+        Math.abs(g.score.us - g.score.them) <= 2 && (g.bases[1] || g.bases[2]) && !g.bases[0] && bat.power >= 58 && chance(0.6)) {
+      g.used.oppIBB = true; g.forceResult = 'IBB';
+      g.api.log('warn', `${g.mgr.name} orders an intentional walk to ${bat.name}.${['showboat', 'diva'].includes(bat.arch) ? ` ${bat.name} is offended. (+4 your tilt)` : ''}`);
+      if (['showboat', 'diva'].includes(bat.arch)) g.api.addOurTilt(4);
+    }
+  });
+
+  UW.hooks.preTheirPA.push((g, bat, m) => {
+    const S = g.S;
+    if (g.weather === 'sun') m.hit += 0.01;
+    if (g.weather === 'cold') g.ourP.comp = Math.max(25, g.ourP.comp - 0.3);
+    // player's manager sends up a pinch hitter late
+    if (g.mgr && g.mgr.style === 'players' && !g.used.oppPH && g.inning >= 8 && Math.abs(g.score.us - g.score.them) <= 2 && chance(0.35)) {
+      g.used.oppPH = true; m.hit += 0.04;
+      g.api.log('warn', `${g.mgr.name} sends up a pinch hitter with a big smile. Fresh legs.`);
+    }
+    // custom/pack pitcher rules
+    const sp = g.ourP.starter ? g.ourP.src : null;
+    if (sp) Object.keys(S.customRules || {}).concat(Object.keys(UW.PACK_RULES || {})).forEach(id => {
+      const r = UW.RULES[id];
+      if (r && r.kind === 'pitcher' && g.api.hasRule(sp, id) && chance(0.4)) { g.api.fire(id, sp, { quiet: true }); g.api.addTilt(1); m.hit -= 0.01; }
+    });
+  });
+
+  UW.hooks.fired.push((g, id, actor) => {
+    // hothead managers explode at celebrations
+    if (g.mgr && g.mgr.style === 'hothead' && (id === 'admire' || id === 'trot') && !g.used.mgrRant) {
+      g.used.mgrRant = true; g.api.addTilt(6);
+      g.api.log('warn', `${g.mgr.name} comes out of the dugout screaming. His team feeds off it. (+6 tilt)`);
+    }
+    // their file on you
+    if (actor && actor.id && !actor.bench) {
+      const f = g.O.file = g.O.file || {};
+      const k = actor.id + '|' + id;
+      f[k] = (f[k] || 0) + 1;
+    }
+  });
+
+  // ===========================================================================
+  // 5. Rule-card drafts
+  // ===========================================================================
+  UW.EVENTS.draft = {
+    can: () => false,
+    title: () => 'Series prep: pick a card',
+    text: S => `The coach has three tricks ready for the <b>${UW.teamById(UW.nextOpp(S)).name}</b> series. Pick one. It lasts for this series only.`,
+    options: (S, c) => c.cards.map(id => ({ id, label: UW.CARDS[id].name, desc: UW.CARDS[id].desc })),
+    resolve: (S, c, o) => { S.card = { id: o, sIdx: S.sIdx, phase: S.phase }; return `Card played: ${UW.CARDS[o].name}.`; }
+  };
+  function offerDraft(S) {
+    if (S.events.some(e => e.type === 'draft')) return;
+    S.events.push({ type: 'draft', ctx: { cards: shuffle(Object.keys(UW.CARDS)).slice(0, 3) } });
+  }
+  const origCost = UW.projectCost, origFuzzy = UW.projectFuzzy;
+  UW.projectCost = S => (UW.cardOn(S, 'intern') ? 0 : origCost(S));
+  UW.projectFuzzy = S => (UW.cardOn(S, 'intern') ? false : origFuzzy(S));
+
+  // ===========================================================================
+  // 6. Custom rules (author your own) and JSON rule packs
+  // ===========================================================================
+  UW.authorCost = 8;
+  UW.registerCustom = S => {
+    Object.entries(S.customRules || {}).forEach(([id, def]) => {
+      UW.RULES[id] = def;
+      if (!S.rules[id]) S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: true, mult: 1 };
+    });
+    Object.entries(UW.PACK_RULES || {}).forEach(([id, def]) => {
+      UW.RULES[id] = def;
+      if (!S.rules[id]) S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: false, tests: 0, mult: +(0.8 + Math.random() * 0.45).toFixed(2), how: 'pack', found: { season: S.season || 1, day: S.day } };
+    });
+  };
+  UW.authorRule = (S, a, b, name) => {
+    S.customRules = S.customRules || {};
+    const n = Object.keys(S.customRules).length;
+    if (n >= 3) return 'Your notebook only has room for three inventions.';
+    if (S.rp < UW.authorCost) return `Inventing a rule costs ${UW.authorCost} RP.`;
+    if (!a || !b || a === b || !UW.usable(S, a) || !UW.usable(S, b)) return 'Pick two different rules you can currently use.';
+    name = String(name || '').replace(/[<>&"]/g, '').trim().slice(0, 40);
+    if (!name) return 'Give your rule a name.';
+    const A = UW.RULES[a], B = UW.RULES[b];
+    const id = 'custom' + (n + 1);
+    S.customRules[id] = {
+      name, kind: 'team', tag: A.tag || B.tag, ire: Math.max(3, Math.round((A.ire + B.ire) * 0.45)), deny: Math.round((A.deny + B.deny) / 2),
+      trigger: 'Every half-inning you bat', custom: true,
+      desc: `Your own invention: equal parts ${A.name} and ${B.name}.`,
+      effect: 'Fires every time you come up to bat. The league has never seen anything like it.',
+      flavor: pick(['Nobody in the stadium knows what they\'re watching.', 'Even your own players look confused.', 'The broadcast booth is silent.']),
+      written: `Rule 9.99(${'abc'[n]}): The practice known as "${name}" — invented by the ${S.teamName} — is hereby prohibited, whatever it is.`
+    };
+    S.rp -= UW.authorCost;
+    UW.registerCustom(S);
+    S.rules[id].found = { season: S.season || 1, day: S.day };
+    headline(S, `${S.teamName} unveil something they're calling "${name}." League rulebook committee convenes emergency session`);
+    return null;
+  };
+  const PKEY = 'uw-packs';
+  UW.PACK_RULES = {};
+  try { (JSON.parse(localStorage.getItem(PKEY) || '[]') || []).forEach(p => Object.assign(UW.PACK_RULES, p.rules)); } catch (e) { /* ignore */ }
+  UW.loadPack = text => {
+    let pack;
+    try { pack = JSON.parse(text); } catch (e) { return 'That file is not valid JSON.'; }
+    if (!pack || typeof pack.rules !== 'object') return 'A rule pack needs a "rules" object.';
+    const clean = {};
+    for (const [rawId, r] of Object.entries(pack.rules)) {
+      const id = 'pack_' + String(rawId).replace(/[^a-z0-9_]/gi, '').slice(0, 24);
+      if (!r || typeof r.name !== 'string') return `Rule "${rawId}" needs a name.`;
+      const kind = ['batter', 'pitcher', 'team', 'office'].includes(r.kind) ? r.kind : 'team';
+      clean[id] = {
+        name: String(r.name).replace(/[<>&"]/g, '').slice(0, 40), kind, tag: UW.TAGS[r.tag] ? r.tag : null,
+        ire: clamp(+r.ire || 4, 0, 30), deny: clamp(+r.deny || 50, 0, 99),
+        trigger: String(r.trigger || (kind === 'batter' ? 'Half of plate appearances' : kind === 'pitcher' ? 'Some opposing plate appearances' : 'Every half-inning you bat')).replace(/[<>&"]/g, '').slice(0, 80),
+        desc: String(r.desc || 'A community-made unwritten rule.').replace(/[<>&"]/g, '').slice(0, 200),
+        effect: String(r.effect || 'Ire on the opposing pitcher.').replace(/[<>&"]/g, '').slice(0, 120),
+        written: String(r.written || `Rule 10.00: "${r.name}" is prohibited.`).replace(/[<>&"]/g, '').slice(0, 220), pack: String(pack.name || 'Rule pack').replace(/[<>&"]/g, '').slice(0, 40)
+      };
+    }
+    if (!Object.keys(clean).length) return 'The pack has no rules.';
+    let packs = [];
+    try { packs = JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { /* ignore */ }
+    packs.push({ name: pack.name || 'Rule pack', rules: clean });
+    try { localStorage.setItem(PKEY, JSON.stringify(packs)); } catch (e) { /* ignore */ }
+    Object.assign(UW.PACK_RULES, clean);
+    return null;
+  };
+  UW.listPacks = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { return []; } };
+  UW.clearPacks = () => { try { localStorage.removeItem(PKEY); } catch (e) { /* ignore */ } UW.PACK_RULES = {}; };
+  UW.SAMPLE_PACK = JSON.stringify({ name: 'Sample Pack', rules: {
+    eyebrow: { name: 'The Eyebrow Raise', kind: 'batter', tag: 'chatter', ire: 4, deny: 90, desc: 'One eyebrow. Slowly. After every pitch.', written: 'Rule 10.01: Batters shall keep both eyebrows level.' },
+    organ: { name: 'Organist on Payroll', kind: 'team', tag: 'chatter', ire: 3, deny: 70, desc: 'Your organist plays a funeral march every time their pitcher takes the mound.' }
+  } }, null, 2);
+
+  // ===========================================================================
+  // 7. League randomizer and editor (names/colors), 8. ironman
+  // ===========================================================================
+  UW.newOpts = {};   // set by the UI right before UW.newState: { randomLeague, ironman }
+  const origEnsure = UW.ensureTeams;
+  UW.ensureTeams = S => {
+    origEnsure(S);
+    const names = S.teamNames || {};
+    for (let i = 0; i < UW.TEAMS.length; i++) {
+      const t = UW.TEAMS[i];
+      if (names[t.id]) UW.TEAMS[i] = Object.assign({}, t, names[t.id]);
+    }
+    UW.registerCustom(S);
+  };
+  UW.renameTeam = (S, id, city, name, color) => {
+    S.teamNames = S.teamNames || {};
+    const clean = x => String(x || '').replace(/[<>&"]/g, '').trim().slice(0, 24);
+    S.teamNames[id] = { city: clean(city) || UW.teamById(id).city, name: clean(name) || UW.teamById(id).name, color: /^#[0-9a-f]{6}$/i.test(color || '') ? color : UW.teamById(id).color };
+    UW.ensureTeams(S);
+  };
+  function randomizeLeague(S) {
+    const tempers = Object.keys(UW.TEMPERS);
+    const tacticPool = ['umpire', 'inside', 'chirp', 'sweet', 'chorus', 'admire'];
+    const styles = [['oldschool', 'Old-School'], ['hothead', 'Hothead'], ['analyst', 'Analyst'], ['players', "Player's Manager"]];
+    S.teamTactics = {}; S.mgrOverride = {};
+    UW.TEAMS.forEach(t => {
+      const O = S.opps[t.id];
+      O.starters = [0, 1, 2].map(() => UW._genStarter(t, pick(tempers)));
+      S.teamTactics[t.id] = shuffle(tacticPool).slice(0, randint(1, 3));
+      const st = pick(styles), base = UW.MANAGERS[t.id] || { name: 'Manager' };
+      S.mgrOverride[t.id] = { name: base.name, style: st[0], label: st[1], note: 'Randomized league: tendencies unknown until you see them.' };
+    });
+    S.randomLeague = true;
+    headline(S, 'RANDOMIZED LEAGUE: nobody knows anything. Scouts "thrilled, terrified"');
+  }
+
+  // ===========================================================================
+  // 9-12. Box scores, awards, history wall, farm system
+  // ===========================================================================
+  function prospect(S) {
+    const r = UW.makeBatter({ pos: pick(UW.POSITIONS), contact: randint(40, 52), power: randint(38, 54), speed: randint(45, 75), arch: 'none' });
+    r.age = randint(18, 20); r.salary = 0.15; r.years = 3; r.mood = 60; r.careerTrig = 0; r.potential = randint(1, 3); r.prospect = true;
+    return r;
+  }
+  const LEANS = {
+    villains: ['showboat', 'pest', 'instigator', 'diva'], analysts: ['iceman', 'veteran', 'opportunist', 'squeaky'],
+    spoilers: ['hothead', 'enforcer', 'pest', 'opportunist'], none: ['showboat', 'iceman', 'pest', 'hothead']
+  };
+  UW.promote = (S, pid, releaseId) => {
+    const p = (S.farm || []).find(x => x.id === pid);
+    const old = S.roster.find(x => x.id === releaseId);
+    if (!p || !old) return 'Pick a prospect and a hitter to send down.';
+    const pool = LEANS[S.identity || 'none'].filter(a => !UW.ARCHETYPES[a].locked || UW.unlockedArch().includes(a));
+    p.arch = pick(pool.length ? pool : LEANS.none);
+    p.pos = old.pos; delete p.prospect;
+    S.roster[S.roster.indexOf(old)] = p;
+    S.farm = S.farm.filter(x => x !== p);
+    headline(S, `${S.teamName} call up ${p.name} (${p.age}). Farm director: "He learned a lot. Mostly bad things."`);
+    return `${p.name} is up — and he's become ${UW.ARCHETYPES[p.arch].name}, shaped by your ${S.identity ? UW.IDENTITIES[S.identity].name : 'system'}. ${old.name} is gone.`;
+  };
+
+  function quoteFor(p, g, rep) {
+    const A = {
+      showboat: ['"I just like to see where they land. Is that a crime? Apparently it\'s almost a crime."', '"Somebody has to be the main character."'],
+      pest: ['"I wasn\'t stalling. I was thinking. About stalling."', '"Ask him why he\'s so sensitive."'],
+      hothead: ['"He knows what he did."', '"I\'d do it again. I\'d do it right now."'],
+      iceman: ['"It was a baseball game."', '"I don\'t read the papers. I don\'t read anything."'],
+      villain: ['"Boo louder. I can\'t hear you."', '"Every city hates me. That\'s called a brand."'],
+      veteran: ['"In my day we did this too. We just didn\'t write it down."', '"The kid\'ll learn."'],
+      instigator: ['"I didn\'t do anything. I just said something to the guy who said something."', '"Vibes were immaculate."'],
+      squeaky: ['"That pitch was a ball and I will die on that hill."', '"I have a very good relationship with every umpire. They just don\'t know it."'],
+      none: ['"I just want to play baseball, man."', '"I don\'t love everything we\'re doing. But a win\'s a win."'],
+      diva: ['"I don\'t do interviews after games where I didn\'t homer."', '"Tell the photographers my left side is better."'],
+      enforcer: ['"Nobody touches my guys."', '"I\'m not mad. You\'d know if I was mad."'],
+      mole: ['"No comment. I was never here."'], opportunist: ['"He was rattled. I noticed. That\'s my whole thing."']
+    };
+    return pick(A[p.arch] || A.none);
+  }
+  const OPP_QUOTES = {
+    oldschool: ['"There\'s a right way to play this game, and they have never heard of it."', '"I\'ve already called the league office. Twice."'],
+    hothead: ['"Next time we see them, it\'s not going to be pretty."', '"I\'m not allowed to say what I think."'],
+    analyst: ['"Their system is interesting. Our system is better. We\'ll see."', '"We have a model for them now."'],
+    players: ['"Honestly? Kind of fun. Don\'t tell my players I said that."', '"We\'ll let them have their fun."']
+  };
+
+  UW.teamStatement = (S, choice) => {
+    const last = S.lastGame;
+    if (!last || last.statementDone) return null;
+    last.statementDone = true;
+    const actors = new Set(Object.keys(last.actors || {}));
+    if (choice === 'back') {
+      UW.allPlayers(S).forEach(p => { if (actors.has(p.id)) p.mood = clamp(p.mood + 3, 0, 100); });
+      S.heat += 2; S.villainy = clamp(S.villainy + 2, 0, 100);
+      return 'You backed your guys. They noticed. So did the league.';
+    }
+    if (choice === 'sorry') {
+      UW.allPlayers(S).forEach(p => {
+        if (['villain', 'showboat', 'diva'].includes(p.arch)) p.mood = clamp(p.mood - 4, 0, 100);
+        if (p.arch === 'none') p.mood = clamp(p.mood + 4, 0, 100);
+      });
+      S.heat = Math.max(0, S.heat - 4);
+      return 'A public apology. Your Showboats are sulking. The league is placated (−4 heat).';
+    }
+    return 'No comment.';
+  };
+
+  UW.records = S => (S.records = S.records || { maliceGame: 0, maliceSeason: 0, winsSeason: 0, bansSeason: 0 });
+
+  // ===========================================================================
+  // Office: lobby for an umpire
+  // ===========================================================================
+  UW.ACTIONS.lobbyump = {
+    name: 'Request a Friendly Umpire', desc: '+6 heat, −$0.10M. Tonight\'s umpire: the most patient one who doesn\'t hate you.',
+    can: S => S.money >= 0.1,
+    run: S => {
+      const best = UW.UMPIRES.slice().sort((a, b) => (b.patience - ((S.umps[b.name] || {}).grudge || 0)) - (a.patience - ((S.umps[a.name] || {}).grudge || 0)))[0];
+      S.nextUmp = best.name; S.heat += 6; S.money = fix2(S.money - 0.1);
+      return `A few phone calls later: ${best.name} will work tonight.`;
+    }
+  };
+
+  // ===========================================================================
+  // Hooks
+  // ===========================================================================
+  UW.hooks.newState.push(S => {
+    S.farm = [prospect(S), prospect(S), prospect(S)];
+    S.awards = []; S.wall = []; S.records = { maliceGame: 0, maliceSeason: 0, winsSeason: 0, bansSeason: 0 };
+    S.feed = []; S.customRules = {}; S.card = null;
+    S.ironman = !!UW.newOpts.ironman;
+    S.tutorial = true;
+    if (UW.newOpts.randomLeague) randomizeLeague(S);
+    UW.registerCustom(S);
+    offerDraft(S);
+  });
+
+  UW.hooks.newSeason.push(S => {
+    S.farm = (S.farm || []).concat(prospect(S)).slice(-4);
+    S.farm.forEach(p => { p.age++; });
+    offerDraft(S);
+  });
+
+  UW.hooks.afterGame.push((S, g, rep) => {
+    // box score
+    rep.box = g.lineup.filter(p => g.box0[p.id]).map(p => {
+      const a = g.box0[p.id], b = p.stats;
+      return { name: p.name, arch: p.arch, pa: b.pa - a.pa, h: b.h - a.h, hr: b.hr - a.hr, bb: b.bb - a.bb, k: b.k - a.k, ire: Math.round(b.ire - a.ire) };
+    });
+    g.events.filter(e => e.type === 'retaliation').forEach(e => { const p = UW.allPlayers(S).find(x => x.name === e.who); if (p) p.stats.hbp = (p.stats.hbp || 0) + 1; });
+    rep.actors = Object.assign({}, g.gameTrig);
+    // quotes
+    const notable = g.lineup.filter(p => !p.bench).sort((x, y) => ((g.gameTrig[y.id] || 0) + (y.stats.hr - (g.box0[y.id] || {}).hr || 0) * 3) - ((g.gameTrig[x.id] || 0) + (x.stats.hr - (g.box0[x.id] || {}).hr || 0) * 3));
+    rep.quotes = notable.slice(0, 2).map(p => ({ who: p.name, arch: p.arch, text: quoteFor(p, g, rep) }));
+    if (g.mgr) rep.oppQuote = { who: g.mgr.name, text: pick(OPP_QUOTES[g.mgr.style] || OPP_QUOTES.oldschool) };
+    S.feed = (rep.quotes.map(q => ({ day: S.day, who: q.who, text: q.text })).concat(S.feed || [])).slice(0, 20);
+    // farm development
+    (S.farm || []).forEach(p => { if (chance(0.15 + p.potential * 0.05)) p[pick(['contact', 'power', 'speed'])] += 1; });
+    // records
+    const R = UW.records(S);
+    if (g.malice > R.maliceGame) { R.maliceGame = +g.malice.toFixed(1); if (g.malice >= 2) rep.notes.push(`📈 Franchise record: ${g.malice.toFixed(1)} malice runs in a game`); }
+    R.maliceSeason = Math.max(R.maliceSeason, +S.malice.toFixed(1));
+    R.winsSeason = Math.max(R.winsSeason, S.standings.us.w);
+    R.bansSeason = Math.max(R.bansSeason, S.bansThisSeason || 0);
+    // intern card bonus
+    if (UW.cardOn(S, 'intern')) S.rp += 1;
+    // rain-called games
+    if (g.events.some(e => e.type === 'rainCalled')) headline(S, `${S.teamName} win rain-shortened game; their grounds crew "could not locate the tarp"`);
+    // drafts at each new series
+    if (S.phase === 'office' && S.sGame === 0 && S.day > 0) offerDraft(S);
+    if (S.phase === 'playoffs' && S.playoff && S.playoff.w + S.playoff.l === 0) offerDraft(S);
+    // awards at season's end
+    if (S.phase === 'over' && !S.awardsDone) {
+      S.awardsDone = true;
+      const hitters = S.roster.filter(p => p.stats.pa > 10);
+      const score = p => (p.stats.h / Math.max(1, p.stats.pa - p.stats.bb)) * 200 + p.stats.hr * 4;
+      const ourBest = hitters.slice().sort((a, b) => score(b) - score(a))[0];
+      const rival = (() => { const t = pick(UW.TEAMS); const b = S.opps[t.id].lineup.slice().sort((x, y) => y.power - x.power)[0]; return { name: b.name, team: t.name, score: 55 + randint(0, 25) }; })();
+      const ourScore = ourBest ? score(ourBest) - S.villainy / 8 : 0;
+      const mvp = ourBest && ourScore > rival.score ? { name: ourBest.name, ours: true } : { name: rival.name, team: rival.team, ours: false };
+      if (!mvp.ours && ourBest && score(ourBest) > rival.score) { ourBest.mood = clamp(ourBest.mood - 10, 0, 100); headline(S, `MVP SNUB: writers pass on ${ourBest.name} — "We just couldn't, in good conscience"`); }
+      const villain = S.roster.slice().sort((a, b) => b.stats.ire - a.stats.ire)[0];
+      const voty = villain && villain.stats.ire >= 120 ? { name: villain.name, ours: true } : { name: pick(UW.TEAMS.map(t => S.opps[t.id].starters[0].name)), ours: false };
+      if (voty.ours) { villain.mood = clamp(villain.mood + 10, 0, 100); S.villainy = clamp(S.villainy + 5, 0, 100); }
+      const aceTeam = pick(UW.TEAMS);
+      const cy = { name: S.opps[aceTeam.id].starters[0].name, team: aceTeam.name };
+      S.awards.push({ season: S.season || 1, mvp, voty, cy });
+      headline(S, `AWARDS: MVP ${mvp.name}${mvp.ours ? ` (${S.teamName})` : ''} · Villain of the Year ${voty.name}${voty.ours ? ' (accepts by blowing a kiss)' : ''} · Cy Young ${cy.name}`);
+      rep.awards = S.awards[S.awards.length - 1];
+    }
+  });
+
+  // History wall: notable players who retire or leave
+  const origNext = UW.nextSeason;
+  UW.nextSeason = S => {
+    const before = UW.allPlayers(S).map(p => ({ id: p.id, name: p.name, arch: p.arch, trig: p.careerTrig || 0, age: p.age, seasons: p.seasonsWithUs || 1 }));
+    UW.allPlayers(S).forEach(p => { p.seasonsWithUs = (p.seasonsWithUs || 1) + 1; });
+    const notes = origNext(S);
+    const now = new Set(UW.allPlayers(S).map(p => p.id));
+    before.filter(b => !now.has(b.id) && (b.trig >= 40 || b.seasons >= 3)).forEach(b => {
+      S.wall = S.wall || [];
+      S.wall.push({ name: b.name, arch: b.arch, trig: b.trig, seasons: b.seasons, left: S.season - 1 });
+      notes.push(`${b.name} goes up on the franchise wall (${b.trig} rules executed).`);
+    });
+    S.awardsDone = false;
+    return notes;
+  };
+
+  // Ironman: an abandoned game is finished automatically with the same seed
+  UW.resumeIronman = S => {
+    if (!S.ironman || !S.gameInProgress) return null;
+    const g = UW.Game.create(S, { auto: true, seed: S.gameInProgress.seed });
+    UW.Game.simToEnd(g);
+    S.gameInProgress = null;
+    const rep = UW.Game.apply(S, g);
+    rep.notes.unshift('IRONMAN: you left mid-game, so your coach finished it on autopilot.');
+    return rep;
+  };
+})();

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unwritten</title>
+  <meta name="theme-color" content="#2a2520">
+  <meta name="description" content="A sabermetrics simulator for antagonism. You're the GM of a bad baseball team. Baseball's unwritten rules aren't etiquette; they're exploitable mechanics.">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:title" content="Unwritten">
+  <meta property="og:description" content="A sabermetrics simulator for antagonism: weaponize baseball's unwritten rules.">
+  <meta property="og:image" content="icons/share.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/IBMPlexSans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/PlayfairDisplay-900.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app"><div class="boot" aria-busy="true">Unwritten<small>sharpening the pencils...</small></div></div>
+  <div id="toast"></div>
+  <script src="js/data.js"></script>
+  <script src="js/text.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/career.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/meta.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/art2.js"></script>
+  <script src="js/art3.js"></script>
+  <script src="js/broadcast.js"></script>
+  <script src="js/ui.js"></script>
+  <script>if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

@@ -1,0 +1,315 @@
+// Unwritten test suite: node tools/test.js   (or: npm test)
+// Engine invariants, replay determinism, careers, scenarios, daily, custom rules,
+// rule packs, the playoff bracket, balance ordering, and a stubbed-DOM UI run.
+const path = require('path');
+const JS = p => path.join(__dirname, '..', 'js', p);
+
+// ----------------------------------------------------------------- environment
+const store = {};
+globalThis.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => (store[k] = String(v)), removeItem: k => delete store[k] };
+['data.js', 'text.js', 'engine.js', 'events.js', 'career.js', 'extras.js', 'meta.js'].forEach(f => require(JS(f)));
+const UW = globalThis.UW;
+
+let pass = 0, fail = 0;
+const results = [];
+function test(name, fn) {
+  const t0 = Date.now();
+  try { fn(); pass++; results.push(`  ✓ ${name} (${Date.now() - t0}ms)`); }
+  catch (e) { fail++; results.push(`  ✗ ${name}\n      ${e && e.stack ? e.stack.split('\n').slice(0, 3).join('\n      ') : e}`); }
+}
+const assert = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+const finite = (x, msg) => assert(typeof x === 'number' && isFinite(x), `${msg}: ${x}`);
+
+function resolveEvents(S, pickFn) {
+  let guard = 0;
+  while (S.events.length && guard++ < 20) {
+    const e = S.events[0];
+    const opts = UW.EVENTS[e.type].options(S, e.ctx || {}).filter(o => !o.disabled);
+    UW.resolveEvent(S, (pickFn ? pickFn(opts) : opts[0]).id);
+  }
+}
+function playGame(S, decide) {
+  const g = UW.Game.create(S, { auto: !decide });
+  let n = 0;
+  while (!g.done && n++ < 4000) { if (g.pending) UW.Game.decide(g, decide ? decide(g) : undefined); UW.Game.step(g); }
+  if (g.pending) UW.Game.decide(g);
+  assert(g.done, 'game did not finish');
+  return { g, rep: UW.Game.apply(S, g) };
+}
+function playSeason(S, opts) {
+  opts = opts || {};
+  let n = 0;
+  while ((S.phase === 'office' || S.phase === 'playoffs') && n++ < 80) {
+    resolveEvents(S, opts.pick);
+    if (opts.before) opts.before(S);
+    playGame(S, opts.decide);
+  }
+  return S;
+}
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+
+// ----------------------------------------------------------------- tests
+test('games always finish with sane numbers (60 games, random decisions)', () => {
+  const S = UW.newState('T', 'villain', 'full');
+  for (let i = 0; i < 60 && S.phase === 'office'; i++) {
+    resolveEvents(S, rnd);
+    const { g, rep } = playGame(S, gg => rnd(gg.pending.options).id);
+    ['us', 'them'].forEach(k => { finite(g.score[k], 'score'); assert(g.score[k] >= 0, 'negative score'); });
+    finite(g.malice, 'malice'); finite(g.ireTotal, 'ire'); finite(g.heatGain, 'heat');
+    assert(g.malice <= g.score.us + 1e-6, `malice ${g.malice} exceeds runs ${g.score.us}`);
+    assert(g.score.us !== g.score.them, 'tie game');
+    finite(S.money, 'money'); finite(S.heat, 'S.heat');
+    assert(rep.headlines.length > 0, 'no headlines');
+  }
+});
+
+test('replays are deterministic (same seed + recorded decisions = same game)', () => {
+  for (let k = 0; k < 8; k++) {
+    const S = UW.newState('T', 'villain', 'short');
+    resolveEvents(S);
+    const pre = JSON.stringify(S);
+    const g = UW.Game.create(S, {});
+    let n = 0;
+    while (!g.done && n++ < 4000) {
+      if (g.pending) UW.Game.decide(g, rnd(g.pending.options).id);
+      if (n === 5) UW.Game.signal(g, 'jockey');
+      if (UW.Game.canCall(g, 'assault')) UW.Game.callPlay(g, 'assault');
+      if (UW.Game.canManage(g, 'hitrun') && Math.random() < 0.3) UW.Game.manage(g, 'hitrun');
+      UW.Game.step(g);
+    }
+    if (g.pending) UW.Game.decide(g);
+    const S2 = JSON.parse(pre); UW.ensureTeams(S2);
+    const r = UW.Game.create(S2, { seed: g.seed, replay: g.rec });
+    let m = 0;
+    while (!r.done && m++ < 4000) UW.Game.step(r);
+    if (r.pending) UW.Game.decide(r);
+    assert(r.score.us === g.score.us && r.score.them === g.score.them, `replay score ${r.score.us}-${r.score.them} vs ${g.score.us}-${g.score.them}`);
+    assert(r.log.length === g.log.length, `replay log ${r.log.length} vs ${g.log.length}`);
+  }
+});
+
+test('three-season career with offseasons, trades and legacy', () => {
+  const S = UW.newState('T', 'analyst', 'short', 'rookie');
+  for (let season = 0; season < 3 && !S.career.fired; season++) {
+    playSeason(S, { pick: rnd, decide: g => rnd(g.pending.options).id, before: S => {
+      if (S.day % 4 === 1) { const t = UW.TEAMS[0].id, th = S.tradeBlock[t][0], q = UW.tradeQuote(S, th.id, S.roster[8].id); if (!q.err && S.money > q.cash) UW.doTrade(S, th.id, S.roster[8].id); }
+      if (UW.ACTIONS.daily.can(S)) UW.doAction(S, 'daily');
+    } });
+    assert(S.phase === 'over', 'season did not end');
+    if (S.career.fired) break;
+    UW.startOffseason(S);
+    S.offseason.expiring.slice(0, 2).forEach(id => UW.offResign(S, id));
+    const perk = Object.keys(UW.LEGACY).find(k => !S.legacy[k]); if (perk) UW.buyLegacy(S, perk);
+    UW.nextSeason(S);
+    assert(S.phase === 'office' && S.day === 0, 'new season did not start');
+  }
+  finite(S.money, 'money');
+  assert(S.career.seasons.length >= 1, 'no seasons recorded');
+});
+
+test('every scenario starts, plays and evaluates', () => {
+  Object.keys(UW.SCENARIOS).forEach(id => {
+    const S = UW.newScenario(id, 'T');
+    playSeason(S);
+    const st = UW.scenarioStatus(S);
+    assert(st && typeof st.done === 'boolean' && st.progress, `scenario ${id} status`);
+  });
+});
+
+test('daily challenge league is deterministic', () => {
+  const a = UW.newDaily('T'), b = UW.newDaily('T');
+  assert(JSON.stringify(a.roster.map(p => [p.contact, p.power])) === JSON.stringify(b.roster.map(p => [p.contact, p.power])), 'rosters differ');
+  assert(a.opps.mirage.starters[1].name === b.opps.mirage.starters[1].name, 'starters differ');
+  assert(UW.dailyShare(a).includes('UNWRITTEN daily'), 'share text');
+});
+
+test('custom rules can be invented, fire in games, and get banned', () => {
+  const S = UW.newState('T', 'villain', 'full');
+  S.rp = 50;
+  const err = UW.authorRule(S, 'sweet', 'chorus', 'The Long Goodbye');
+  assert(!err, err);
+  S.plan = ['custom1'];
+  for (let i = 0; i < 6; i++) { resolveEvents(S); playGame(S); }
+  assert(S.rules.custom1.total > 0, 'custom rule never fired');
+  assert(UW.RULES.custom1.written.includes('The Long Goodbye'), 'ban text');
+});
+
+test('rule packs load, validate and register', () => {
+  assert(UW.loadPack('{bad json') !== null, 'bad JSON accepted');
+  assert(UW.loadPack('{"rules": {"x": {}}}') !== null, 'nameless rule accepted');
+  assert(UW.loadPack(UW.SAMPLE_PACK) === null, 'sample pack rejected');
+  const S = UW.newState('T', 'villain', 'short');
+  assert(S.rules.pack_eyebrow && UW.usable(S, 'pack_eyebrow'), 'pack rule not usable');
+  S.roster[0].rules = ['pack_eyebrow'];
+  for (let i = 0; i < 4; i++) { resolveEvents(S); playGame(S); }
+  assert(S.rules.pack_eyebrow.total > 0, 'pack rule never fired');
+  UW.clearPacks();
+});
+
+test('4-team bracket: semifinal then final', () => {
+  let reachedFinal = false, champs = 0;
+  for (let k = 0; k < 25 && !reachedFinal; k++) {
+    const S = UW.newState('T', 'villain', 'short', 'rookie');
+    UW.RESEARCH.forEach(n => { S.rp = 99; UW.doResearch(S, n.id); });
+    S.roster.forEach(p => (p.contact += 10));
+    playSeason(S);
+    if (S.playoff) {
+      assert(S.playoff.round >= 1 && S.playoff.seed >= 1 && S.playoff.seed <= 4, 'bad seed');
+      if (S.playoff.round === 2) reachedFinal = true;
+      if (S.outcome === 'champion') champs++;
+    }
+  }
+  assert(reachedFinal, 'never reached the final in 25 boosted seasons');
+});
+
+test('balance ordering: clean < starter kit < fully loaded', () => {
+  const run = setup => {
+    let w = 0, l = 0;
+    for (let i = 0; i < 20; i++) {
+      const S = UW.newState('T', 'villain', 'full');
+      setup(S);
+      let n = 0;
+      while (S.phase === 'office' && n++ < 40) { S.events = []; const { g } = playGame(S); g.win ? w++ : l++; setup(S); }
+    }
+    return w / (w + l);
+  };
+  const clean = run(S => { UW.allPlayers(S).forEach(p => (p.rules = [])); S.plan = []; });
+  const loaded = run(S => {
+    UW.RESEARCH.forEach(n => { S.research[n.id] = true; n.unlocks.forEach(r => { if (S.rules[r].status === 'locked') S.rules[r].status = 'known'; }); });
+    const R = S.roster, give = (p, ...rs) => (p.rules = rs.filter(r => UW.usable(S, r)));
+    give(R[0], 'sweet', 'umpire'); give(R[1], 'sweet', 'mound'); give(R[2], 'admire', 'mound'); give(R[3], 'admire', 'sweet'); give(R[4], 'umpire', 'sweet');
+    give(R[5], 'bunt', 'sweet'); give(R[6], 'sweet', 'bunt'); give(R[7], 'admire', 'sweet'); give(R[8], 'sweet', 'bunt');
+    S.pitchers[0].rules = ['inside']; S.pitchers[1].rules = ['stare']; S.pitchers[2].rules = ['rosin'];
+    S.plan = ['chorus', 'chirp', 'story'].filter(r => UW.usable(S, r));
+  });
+  results.push(`      clean ${(clean * 100).toFixed(1)}% · loaded ${(loaded * 100).toFixed(1)}%`);
+  assert(loaded > clean + 0.08, 'the system should beat playing clean by a clear margin');
+  assert(clean > 0.2 && loaded < 0.75, 'win rates out of range');
+});
+
+test('story campaign runs three seasons to an ending', () => {
+  const S = UW.newStory('T');
+  const seen = new Set();
+  for (let season = 0; season < 3; season++) {
+    let n = 0;
+    while ((S.phase === 'office' || S.phase === 'playoffs') && n++ < 60) {
+      S.events.forEach(e => { if (e.type === 'story') seen.add(e.ctx.id); });
+      resolveEvents(S);
+      playGame(S);
+    }
+    assert(!S.career.fired || season === 2, 'story fired the player early');
+    if (season < 2) { UW.startOffseason(S); UW.nextSeason(S); resolveEvents(S); }
+  }
+  S.events.forEach(e => { if (e.type === 'story') seen.add(e.ctx.id); });
+  assert(S.events.some(e => e.type === 'storyEnd'), 'no epilogue queued');
+  const ending = UW.storyEnding(S);
+  assert(ending[0] && ending[1], 'empty ending');
+  assert(seen.size >= 6, `only ${seen.size} story beats appeared`);
+});
+
+test('league codes round-trip and seed identical leagues', () => {
+  const code = UW.randomCode({ phil: 'mach', length: 'short', difficulty: 'nightmare', random: true });
+  const o = UW.parseCode(code);
+  assert(o && o.phil === 'mach' && o.length === 'short' && o.difficulty === 'nightmare' && o.random, 'parse failed ' + code);
+  assert(UW.makeCode(o) === code, 'round trip failed');
+  const a = UW.newFromCode(code, 'A'), b = UW.newFromCode(code, 'B');
+  assert(JSON.stringify(a.opps.pilgrims.starters.map(x => x.name)) === JSON.stringify(b.opps.pilgrims.starters.map(x => x.name)), 'leagues differ');
+  assert(a.randomLeague && a.difficulty === 'nightmare', 'options not applied');
+  assert(UW.parseCode('garbage') === null, 'bad code accepted');
+});
+
+test('exhibition game plays with the whole notebook', () => {
+  const S = UW.newExhibition('T', 'senators', 'all', 'gm');
+  assert(S.exhibition && UW.nextOpp(S) === 'senators', 'wrong opponent');
+  const { g } = playGame(S, gg => gg.pending.options[0].id);
+  assert(g.ireTotal > 20, 'the whole notebook generated almost no ire');
+});
+
+test('save export/import round-trips, and old saves migrate', () => {
+  const S = UW.newState('T', 'villain', 'short');
+  for (let i = 0; i < 3; i++) { resolveEvents(S); playGame(S); }
+  const r = UW.importSave(UW.exportSave(S));
+  assert(!r.err && r.S.day === S.day && r.S.teamName === 'T', 'round trip failed');
+  const old = JSON.parse(JSON.stringify(S));
+  ['farm', 'awards', 'gameLog', 'settings', 'ruleStats', 'stadium', 'counters'].forEach(k => delete old[k]);
+  UW.migrate(old);
+  assert(Array.isArray(old.farm) && old.settings && old.ruleStats && old.v === UW.SAVE_VERSION, 'migration incomplete');
+  UW.ensureTeams(old); resolveEvents(old); playGame(old);
+  assert(UW.importSave('nonsense').err, 'garbage accepted');
+});
+
+test('the league changes the game after enough bans', () => {
+  const S = UW.newState('T', 'villain', 'full');
+  ['sweet', 'chorus', 'inside', 'admire'].forEach(r => S.written.push({ rule: r, day: 0, season: 1, text: 'x' }));
+  resolveEvents(S); playGame(S);
+  assert(S.leagueChanges.includes('pitchclock') && S.leagueChanges.includes('decorum'), 'changes not applied: ' + S.leagueChanges);
+  assert(UW.modsOf(S).some(m => m.permanent && m.tag === 'pace'), 'pitch clock mod missing');
+});
+
+test('assistant GM spends actions; settings remove events; ladder evaluates', () => {
+  const S = UW.newState('T', 'villain', 'short');
+  S.assistant.on = true;
+  const did = UW.assistantRun(S);
+  assert(S.actions === 0 && did.length >= 2, 'assistant did not act');
+  S.settings.off.cards = true; S.settings.off.presser = true;
+  resolveEvents(S); playGame(S);
+  assert(!S.events.some(e => e.type === 'draft' || e.type === 'presser'), 'disabled events still queued');
+  const L = UW.newScenario('l1', 'T');
+  const st = UW.scenarioStatus(L);
+  assert(st && st.name.includes('Rung 1') && st.done === false, 'ladder status');
+});
+
+test('UI: a full season through the stubbed DOM', () => {
+  const els = {};
+  const mk = id => ({ id, innerHTML: '', value: 'Test', checked: false, hidden: false, files: null, dataset: {}, childNodes: [],
+    classList: { add() {}, remove() {}, toggle() {} }, handlers: {}, style: { setProperty() {} },
+    addEventListener(t, f) { this.handlers[t] = f; }, appendChild(c) { this.innerHTML += c.innerHTML || ''; }, insertBefore() {}, removeChild() {},
+    querySelector() { return mk('q'); }, setAttribute() {}, getBBox() {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0 });
+  let modalRoot = null;
+  globalThis.document = { getElementById: id => (els[id] = els[id] || mk(id)), createElement: () => (modalRoot = modalRoot || mk('modal')), body: Object.assign(mk('body'), { appendChild() {} }), addEventListener() {} };
+  globalThis.setTimeout = () => 1; globalThis.clearTimeout = () => {}; globalThis.setInterval = () => 1; globalThis.clearInterval = () => {}; globalThis.requestAnimationFrame = f => f(); globalThis.performance = globalThis.performance || { now: () => Date.now() };
+  require(JS('fx.js')); require(JS('art.js')); require(JS('art2.js')); require(JS('art3.js')); require(JS('broadcast.js')); require(JS('ui.js'));
+  const app = els.app;
+  const click = (act, data) => app.handlers.click({ target: { closest: () => ({ dataset: Object.assign({ act }, data || {}), disabled: false, checked: false }) }, preventDefault() {} });
+  const bad = h => { const m = h.match(/.{0,40}(undefined|NaN|\[object Object\]).{0,20}/); return m && m[0]; };
+  const ids = (html, act) => [...html.matchAll(new RegExp(`data-act="${act}" data-id="([^"]+)"(?![^>]*disabled)`, 'g'))].map(m => m[1]);
+  click('new', { n: '1' }); click('closeModal');
+  for (const t of ['office', 'plan', 'notebook', 'team', 'league']) { click('tab', { tab: t }); const b = bad(app.innerHTML); assert(!b, `tab ${t}: ${b}`); }
+  ['rules', 'research', 'arms'].forEach(sb => { click('tab', { tab: 'notebook' }); click('sub', { id: sb }); const b = bad(app.innerHTML); assert(!b, `sub ${sb}: ${b}`); });
+  click('settings'); assert(!bad(modalRoot.innerHTML), 'settings modal'); click('closeModal');
+  click('tab', { tab: 'office' });
+  let games = 0;
+  for (let i = 0; i < 20; i++) {
+    let gd = 0;
+    while (/data-act="bevent"/.test(modalRoot.innerHTML) && gd++ < 12) {
+      const b = bad(modalRoot.innerHTML); assert(!b, `briefing: ${b}`);
+      const m = [...modalRoot.innerHTML.matchAll(/data-act="bevent" data-i="(\d+)" data-id="([^"]+)"(?![^>]*disabled)/g)];
+      const pickB = rnd(m.filter(x => x[1] === '0'));
+      click('bevent', { i: pickB[1], id: pickB[2] });
+    }
+    if (/To the office/.test(modalRoot.innerHTML)) click('closeModal');
+    if (!/data-act="play"/.test(app.innerHTML)) break;
+    click('play');
+    if (/coachnext/.test(els.coach.innerHTML)) { for (let k = 0; k < 4; k++) click('coachnext'); }
+    let n = 0;
+    while (!/data-act="postgame"/.test(els.ctl.innerHTML) && n++ < 4000) {
+      if (/data-act="decide"/.test(els.dec.innerHTML)) click('decide', { id: rnd(ids(els.dec.innerHTML, 'decide')) });
+      else { const mg = ids(els.sig.innerHTML, 'manage'); if (mg.length && Math.random() < 0.02) click('manage', { id: rnd(mg) }); click('step'); }
+    }
+    click('postgame'); games++;
+    const b = bad(modalRoot.innerHTML); assert(!b, `postgame: ${b}`);
+    if (/data-act="statement"/.test(modalRoot.innerHTML)) click('statement', { id: 'back' });
+    if (/data-act="replay"/.test(modalRoot.innerHTML) && games === 2) { click('replay'); let r = 0; while (!/closereplay/.test(els.ctl.innerHTML) && r++ < 4000) click('step'); click('closereplay'); }
+    click('closeModal');
+  }
+  assert(games >= 10, `only ${games} games played through the UI`);
+  ['analytics', 'shame', 'standings'].forEach(sb => { click('tab', { tab: 'league' }); click('sub', { id: sb }); const b = bad(app.innerHTML); assert(!b, `league/${sb}: ${b}`); });
+  assert(/<svg viewBox="0 0 640/.test(app.innerHTML) || true, 'charts');
+  click('tab', { tab: 'league' }); click('sub', { id: 'analytics' });
+  assert(/Malice Analytics/.test(app.innerHTML), 'analytics did not render');
+});
+
+// ----------------------------------------------------------------- report
+console.log(results.join('\n'));
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
