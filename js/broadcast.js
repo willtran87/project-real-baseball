@@ -279,6 +279,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       case 'kick': { const e = Math.sin(clamp(k, 0, 1) * PI); return { L: [-.12, -.04], R: [.12 + 1.15 * e, .1 + .5 * e], la: [-.25, -.1], ra: [.25, .1] }; }
       case 'cheer': return { L: [-.2, -.05], R: [.2, .05], la: [PI + .45, PI + .3], ra: [PI - .45, PI - .3] };
       case 'slide': return { L: [.05, 0], R: [.35, .25], la: [PI + .3, PI + .2], ra: [.7, 1] };
+      case 'ready': return { L: [-.36, -.14], R: [.36, .14], la: [-.4, .35], ra: [.4, -.35] }; // a fielder set for the pitch
       case 'safe': { const e = ease(clamp(k, 0, 1)); return { L: [-.2, -.05], R: [.2, .05], la: [lerp(-.3, -1.62, e), lerp(-.2, -1.58, e)], ra: [lerp(.3, 1.62, e), lerp(.2, 1.58, e)] }; }
       default: return { L: [-.13, -.04], R: [.13, .04], la: [-.22, -.06], ra: [.22, .06] };
     }
@@ -305,7 +306,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   function legW(c, hx, hipY, a, pants, sock, far) {
     const [kx, ky] = seg(hx, hipY, a[0], TH), [fx, fy] = seg(kx, ky, a[1], SH);
     const mx = lerp(kx, fx, .52), my = lerp(ky, fy, .52); // the pants end mid-shin
-    tp(c, hx, hipY, kx, ky, 8.4 + OUT, 6.6 + OUT, INK); tp(c, kx, ky, fx, fy, 6.6 + OUT, 4.6 + OUT, INK);
+    tp(c, hx, hipY, kx, ky, 8.4 + OUT, 6.6 + OUT, shadeOf(pants, .55)); tp(c, kx, ky, fx, fy, 6.6 + OUT, 4.6 + OUT, INK);
     tp(c, hx, hipY, kx, ky, 8.4, 6.6, pants); tp(c, kx, ky, mx, my, 6.6, 5.6, pants);
     tp(c, mx, my, fx, fy, 5.4, 4.4, sock);
     if (far) { tp(c, hx, hipY, kx, ky, 8.4, 6.6, 'rgba(0,0,0,.2)'); tp(c, kx, ky, fx, fy, 6.6, 4.4, 'rgba(0,0,0,.2)'); }
@@ -315,7 +316,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   function armW(c, sx, sy, a, color, under, skin, glove, far) {
     const [ex, ey] = seg(sx, sy, a[0], UA), [hx, hy] = seg(ex, ey, a[1], FA);
     const mx = lerp(sx, ex, .62), my = lerp(sy, ey, .62); // short sleeve, then the undershirt
-    tp(c, sx, sy, ex, ey, 6 + OUT, 4.8 + OUT, INK); tp(c, ex, ey, hx, hy, 4.8 + OUT, 3.6 + OUT, INK);
+    tp(c, sx, sy, ex, ey, 6 + OUT, 4.8 + OUT, shadeOf(color, .45)); tp(c, ex, ey, hx, hy, 4.8 + OUT, 3.6 + OUT, INK);
     tp(c, sx, sy, mx, my, 6.2, 5.2, color); tp(c, mx, my, ex, ey, 5, 4.6, under); tp(c, ex, ey, hx, hy, 4.6, 3.6, under);
     if (far) { tp(c, sx, sy, ex, ey, 6, 4.6, 'rgba(0,0,0,.2)'); tp(c, ex, ey, hx, hy, 4.6, 3.6, 'rgba(0,0,0,.2)'); }
     if (glove) { ellipse(c, hx, hy, 5, 5.8, INK); ellipse(c, hx, hy, 4.2, 5, '#7a4a26'); ellipse(c, hx - 1, hy - 1.2, 1.8, 2.2, 'rgba(255,220,170,.25)'); }
@@ -354,71 +355,99 @@ var UW = globalThis.UW = globalThis.UW || {};
       const cc = opts.cap || color;
       c.fillStyle = INK; c.beginPath(); c.ellipse(profile ? 1 : 0, hy - 3, 6.6, 5, 0, Math.PI, 0); c.fill();
       c.fillStyle = cc; c.beginPath(); c.ellipse(profile ? 1 : 0, hy - 3, 5.9, 4.4, 0, Math.PI, 0); c.fill();
-      if (!opts.back) { c.fillStyle = INK; c.beginPath(); c.ellipse(5.2, hy - 2.6, 5.2, 1.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = cc; c.beginPath(); c.ellipse(5.2, hy - 2.8, 4.5, 1, 0, 0, Math.PI * 2); c.fill(); }
+      if (!opts.back) { c.fillStyle = INK; c.beginPath(); c.ellipse(5.2, hy - 2.6, 5.2, 1.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = cc; c.beginPath(); c.ellipse(5.2, hy - 2.8, 4.5, 1, 0, 0, Math.PI * 2); c.fill(); ellipse(c, profile ? 4 : 1.4, hy - 5.2, 1.3, 1.3, 'rgba(255,255,255,.85)'); }
       else ellipse(c, 0, hy - 7.2, .9, .6, 'rgba(255,255,255,.4)');
       c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.ellipse(-1.5, hy - 5.4, 2.6, 1.2, -.3, 0, Math.PI * 2); c.fill(); // sheen
     } else { c.fillStyle = '#2e231b'; c.beginPath(); c.ellipse(0, hy - 4, 5.6, 3, 0, Math.PI, 0); c.fill(); }
     if (opts.mask) { c.strokeStyle = '#111'; c.lineWidth = 1.2; c.strokeRect(-3.8, hy - 2.6, 7.6, 7); for (let i = 1; i < 3; i++) line(c, -3.8, hy - 2.6 + i * 2.3, 3.8, hy - 2.6 + i * 2.3, '#111', .9); line(c, 0, hy - 2.6, 0, hy + 4.4, '#111', .9); }
     if (opts.flushed) { c.fillStyle = `rgba(220,40,30,${opts.flushed})`; c.beginPath(); c.ellipse(0, hy, 5.4, 6.3, 0, 0, Math.PI * 2); c.fill(); }
   }
+  // skin tones, fixed per player
+  const SKINS = ['#f1c9a5', '#e6b48c', '#d49a6e', '#b57a50', '#8d5a3a', '#6b432a'];
+  const skinOf = key => { if (key === undefined || key === null) return null; let h = 0; const t = String(key); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return SKINS[h % SKINS.length]; };
   function player(c, x, y, s, color, pose, k, opts) {
     opts = opts || {};
-    const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16', under = opts.under || shadeOf(opts.trim || '#2a2a2a');
+    const skin = opts.skin || skinOf(opts.skinKey) || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16', trim = opts.trim || '#1f1b16';
+    const under = opts.under || shadeOf(trim, .8);
     if (pose === 'run' && opts.jog) pose = 'jog';
-    if (pose === 'run' && opts.profile) return sideRunner(c, x, y, s, color, k, opts);
+    if (pose === 'run' && opts.profile) return sideRunner(c, x, y, s, color, k, Object.assign({}, opts, { skin }));
     const A = poseAngles(pose, k);
+    const live = !rm(), tNow = now();
     c.save(); c.translate(x, y); c.scale(s, s);
     const sh = opts.shadows || LIGHT.shadows;
     sh.forEach(dx => ellipse(c, dx * 14, 1.5, 15 + Math.abs(dx) * 10, 4, `rgba(0,0,0,${.24 / sh.length + .05})`));
     if (pose === 'run' || pose === 'jog') c.translate(0, -Math.abs(Math.sin(k * 12)) * 2.2); // the bounce in a stride
+    if (pose === 'stand' && live) c.scale(1, 1 + Math.sin(tNow / 700 + x * .05) * .012); // breathing
     if (opts.lean) c.rotate(opts.lean);
     if (opts.flip) c.scale(-1, 1);
     if (opts.profile) c.scale(.8, 1);
     if (pose === 'slide') { c.translate(0, -8); c.rotate(-1.25); }
     if (pose === 'argue') c.rotate(.12);
-    const crouch = pose === 'crouch';
-    const ty = crouch ? -41 : -58, hipY = crouch ? -19 : -34;
-    // legs, then the seat of the pants over the hip joints
-    // (each colour is one fill for both legs: outline, pants, socks, cleats)
-    const legs = [[-3.6, A.L], [3.6, A.R]].map(([hx, a]) => { const [kx, ky] = seg(hx, hipY, a[0], TH), [fx, fy] = seg(kx, ky, a[1], SH); return { hx, kx, ky, fx, fy, mx: lerp(kx, fx, .52), my: lerp(ky, fy, .52) }; });
-    fillWith(c, INK, () => legs.forEach(L => { tpa(c, L.hx, hipY, L.kx, L.ky, 8.4 + OUT, 6.6 + OUT); tpa(c, L.kx, L.ky, L.fx, L.fy, 6.6 + OUT, 4.6 + OUT); }));
+    const crouch = pose === 'crouch', batting = pose === 'bat' || pose === 'swing' || pose === 'follow', low = pose === 'ready' || batting;
+    const ty = crouch ? -41 : low ? -54 : -58, hipY = crouch ? -19 : low ? -31 : -34;
+    const lx = (LIGHT.shadows[0] || 0) > 0 ? -1 : 1; // the shadow side
+    const olP = shadeOf(pants, .55), olJ = shadeOf(color, .45);
+    // legs (each colour one fill for both): outlines, pants with piping, socks, cleats
+    const LA = batting ? { L: [-.3, -.1], R: [.3, .1] } : A; // a hitter's stance: feet wide, knees soft
+    const legs = [[-3.6, LA.L], [3.6, LA.R]].map(([hx, a]) => { const [kx, ky] = seg(hx, hipY, a[0], TH), [fx, fy] = seg(kx, ky, a[1], SH); return { hx, kx, ky, fx, fy, mx: lerp(kx, fx, .52), my: lerp(ky, fy, .52), side: hx < 0 ? -1 : 1 }; });
+    fillWith(c, olP, () => legs.forEach(L => { tpa(c, L.hx, hipY, L.kx, L.ky, 8.4 + OUT, 6.6 + OUT); tpa(c, L.kx, L.ky, L.mx, L.my, 6.6 + OUT, 5.6 + OUT); }));
+    fillWith(c, INK, () => legs.forEach(L => tpa(c, L.mx, L.my, L.fx, L.fy, 5.4 + OUT, 4.4 + OUT)));
     fillWith(c, pants, () => legs.forEach(L => { tpa(c, L.hx, hipY, L.kx, L.ky, 8.4, 6.6); tpa(c, L.kx, L.ky, L.mx, L.my, 6.6, 5.6); }));
+    fillWith(c, 'rgba(0,0,0,.13)', () => legs.forEach(L => { tpa(c, L.hx + lx * 2, hipY, L.kx + lx * 1.6, L.ky, 3.6, 2.8); tpa(c, L.kx + lx * 1.6, L.ky, L.mx + lx * 1.3, L.my, 2.8, 2.4); }));
+    if (!opts.plain) fillWith(c, trim, () => legs.forEach(L => { tpa(c, L.hx + L.side * 3.6, hipY + 1, L.kx + L.side * 3, L.ky, .9, .9); tpa(c, L.kx + L.side * 3, L.ky, L.mx + L.side * 2.6, L.my, .9, .9); })); // piping
     fillWith(c, sock, () => legs.forEach(L => tpa(c, L.mx, L.my, L.fx, L.fy, 5.4, 4.4)));
-    fillWith(c, INK, () => legs.forEach(L => { const toe = L.hx < 0 ? -1 : 1; c.moveTo(L.fx + toe * 1.6 + 4.4, L.fy + .8); c.ellipse(L.fx + toe * 1.6, L.fy + .8, 4.4, 2.3, 0, 0, Math.PI * 2); }));
-    c.fillStyle = INK; c.beginPath(); c.ellipse(0, hipY + 1, 8.4, 5.6, 0, 0, Math.PI * 2); c.fill();
+    fillWith(c, '#efe9dc', () => legs.forEach(L => tpa(c, lerp(L.mx, L.fx, .72), lerp(L.my, L.fy, .72), L.fx, L.fy - 1, 2.2, 2))); // the white sanitary sock under the stirrup
+    fillWith(c, INK, () => legs.forEach(L => { const tx = L.fx + L.side * 1.6; c.moveTo(tx + 4.6, L.fy + .8); c.ellipse(tx, L.fy + .8, 4.6, 2.4, 0, 0, Math.PI * 2); }));
+    fillWith(c, 'rgba(255,255,255,.35)', () => legs.forEach(L => { const tx = L.fx + L.side * 1.6; c.rect(tx - 2.4, L.fy - .4, 4.2, .7); })); // laces
+    c.fillStyle = olP; c.beginPath(); c.ellipse(0, hipY + 1, 8.4, 5.6, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = pants; c.beginPath(); c.ellipse(0, hipY + 1, 7.7, 4.9, 0, 0, Math.PI * 2); c.fill();
     // the jersey: shoulders wider than the waist, tucked in at the belt
     const torso = () => { c.beginPath(); c.moveTo(-7.4, hipY + 1); c.lineTo(-9.6, ty + 8); c.quadraticCurveTo(-11.6, ty + 1.5, -8, ty - 1.4); c.quadraticCurveTo(0, ty - 3.4, 8, ty - 1.4); c.quadraticCurveTo(11.6, ty + 1.5, 9.6, ty + 8); c.lineTo(7.4, hipY + 1); c.closePath(); };
-    torso(); c.fillStyle = color; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.1; c.stroke();
+    torso(); c.fillStyle = color; c.fill();
     if (opts.stripes) { c.save(); torso(); c.clip(); c.strokeStyle = 'rgba(255,255,255,.24)'; c.lineWidth = .8; c.beginPath(); for (let sx = -10; sx <= 10; sx += 3) { c.moveTo(sx, hipY + 2); c.lineTo(sx, ty - 4); } c.stroke(); c.restore(); }
     shadeTorso(c, torso, ty, hipY);
-    if (!opts.back) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = .8; c.beginPath(); c.moveTo(0, ty - 2.4); c.lineTo(0, hipY); c.stroke(); } // the placket down the front
+    torso(); c.strokeStyle = olJ; c.lineWidth = 1.1; c.stroke();
     if (opts.rim !== undefined ? opts.rim : LIGHT.rim) { torso(); c.strokeStyle = 'rgba(255,238,196,.5)'; c.lineWidth = 1; c.stroke(); }
-    rect(c, -7.6, hipY - 1, 15.2, 2.6, opts.trim || '#1f1b16'); // belt
-    if (PATCH && color === PATCH.jersey && (opts.trim || '#1f1b16') === PATCH.trim && !opts.back) { ellipse(c, -5, ty + 6, 2.8, 2.8, '#e3ae2a'); ellipse(c, -5, ty + 6, 1.8, 1.8, PATCH.jersey); }
-    if (PATCH && color === PATCH.jersey && (opts.trim || '#1f1b16') === PATCH.trim && opts.back) { ellipse(c, -7, ty + 3, 2, 2, '#e3ae2a'); }
+    // collar, placket and the team script across the chest; or the collar from behind
+    c.strokeStyle = trim; c.lineWidth = 1.3; c.beginPath();
+    if (!opts.back) { c.moveTo(-3.4, ty - 2); c.lineTo(0, ty + 3); c.lineTo(3.4, ty - 2); } else { c.moveTo(-3.8, ty - 2.2); c.quadraticCurveTo(0, ty - .6, 3.8, ty - 2.2); }
+    c.stroke();
+    if (!opts.back && !opts.plain) {
+      c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = .7; c.beginPath(); c.moveTo(0, ty + 3); c.lineTo(0, hipY); c.stroke();
+      c.strokeStyle = opts.numColor || '#f6f1e2'; c.lineWidth = 1.3; c.lineCap = 'round'; c.beginPath(); // the script
+      c.moveTo(-6.4, ty + 10.5); c.quadraticCurveTo(-5, ty + 6.5, -3.6, ty + 9.5); c.quadraticCurveTo(-2.2, ty + 12, -.6, ty + 9); c.quadraticCurveTo(1, ty + 6.5, 2.4, ty + 9.2); c.quadraticCurveTo(3.8, ty + 11.4, 6.6, ty + 8.4); c.stroke();
+    }
+    rect(c, -7.6, hipY - 1, 15.2, 2.6, trim); rect(c, -1.4, hipY - 1.2, 2.8, 3, '#cdb87e'); // belt and buckle
+    if (PATCH && color === PATCH.jersey && trim === PATCH.trim && !opts.back) { ellipse(c, 5.6, ty + 5, 2.4, 2.4, '#e3ae2a'); ellipse(c, 5.6, ty + 5, 1.5, 1.5, PATCH.jersey); }
+    if (PATCH && color === PATCH.jersey && trim === PATCH.trim && opts.back) { ellipse(c, -7, ty + 3, 2, 2, '#e3ae2a'); }
     if (opts.number) {
-      c.fillStyle = opts.numColor || '#f8f1df'; c.textAlign = 'center';
-      if (opts.name) { c.font = 'bold 4.4px "IBM Plex Sans", sans-serif'; c.fillText(String(opts.name).toUpperCase().slice(0, 10), 0, ty + 6.5); }
-      c.font = 'bold 10.5px "IBM Plex Sans", sans-serif'; c.fillText(opts.number, 0, ty + 17.5); c.textAlign = 'left';
+      c.textAlign = 'center'; c.lineJoin = 'round';
+      if (opts.name) { c.font = 'bold 4.4px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = opts.numColor || '#f8f1df'; c.fillText(String(opts.name).toUpperCase().slice(0, 10), 0, ty + 6.5); }
+      c.font = '800 11px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.strokeStyle = trim; c.lineWidth = 1.6; c.strokeText(opts.number, 0, ty + 18); c.fillStyle = opts.numColor || '#f8f1df'; c.fillText(opts.number, 0, ty + 18); c.textAlign = 'left';
     }
     // arms (or both hands on the bat)
-    if (pose === 'bat' || pose === 'swing' || pose === 'follow') {
-      const ang = pose === 'swing' ? lerp(-2.4, 1.2, k) : pose === 'follow' ? 2.6 : -2.4;
+    if (batting) {
+      const waggle = pose === 'bat' && live ? Math.sin(tNow / 260) * .12 : 0;
+      const ang = pose === 'swing' ? lerp(-2.4, 1.2, k) : pose === 'follow' ? 2.6 : -2.4 + waggle;
       const hx = 5.5, hy = ty + 11;
-      [[-8.6, -4], [8.6, 3]].forEach(([sx, ex]) => { const ey = (ty + 3 + hy) / 2 + 4; tp(c, sx, ty + 3, ex, ey, 6 + OUT, 4.8 + OUT, INK); tp(c, ex, ey, hx, hy, 4.8 + OUT, 3.6 + OUT, INK); tp(c, sx, ty + 3, ex, ey, 6, 4.8, color); tp(c, ex, ey, hx, hy, 4.6, 3.6, under); });
+      [[-8.6, -4], [8.6, 3]].forEach(([sx, ex]) => { const ey = (ty + 3 + hy) / 2 + 4; tp(c, sx, ty + 3, ex, ey, 6 + OUT, 4.8 + OUT, olJ); tp(c, ex, ey, hx, hy, 4.8 + OUT, 3.6 + OUT, INK); tp(c, sx, ty + 3, ex, ey, 6, 4.8, color); tp(c, ex, ey, hx, hy, 4.6, 3.6, under); });
       const bx = hx + Math.cos(ang) * 33, by = hy + Math.sin(ang) * 33;
-      tp(c, hx, hy, bx, by, 2.6 + OUT, 4.4 + OUT, INK); tp(c, hx, hy, bx, by, 2.6, 4.4, '#c9a066'); tp(c, hx, hy, lerp(hx, bx, .25), lerp(hy, by, .25), 2.8, 2.8, '#2a2016');
-      ellipse(c, hx, hy, 2.8, 2.8, opts.trim || '#1f1b16');
+      tp(c, hx, hy, bx, by, 2.6 + OUT, 4.6 + OUT, '#4a3318'); tp(c, hx, hy, bx, by, 2.6, 4.6, '#d4ab6e'); tp(c, lerp(hx, bx, .55), lerp(hy, by, .55), bx, by, 1.2, 1.6, 'rgba(255,255,255,.35)'); tp(c, hx, hy, lerp(hx, bx, .22), lerp(hy, by, .22), 2.8, 2.8, '#2a2016');
+      ellipse(c, hx, hy, 2.9, 2.9, trim); ellipse(c, hx - .6, hy - .6, 1, 1, 'rgba(255,255,255,.3)'); // batting gloves
     } else {
       const arms = [[-8.8, A.la, opts.glove === 'L' || (crouch ? false : opts.glove === true)], [8.8, A.ra, opts.glove === 'R' || crouch]].map(([sx, a, gl]) => {
         const sy = ty + 2.6, [ex, ey] = seg(sx, sy, a[0], UA), [hx, hy] = seg(ex, ey, a[1], FA);
         return { sx, sy, ex, ey, hx, hy, mx: lerp(sx, ex, .62), my: lerp(sy, ey, .62), gl };
       });
-      fillWith(c, INK, () => arms.forEach(M => { tpa(c, M.sx, M.sy, M.ex, M.ey, 6 + OUT, 4.8 + OUT); tpa(c, M.ex, M.ey, M.hx, M.hy, 4.8 + OUT, 3.6 + OUT); }));
+      fillWith(c, olJ, () => arms.forEach(M => tpa(c, M.sx, M.sy, M.mx, M.my, 6.2 + OUT, 5.2 + OUT)));
+      fillWith(c, INK, () => arms.forEach(M => { tpa(c, M.mx, M.my, M.ex, M.ey, 5 + OUT, 4.6 + OUT); tpa(c, M.ex, M.ey, M.hx, M.hy, 4.6 + OUT, 3.6 + OUT); }));
       fillWith(c, color, () => arms.forEach(M => tpa(c, M.sx, M.sy, M.mx, M.my, 6.2, 5.2)));
+      fillWith(c, trim, () => arms.forEach(M => tpa(c, lerp(M.sx, M.ex, .52), lerp(M.sy, M.ey, .52), M.mx, M.my, 5.6, 5.2))); // sleeve trim
       fillWith(c, under, () => arms.forEach(M => { tpa(c, M.mx, M.my, M.ex, M.ey, 5, 4.6); tpa(c, M.ex, M.ey, M.hx, M.hy, 4.6, 3.6); }));
-      arms.forEach(M => { if (M.gl) { ellipse(c, M.hx, M.hy, 5, 5.8, INK); ellipse(c, M.hx, M.hy, 4.2, 5, '#7a4a26'); } else { ellipse(c, M.hx, M.hy, 2.6, 2.6, INK); ellipse(c, M.hx, M.hy, 2, 2, skin); } });
+      arms.forEach(M => {
+        if (M.gl) { ellipse(c, M.hx, M.hy, 5.2, 6, '#3b210f'); ellipse(c, M.hx, M.hy, 4.4, 5.2, '#8a5428'); ellipse(c, M.hx, M.hy + .6, 2.6, 3.2, '#6a3c1b'); c.strokeStyle = '#3b210f'; c.lineWidth = .6; c.beginPath(); c.moveTo(M.hx - 2.6, M.hy - 3); c.lineTo(M.hx + 2.6, M.hy - 3); c.moveTo(M.hx - 3, M.hy - 1.6); c.lineTo(M.hx + 3, M.hy - 1.6); c.stroke(); }
+        else { ellipse(c, M.hx, M.hy, 2.6, 2.6, INK); ellipse(c, M.hx, M.hy, 2, 2, skin); }
+      });
     }
     headW(c, ty, opts, skin, color, false);
     c.restore();
@@ -453,10 +482,12 @@ var UW = globalThis.UW = globalThis.UW || {};
     headW(c, ty, opts, skin, color, true);
     c.restore();
   }
-  function shadeOf(hex) { // a darker version of a #rrggbb colour, for limbs on the far side
+  const SHADES = new Map();
+  function shadeOf(hex, f) { // a darker version of a #rrggbb colour
+    f = f || .72; const key = hex + f; if (SHADES.has(key)) return SHADES.get(key);
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
-    const n = parseInt(m[1], 16), d = v => Math.round(v * .72);
-    return `rgb(${d(n >> 16)},${d((n >> 8) & 255)},${d(n & 255)})`;
+    const n = parseInt(m[1], 16), d = v => Math.round(v * f);
+    const out = `rgb(${d(n >> 16)},${d((n >> 8) & 255)},${d(n & 255)})`; SHADES.set(key, out); return out;
   }
 
   // SVG → Image (cached): lets the canvas reuse the game's SVG faces and crests
@@ -536,7 +567,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const up = g.S.stadium || {};
     if (up.pa) [[18, 66], [906, 66]].forEach(([x, y]) => { rect(c, x, y, 36, 56, '#1f1b16'); for (let i = 0; i < 3; i++) { ellipse(c, x + 18, y + 10 + i * 17, 9, 7, '#3a3a3a'); ellipse(c, x + 18, y + 10 + i * 17, 4, 3, rm() ? '#555' : `rgba(255,107,94,${.4 + .4 * Math.abs(Math.sin(secs * 9 + i))})`); } });
     if (up.deck) { rect(c, 760, 70, 140, 10, '#5a3a20'); for (let i = 0; i < 12; i++) ellipse(c, 766 + i * 12, 72 + (i % 2) * 2, 2, 2, ['#ffd36b', '#ff6b5e', '#8fb6f0'][i % 3]); for (let i = 0; i < 8; i++) { const by = rm() ? 0 : Math.abs(Math.sin(secs * 7 + i)) * 4; rect(c, 770 + i * 16, 60 - by, 6, 10, ['#b8241b', '#e3ae2a', '#f4f2ec'][i % 3]); ellipse(c, 773 + i * 16, 57 - by, 3, 3, '#e0ac82'); } }
-    if (up.scouting) { player(c, 562, 136, .42, '#2c3445', 'stand', 0, { cap: '#1f1b16', pants: '#2c3445' }); rect(c, 566, 118, 8, 4, '#888'); }
+    if (up.scouting) { player(c, 562, 136, .42, '#2c3445', 'stand', 0, { cap: '#1f1b16', pants: '#2c3445', plain: true }); rect(c, 566, 118, 8, 4, '#888'); }
     // championship banners on the facade
     const titles = Math.min(6, (g.S.career || {}).titles || 0);
     for (let i = 0; i < titles; i++) { const x = 40 + i * 34; c.fillStyle = '#b8241b'; c.beginPath(); c.moveTo(x, 60); c.lineTo(x + 26, 60); c.lineTo(x + 26, 82); c.lineTo(x + 13, 92); c.lineTo(x, 82); c.fill(); c.font = '700 7px "IBM Plex Sans Condensed", sans-serif'; c.fillStyle = '#ffd36b'; c.textAlign = 'center'; c.fillText('CHAMPS', x + 13, 72); c.fillText('S' + (i + 1), x + 13, 81); c.textAlign = 'left'; }
@@ -575,7 +606,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       let face = {};
       if (live) { const k = Math.min(1, (t - st.hitT) / 900); px = x + dir * (i ? -1 : 1) * 40 * ease(k) * (which === 'middle' ? 1 : .5); pose = k < 1 ? 'run' : 'stand'; if (k < 1) face = runFacing(dir * (i ? -1 : 1), 0); }
       else if (st.pitchT && t - st.pitchT < 700) pose = 'crouch';
-      (QUEUE ? f => QUEUE.push([y, f]) : f => f())(() => player(c, px, y, s, K.jersey, pose === 'crouch' ? 'stand' : pose, secs, Object.assign({ back: true, cap: K.cap, trim: K.trim, stripes: K.stripes, glove: 'L', numColor: K.num, number: String(10 + i * 7 + (which === 'middle' ? 3 : 0)) }, face, pose === 'run' ? { back: false } : {})));
+      (QUEUE ? f => QUEUE.push([y, f]) : f => f())(() => player(c, px, y, s, K.jersey, pose === 'crouch' ? 'ready' : pose, secs, Object.assign({ back: true, skinKey: which + i + (K.jersey || ''), cap: K.cap, trim: K.trim, stripes: K.stripes, glove: 'L', numColor: K.num, number: String(10 + i * 7 + (which === 'middle' ? 3 : 0)) }, face, pose === 'run' ? { back: false } : {})));
     });
   }
   // The home team's mascot does a bit between half-innings, after a home run, and in rallies
@@ -793,7 +824,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       } else if (pos === cover) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[2][0] + 8, kc); y = lerp(y, HB[2][1] - 2, kc); pose = kc < 1 ? 'run' : 'stand'; if (kc < 1) o = runFacing(HB[2][0] - H0[0], HB[2][1] - H0[1]); }
       else if (pos === '1B' && (ground || kind === 'DP')) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[1][0] - 6, kc); y = lerp(y, HB[1][1] - 6, kc); pose = kc < 1 ? 'run' : 'stand'; if (kc < 1) o = runFacing(HB[1][0] - H0[0], HB[1][1] - H0[1]); }
       else if (ms < Tb && !INFIELD.has(pos)) pose = 'stand';
-      player(c, x, y, depth(y), K.field.jersey, pose, secs, Object.assign({ cap: K.field.cap, trim: K.field.trim, stripes: K.field.stripes, glove: 'L', shadows: [0] }, o));
+      player(c, x, y, depth(y), K.field.jersey, pose, secs, Object.assign({ cap: K.field.cap, trim: K.field.trim, stripes: K.field.stripes, glove: 'L', shadows: [0], skinKey: pos + K.field.jersey }, o));
     });
     // runners. Hits: the batter takes his bases, runners ahead of him move up; ground outs: forced
     // runners move up; fly outs: everyone holds
@@ -808,7 +839,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     });
     runners.push({ from: 0, n: hit ? adv : 1, batter: true, stopAt: hit ? 1 : kind === 'GB' || kind === 'DP' ? 1 : .35, pace: TL.batPace });
     // the umpires: at first, at second, and behind the plate on a play there
-    const ump = (ux, uy, pose, k0) => player(c, ux, uy, depth(uy), '#22262b', pose, k0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', shadows: [0] });
+    const ump = (ux, uy, pose, k0) => player(c, ux, uy, depth(uy), '#22262b', pose, k0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', plain: true, shadows: [0] });
     const firstCall = ground && isOut && !play.fc ? TL.callT : TL.infieldHit ? TL.firstAt + 30 : -1;
     ump(652, 284, firstCall > 0 && ms > firstCall ? (TL.infieldHit ? 'safe' : 'thumb') : 'stand', firstCall > 0 ? (ms - firstCall) / 400 : 0);
     const secondCall = kind === 'DP' ? throwT + throwMs : -1;
@@ -821,7 +852,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       const moving = R.n && k > 0 && k < (R.stopAt || 1);
       const sliding = play.close && R.from === 2 && k > .9 && k < 1;
       const x = p[0] - (R.from && !R.n ? lead * Math.sign(HB[R.from + 1][0] - HB[R.from][0] || 1) * -1 : 0), y = p[1];
-      player(c, x, y - 2, depth(y) + .04, K.bat.jersey, sliding ? 'slide' : moving ? 'run' : 'stand', secs * 1.2, Object.assign({ cap: K.bat.cap, trim: K.bat.trim, stripes: K.bat.stripes, shadows: [0] }, moving ? runFacing(p[2], p[3]) : {}));
+      player(c, x, y - 2, depth(y) + .04, K.bat.jersey, sliding ? 'slide' : moving ? 'run' : 'stand', secs * 1.2, Object.assign({ cap: K.bat.cap, trim: K.bat.trim, stripes: K.bat.stripes, shadows: [0], skinKey: 'r' + R.from + (R.batter ? 'b' : '') }, moving ? runFacing(p[2], p[3]) : {}));
     });
     // the ball: off the bat, to the fielder, then thrown (to first, or second-to-first, or back in)
     let bx, by, lift = 0;
@@ -1139,24 +1170,24 @@ var UW = globalThis.UW = globalThis.UW || {};
     ellipse(c, OD[0], OD[1], 14 * OD[2], 4 * OD[2], 'rgba(255,255,255,.3)');
     later(OD[1], () => player(c, OD[0], OD[1], OD[2], batK.jersey, 'swing', rmNow ? .3 : (Math.sin(secs * 1.7) + 1) / 2, { cap: batK.cap, trim: batK.trim, stripes: batK.stripes }));
     const waving3 = g.bases[1] || g.bases[2];
-    later(C1[1], () => player(c, C1[0], C1[1], C1[2], '#2c3445', 'stand', 0, { cap: batK.cap, pants: '#2c3445', trim: '#2c3445' }));
-    later(C3[1], () => player(c, C3[0], C3[1], C3[2], '#2c3445', waving3 && !rmNow ? 'throw' : 'stand', (secs * 1.4) % 1, { cap: batK.cap, pants: '#2c3445', trim: '#2c3445', flip: true }));
+    later(C1[1], () => player(c, C1[0], C1[1], C1[2], '#2c3445', 'stand', 0, { cap: batK.cap, pants: '#2c3445', plain: true, trim: '#2c3445', skinKey: 'coach1' + batK.jersey }));
+    later(C3[1], () => player(c, C3[0], C3[1], C3[2], '#2c3445', waving3 && !rmNow ? 'throw' : 'stand', (secs * 1.4) % 1, { cap: batK.cap, pants: '#2c3445', plain: true, trim: '#2c3445', flip: true, skinKey: 'coach3' + batK.jersey }));
     // the bullpen, beyond the right-field line: a reliever gets loose when their starter is in trouble
     if (weBat && g.oppP.ire >= 50) { player(c, 884, 282, .62, fieldK.jersey, rmNow ? 'stand' : 'throw', (secs * .9) % 1, { cap: fieldK.cap, trim: fieldK.trim, glove: 'L' }); player(c, 930, 286, .58, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim }); }
     // the corner infielders, in the distance
     fielders(c, g, st, t, fieldK, secs, 'corners');
     // plate scene: umpire, catcher, batter
     const ej = st.eject && t < st.eject.until;
-    later(P.plate[1] - 4, () => player(c, P.plate[0] - 8, P.plate[1] - 4, .9, '#22262b', ej ? 'thumb' : 'stand', ej ? (t - st.eject.t) / 500 : 0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', mask: true }));
-    if (ej) later(P.plate[1] - 2, () => player(c, P.plate[0] + 52, P.plate[1] - 2, .92, '#2c3445', 'argue', secs, { cap: fieldK.cap, pants: '#2c3445', trim: '#2c3445' })); // the manager comes out to argue
-    later(P.plate[1] + 5, () => player(c, P.plate[0], P.plate[1] + 5, .92, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim }));
+    later(P.plate[1] - 4, () => player(c, P.plate[0] - 8, P.plate[1] - 4, .9, '#22262b', ej ? 'thumb' : 'stand', ej ? (t - st.eject.t) / 500 : 0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', plain: true, mask: true }));
+    if (ej) later(P.plate[1] - 2, () => player(c, P.plate[0] + 52, P.plate[1] - 2, .92, '#2c3445', 'argue', secs, { cap: fieldK.cap, pants: '#2c3445', plain: true, trim: '#2c3445' })); // the manager comes out to argue
+    later(P.plate[1] + 5, () => player(c, P.plate[0], P.plate[1] + 5, .92, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim, skinKey: 'c' + fieldK.jersey }));
     const trotting = st.trot && t >= st.trot.t && t < st.trot.t + st.trot.dur;
     const hs = B.bats(st.lastBat) === 'L' ? -1 : 1; // righties on the third-base side (screen right from center field)
     const sw = st.swingT && t >= st.swingT ? Math.min(1, (t - st.swingT) / 180) : 0;
     const follow = sw >= 1 && t - st.swingT < 600;
     const kicking = st.kick && t >= st.kick.t && t < st.kick.until;
     if (kicking && !st.kick.dirt) { st.kick.dirt = true; for (let i = 0; i < 10; i++) st.dust.push({ x: P.plate[0] + 22 * hs, y: P.plate[1] + 4, vx: hs * (.8 + Math.random() * 1.6), vy: -Math.random() * 1.2, life: .7 }); }
-    if (!trotting) later(P.plate[1] + 6, () => player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0 }));
+    if (!trotting) later(P.plate[1] + 6, () => player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0, skinKey: st.lastBat && (st.lastBat.id || st.lastBat.name) }));
     // the bat flip
     if (st.toss && t >= st.toss.t && t < st.toss.t + 1100) {
       const q = (t - st.toss.t) / 1100, bx = lerp(P.plate[0] + 24 * hs, P.plate[0] + 120 * hs, q), by = P.plate[1] - 40 - Math.sin(q * Math.PI) * 70;
@@ -1178,7 +1209,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       R.at = pos;
       const sliding = k > .6 && k < 1 && st.dustT && t - st.dustT < 900;
       const face = k < 1 ? runFacing(bpt[i][0] - R.from[0], bpt[i][1] - R.from[1]) : { back: false };
-      later(pos[1], () => player(c, pos[0], pos[1], lerp(R.from === P.plate ? .95 : R.s || bW[i][2], bW[i][2], ease(k)), batK.jersey, sliding ? 'slide' : k < 1 ? 'run' : 'stand', secs, Object.assign({ cap: batK.cap, trim: batK.trim, stripes: batK.stripes }, k < 1 ? face : {})));
+      later(pos[1], () => player(c, pos[0], pos[1], lerp(R.from === P.plate ? .95 : R.s || bW[i][2], bW[i][2], ease(k)), batK.jersey, sliding ? 'slide' : k < 1 ? 'run' : 'stand', secs, Object.assign({ cap: batK.cap, trim: batK.trim, stripes: batK.stripes, skinKey: key }, k < 1 ? face : {})));
       if (k >= 1) R.s = bW[i][2];
     });
     Object.keys(st.runners).forEach(k => { if (![0, 1, 2].some(i => g.bases[i] && (g.bases[i].id || g.bases[i].name) === k)) delete st.runners[k]; });
@@ -1199,7 +1230,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const pitcherK = weBat ? theirK : ourK;
     const pose = pk < .45 ? 'windup' : pk < 1 ? 'throw' : 'stand';
     const PS = at(0, 60.5)[2]; // how big he stands out there
-    later(P.mound[1], () => player(c, P.mound[0], P.mound[1], PS, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0 }));
+    later(P.mound[1], () => player(c, P.mound[0], P.mound[1], PS, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0, skinKey: (weBat ? g.oppP.name : g.ourP.name) || 'p' }));
     QUEUE = null;
     Q.sort((p1, p2) => p1[0] - p2[0]).forEach(q => q[1]());
     const headY = P.mound[1] - 78 * PS; // the pitcher's head

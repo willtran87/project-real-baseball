@@ -102,6 +102,15 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v16.1: polish
+
+| Area | What changed |
+|---|---|
+| **Outlines and shading** | Each part is outlined in a darker shade of its own colour instead of black, and every limb has a shadow side matching the light. |
+| **Uniform detail** | Team script across the chest, a V-collar and placket, sleeve trim, piping down the pants, a belt buckle, stirrups over white sanitary socks, laced cleats, a cap logo, and outlined numbers and nameplates on the back. Gloves have a pocket and webbing; hitters wear batting gloves and swing a two-tone bat. Umpires, coaches and managers wear plain shirts. |
+| **People** | Six skin tones, fixed per player. |
+| **Life** | Fielders drop into a ready crouch on every pitch, hitters stand wide with soft knees and waggle the bat, and standing players breathe. Reduced motion turns this off. |
+
 ## v16: a real field, real athletes
 
 Player feedback: "the brown areas between bases look weird, and the models look amateurish."
