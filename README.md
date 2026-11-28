@@ -102,6 +102,17 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v16: a real field, real athletes
+
+Player feedback: "the brown areas between bases look weird, and the models look amateurish."
+
+| Area | What changed |
+|---|---|
+| **The field, in true perspective** | The ground is now laid out in real feet (bases 90 ft apart, the mound 60.5 ft from the plate, the infield dirt arc 95 ft from the mound) and projected through a camera, for both broadcast cameras. The infield reads like a real one: a grass square inside the bases, the dirt skin arcing behind them, narrow base paths, dirt circles at the plate and the mound with a rubber, base cutouts, batter's boxes, foul lines, and mowing stripes. Before, the dirt was hand-drawn wedges: four wide brown bands fanning to the bottom corners in center field, and a brown picture frame in CAM 3. |
+| **Everyone where they really stand** | The center-field camera (400 ft out, about 100 ft up, a little off-center like a TV camera so the pitcher doesn't hide the hitter) places the bases, the pitcher on the mound, the fielders, coaches, the on-deck hitter, the runners and the home-run trot at their true spots and sizes. The pitcher used to stand next to second base. The scene is drawn back to front, so nearer players cover farther ones. CAM 3's projection reproduces its bases exactly, and its pitcher now stands on the mound. |
+| **The players** | A new figure at athletic proportions: about 6½ heads tall instead of 4, with a small head on a neck, shoulders wider than the waist, long legs, and limbs that taper joint to joint. It wears a short-sleeved jersey with a placket over an undershirt, a belt, pants to mid-shin, stirrup socks and cleats, with fine outlines and soft directional shading instead of heavy ink and halftone. Faces have a nose and jaw shading, a cap with a proper brim, and from behind, hair under the cap and ears. The side-on runner was redrawn to match. |
+| **Speed** | A broadcast frame costs about 2–3 ms (budget 4). Each colour of a figure is filled once, gradients are shared, and CAM 3's ground is cached like the center-field one. |
+
 ## v15.6: the Manager view's runners
 
 | Area | What changed |

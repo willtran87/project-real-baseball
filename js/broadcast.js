@@ -19,13 +19,24 @@ var UW = globalThis.UW = globalThis.UW || {};
   let state = null;
   const MO = () => UW.MOTION || { snap: 120, settle: 320, slam: 450, drift: 900 };
 
-  // Field anchor points (scene space). The camera is in center field looking in at home plate,
-  // so first base is on the LEFT of the screen and third on the right (as on a TV center-field shot).
-  const P = {
-    plate: [480, 196], first: [218, 250], third: [742, 250], second: [360, 392], mound: [480, 318]
+  // The field is laid out in real feet and projected through a camera, so the grass, dirt, chalk,
+  // bases and players all agree. World: u = feet toward the first-base side, v = feet from home
+  // plate toward center field. (Bases 90 ft apart, mound 60.5 ft, the infield arc 95 ft from it.)
+  //   cf:   center field, 400 ft out and ~100 ft up, looking in at the plate, set a little to the
+  //         left-center side so the pitcher doesn't hide the batter (first base is screen LEFT)
+  //   high: high behind home plate, for balls in play (first base is screen right)
+  const CAMS = {
+    cf: { a: 400, f: 1586.8, K: 157664.7, y0: -198.16, toward: true, uc: 35 },
+    high: { a: 455, f: 1076.3, K: 341314.9, y0: -358.16, toward: false, uc: 0 }
   };
-  const out = (p, d) => p[0] + d * Math.sign(p[0] - P.plate[0]);       // away from the plate's line
-  const inward = (p, d) => p[0] + d * Math.sign(P.plate[0] - p[0]);    // toward it
+  function proj(cam, u, v) {
+    const d = cam.toward ? cam.a - v : cam.a + v;
+    const x = cam.toward ? 480 + cam.f * (-u - cam.uc) / d + cam.f * cam.uc / cam.a : 480 + cam.f * u / d;
+    return [x, cam.y0 + cam.K / d, .95 * cam.a / d]; // x, y, and how big a player stands there
+  }
+  const at = (u, v) => proj(CAMS.cf, u, v);
+  const WB = { plate: [0, 0], first: [63.6, 63.6], second: [0, 127.3], third: [-63.6, 63.6], mound: [0, 60.5] };
+  const P = {}; Object.keys(WB).forEach(k => { P[k] = at(WB[k][0], WB[k][1]).slice(0, 2); });
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = t => 1 - Math.pow(1 - t, 3);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -246,26 +257,11 @@ var UW = globalThis.UW = globalThis.UW || {};
   // A ballplayer from behind or the front, with jointed limbs (hip→knee→ankle,
   // shoulder→elbow→hand), stirrup socks, cleats, a glove, shading on the side away from
   // the light, rim light at night, and the name and number on the back.
-  // pose: stand | windup | throw | crouch | bat | swing | follow | run | thumb | brawl | argue | kick | cheer | slide
+  // pose: stand | windup | throw | crouch | bat | swing | follow | run | jog | thumb | brawl | argue | kick | cheer | slide | safe
   let LIGHT = { shadows: [0], rim: false };
   let PATCH = null; // from season 2: an anniversary patch on your jerseys
   const seg = (x, y, a, len) => [x + Math.sin(a) * len, y + Math.cos(a) * len];
   const INK = '#1f1b16';
-  function limb(c, x, y, a1, a2, l1, l2, col1, col2, w) {
-    const [kx, ky] = seg(x, y, a1, l1), [fx, fy] = seg(kx, ky, a2, l2);
-    line(c, x, y, kx, ky, INK, w + 2.2); line(c, kx, ky, fx, fy, INK, w * .88 + 2.2); // the ink line under the color
-    line(c, x, y, kx, ky, col1, w); line(c, kx, ky, fx, fy, col2 || col1, w * .88);
-    return [fx, fy, kx, ky];
-  }
-  // halftone dots for shading, the same screen the newspaper photos are printed with
-  let DOTS = null;
-  function dots(c) {
-    if (DOTS) return DOTS;
-    if (typeof document === 'undefined') return 'rgba(0,0,0,.17)';
-    const cv = document.createElement('canvas'); cv.width = cv.height = 4;
-    const x = cv.getContext('2d'); x.fillStyle = 'rgba(20,14,10,.55)'; x.beginPath(); x.arc(2, 2, 1.15, 0, Math.PI * 2); x.fill();
-    return (DOTS = c.createPattern(cv, 'repeat'));
-  }
   function poseAngles(pose, k) {
     const PI = Math.PI;
     switch (pose) {
@@ -287,113 +283,174 @@ var UW = globalThis.UW = globalThis.UW || {};
       default: return { L: [-.13, -.04], R: [.13, .04], la: [-.22, -.06], ra: [.22, .06] };
     }
   }
+  // The figure (v16): athletic proportions — about 6½ heads tall, a small head on a neck, shoulders
+  // wider than the waist, long legs, limbs that taper from joint to joint, baseball pants to mid-shin,
+  // stirrup socks and cleats. Fine outlines and soft shading instead of heavy ink.
+  const TH = 17, SH = 16.5, UA = 13, FA = 12; // thigh, shin, upper arm, forearm
+  function tp(c, x1, y1, x2, y2, w1, w2, col) { // a tapered segment with round ends
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    c.fillStyle = col; c.beginPath();
+    c.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2);
+    c.lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); c.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.closePath();
+    c.moveTo(x1 + w1 / 2, y1); c.arc(x1, y1, w1 / 2, 0, Math.PI * 2); c.moveTo(x2 + w2 / 2, y2); c.arc(x2, y2, w2 / 2, 0, Math.PI * 2); c.fill(); // one fill: the body and its round ends
+  }
+  function tpa(c, x1, y1, x2, y2, w1, w2) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    c.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2);
+    c.lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); c.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.closePath();
+    c.moveTo(x1 + w1 / 2, y1); c.arc(x1, y1, w1 / 2, 0, Math.PI * 2); c.moveTo(x2 + w2 / 2, y2); c.arc(x2, y2, w2 / 2, 0, Math.PI * 2);
+  }
+  const fillWith = (c, col, add) => { c.beginPath(); add(); c.fillStyle = col; c.fill(); };
+  const OUT = 1.3; // outline width around limbs
+  function legW(c, hx, hipY, a, pants, sock, far) {
+    const [kx, ky] = seg(hx, hipY, a[0], TH), [fx, fy] = seg(kx, ky, a[1], SH);
+    const mx = lerp(kx, fx, .52), my = lerp(ky, fy, .52); // the pants end mid-shin
+    tp(c, hx, hipY, kx, ky, 8.4 + OUT, 6.6 + OUT, INK); tp(c, kx, ky, fx, fy, 6.6 + OUT, 4.6 + OUT, INK);
+    tp(c, hx, hipY, kx, ky, 8.4, 6.6, pants); tp(c, kx, ky, mx, my, 6.6, 5.6, pants);
+    tp(c, mx, my, fx, fy, 5.4, 4.4, sock);
+    if (far) { tp(c, hx, hipY, kx, ky, 8.4, 6.6, 'rgba(0,0,0,.2)'); tp(c, kx, ky, fx, fy, 6.6, 4.4, 'rgba(0,0,0,.2)'); }
+    return [fx, fy];
+  }
+  function cleat(c, fx, fy, toe) { c.fillStyle = INK; c.beginPath(); c.ellipse(fx + toe * 1.6, fy + .8, 4.4, 2.3, 0, 0, Math.PI * 2); c.fill(); }
+  function armW(c, sx, sy, a, color, under, skin, glove, far) {
+    const [ex, ey] = seg(sx, sy, a[0], UA), [hx, hy] = seg(ex, ey, a[1], FA);
+    const mx = lerp(sx, ex, .62), my = lerp(sy, ey, .62); // short sleeve, then the undershirt
+    tp(c, sx, sy, ex, ey, 6 + OUT, 4.8 + OUT, INK); tp(c, ex, ey, hx, hy, 4.8 + OUT, 3.6 + OUT, INK);
+    tp(c, sx, sy, mx, my, 6.2, 5.2, color); tp(c, mx, my, ex, ey, 5, 4.6, under); tp(c, ex, ey, hx, hy, 4.6, 3.6, under);
+    if (far) { tp(c, sx, sy, ex, ey, 6, 4.6, 'rgba(0,0,0,.2)'); tp(c, ex, ey, hx, hy, 4.6, 3.6, 'rgba(0,0,0,.2)'); }
+    if (glove) { ellipse(c, hx, hy, 5, 5.8, INK); ellipse(c, hx, hy, 4.2, 5, '#7a4a26'); ellipse(c, hx - 1, hy - 1.2, 1.8, 2.2, 'rgba(255,220,170,.25)'); }
+    else { ellipse(c, hx, hy, 2.6, 2.6, INK); ellipse(c, hx, hy, 2, 2, skin); }
+    return [hx, hy];
+  }
+  const GRADS = new Map(); // gradients live in the figure's own coordinates, so one of each serves every player
+  function shadeTorso(c, path, ty, hipY) { // light from above and one side
+    const lx = (LIGHT.shadows[0] || 0) > 0 ? -1 : 1, key = `${lx}|${ty}|${hipY}`;
+    let gr = GRADS.get(key);
+    if (!gr || gr.ctx !== c) {
+      const h = c.createLinearGradient(-11 * lx, 0, 11 * lx, 0); h.addColorStop(0, 'rgba(255,255,255,.12)'); h.addColorStop(.55, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,.24)');
+      const v = c.createLinearGradient(0, ty, 0, hipY); v.addColorStop(0, 'rgba(255,255,255,.08)'); v.addColorStop(1, 'rgba(0,0,0,.1)');
+      gr = { ctx: c, h, v }; GRADS.set(key, gr);
+    }
+    c.save(); path(); c.clip(); c.fillStyle = gr.h; c.fillRect(-14, ty - 4, 28, hipY - ty + 10); c.fillStyle = gr.v; c.fillRect(-14, ty - 4, 28, hipY - ty + 10);
+    c.restore();
+  }
+  function headW(c, ty, opts, skin, color, profile) {
+    const hy = ty - 12.5;
+    rect(c, -2.4, ty - 7, 4.8, 6.5, skin); rect(c, -2.4, ty - 7, 4.8, 6.5, 'rgba(0,0,0,.12)'); // neck
+    if (opts.back) { // from behind: the ears stick out, short hair under the cap, the neck below
+      ellipse(c, -5.6, hy + .8, 1.6, 2.2, INK); ellipse(c, 5.6, hy + .8, 1.6, 2.2, INK); ellipse(c, -5.6, hy + .8, 1.1, 1.7, '#c9906a'); ellipse(c, 5.6, hy + .8, 1.1, 1.7, '#c9906a');
+      ellipse(c, 0, hy, 6.2, 7.1, INK); ellipse(c, 0, hy, 5.4, 6.3, '#4a3526');
+      c.fillStyle = 'rgba(255,230,200,.12)'; c.beginPath(); c.ellipse(-1.6, hy + 1, 2, 3.2, 0, 0, Math.PI * 2); c.fill();
+    } else { ellipse(c, profile ? 1 : 0, hy, 6.2, 7.1, INK); ellipse(c, profile ? 1 : 0, hy, 5.4, 6.3, skin); }
+    if (opts.back) { /* no face */ } else if (profile) {
+      ellipse(c, 6, hy + 1.2, 1.5, 1.2, skin); ellipse(c, 3.6, hy - .4, .75, .85, INK); ellipse(c, -1.4, hy + .8, 1.2, 1.8, '#c9906a');
+      c.strokeStyle = 'rgba(60,30,15,.35)'; c.lineWidth = .8; c.beginPath(); c.moveTo(2.6, hy + 3.6); c.lineTo(4.6, hy + 3.4); c.stroke();
+    } else {
+      ellipse(c, -5.2, hy + .6, 1.1, 1.7, '#c9906a'); ellipse(c, -1.2, hy - .2, .7, .8, INK); ellipse(c, 2.4, hy - .2, .7, .8, INK);
+      c.strokeStyle = 'rgba(60,30,15,.35)'; c.lineWidth = .8; c.beginPath(); c.moveTo(1.6, hy + 1); c.lineTo(2.6, hy + 2.4); c.moveTo(-.6, hy + 4); c.lineTo(2, hy + 3.8); c.stroke();
+      c.fillStyle = 'rgba(0,0,0,.1)'; c.beginPath(); c.ellipse(-2, hy + 2.5, 3.6, 3, 0, 0, Math.PI); c.fill(); // jaw shadow
+    }
+    if (!opts.capless) {
+      const cc = opts.cap || color;
+      c.fillStyle = INK; c.beginPath(); c.ellipse(profile ? 1 : 0, hy - 3, 6.6, 5, 0, Math.PI, 0); c.fill();
+      c.fillStyle = cc; c.beginPath(); c.ellipse(profile ? 1 : 0, hy - 3, 5.9, 4.4, 0, Math.PI, 0); c.fill();
+      if (!opts.back) { c.fillStyle = INK; c.beginPath(); c.ellipse(5.2, hy - 2.6, 5.2, 1.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = cc; c.beginPath(); c.ellipse(5.2, hy - 2.8, 4.5, 1, 0, 0, Math.PI * 2); c.fill(); }
+      else ellipse(c, 0, hy - 7.2, .9, .6, 'rgba(255,255,255,.4)');
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.ellipse(-1.5, hy - 5.4, 2.6, 1.2, -.3, 0, Math.PI * 2); c.fill(); // sheen
+    } else { c.fillStyle = '#2e231b'; c.beginPath(); c.ellipse(0, hy - 4, 5.6, 3, 0, Math.PI, 0); c.fill(); }
+    if (opts.mask) { c.strokeStyle = '#111'; c.lineWidth = 1.2; c.strokeRect(-3.8, hy - 2.6, 7.6, 7); for (let i = 1; i < 3; i++) line(c, -3.8, hy - 2.6 + i * 2.3, 3.8, hy - 2.6 + i * 2.3, '#111', .9); line(c, 0, hy - 2.6, 0, hy + 4.4, '#111', .9); }
+    if (opts.flushed) { c.fillStyle = `rgba(220,40,30,${opts.flushed})`; c.beginPath(); c.ellipse(0, hy, 5.4, 6.3, 0, 0, Math.PI * 2); c.fill(); }
+  }
   function player(c, x, y, s, color, pose, k, opts) {
     opts = opts || {};
-    const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16';
+    const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16', under = opts.under || shadeOf(opts.trim || '#2a2a2a');
     if (pose === 'run' && opts.jog) pose = 'jog';
     if (pose === 'run' && opts.profile) return sideRunner(c, x, y, s, color, k, opts);
     const A = poseAngles(pose, k);
     c.save(); c.translate(x, y); c.scale(s, s);
-    if (pose === 'run' || pose === 'jog') c.translate(0, -Math.abs(Math.sin(k * 12)) * 2.2); // the bounce in a stride
     const sh = opts.shadows || LIGHT.shadows;
-    sh.forEach(dx => ellipse(c, dx * 14, 2, 18 + Math.abs(dx) * 10, 5, `rgba(0,0,0,${.26 / sh.length + .04})`));
+    sh.forEach(dx => ellipse(c, dx * 14, 1.5, 15 + Math.abs(dx) * 10, 4, `rgba(0,0,0,${.24 / sh.length + .05})`));
+    if (pose === 'run' || pose === 'jog') c.translate(0, -Math.abs(Math.sin(k * 12)) * 2.2); // the bounce in a stride
     if (opts.lean) c.rotate(opts.lean);
     if (opts.flip) c.scale(-1, 1);
     if (opts.profile) c.scale(.8, 1);
     if (pose === 'slide') { c.translate(0, -8); c.rotate(-1.25); }
     if (pose === 'argue') c.rotate(.12);
-    const ty = pose === 'crouch' ? -30 : -54, hipY = pose === 'crouch' ? -12 : -26;
-    // legs: thigh and upper shin in pants, stirrup socks below, cleats
-    [[-4, A.L], [4, A.R]].forEach(([hx, a]) => {
-      const [fx, fy, kx, ky] = limb(c, hx, hipY, a[0], a[1], 14, 13, pants, pants, 7);
-      const sx = lerp(kx, fx, .45), sy = lerp(ky, fy, .45);
-      line(c, sx, sy, fx, fy, sock, 6);
-      ellipse(c, fx + (hx < 0 ? -2 : 2), fy + 1, 4.6, 2.6, '#16120e');
-    });
-    // torso with shading away from the light, pinstripes, belt
-    const torso = () => { c.beginPath(); c.moveTo(-10, hipY + 4); c.lineTo(-11.5, ty); c.quadraticCurveTo(0, ty - 8, 11.5, ty); c.lineTo(10, hipY + 4); c.closePath(); };
-    torso(); c.fillStyle = color; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
-    c.save(); torso(); c.clip();
-    if (opts.stripes) { c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.2; for (let sx = -10; sx <= 10; sx += 4) { c.beginPath(); c.moveTo(sx, hipY + 4); c.lineTo(sx, ty - 6); c.stroke(); } }
-    const lx = (LIGHT.shadows[0] || 0) > 0 ? -1 : 1; // the side away from the light
-    c.fillStyle = dots(c); c.fillRect(lx > 0 ? 2 : -14, ty - 10, 12, 60);
-    c.restore();
-    if (opts.rim !== undefined ? opts.rim : LIGHT.rim) { torso(); c.strokeStyle = 'rgba(255,238,196,.55)'; c.lineWidth = 1.3; c.stroke(); }
-    rect(c, -10, hipY + 1, 20, 3, opts.trim || '#1f1b16');
-    if (PATCH && color === PATCH.jersey && (opts.trim || '#1f1b16') === PATCH.trim && !opts.back) { ellipse(c, -6, ty + 9, 3.6, 3.6, '#e3ae2a'); ellipse(c, -6, ty + 9, 2.4, 2.4, PATCH.jersey); }
-    if (PATCH && color === PATCH.jersey && (opts.trim || '#1f1b16') === PATCH.trim && opts.back) { ellipse(c, -9, ty + 5, 2.6, 2.6, '#e3ae2a'); }
+    const crouch = pose === 'crouch';
+    const ty = crouch ? -41 : -58, hipY = crouch ? -19 : -34;
+    // legs, then the seat of the pants over the hip joints
+    // (each colour is one fill for both legs: outline, pants, socks, cleats)
+    const legs = [[-3.6, A.L], [3.6, A.R]].map(([hx, a]) => { const [kx, ky] = seg(hx, hipY, a[0], TH), [fx, fy] = seg(kx, ky, a[1], SH); return { hx, kx, ky, fx, fy, mx: lerp(kx, fx, .52), my: lerp(ky, fy, .52) }; });
+    fillWith(c, INK, () => legs.forEach(L => { tpa(c, L.hx, hipY, L.kx, L.ky, 8.4 + OUT, 6.6 + OUT); tpa(c, L.kx, L.ky, L.fx, L.fy, 6.6 + OUT, 4.6 + OUT); }));
+    fillWith(c, pants, () => legs.forEach(L => { tpa(c, L.hx, hipY, L.kx, L.ky, 8.4, 6.6); tpa(c, L.kx, L.ky, L.mx, L.my, 6.6, 5.6); }));
+    fillWith(c, sock, () => legs.forEach(L => tpa(c, L.mx, L.my, L.fx, L.fy, 5.4, 4.4)));
+    fillWith(c, INK, () => legs.forEach(L => { const toe = L.hx < 0 ? -1 : 1; c.moveTo(L.fx + toe * 1.6 + 4.4, L.fy + .8); c.ellipse(L.fx + toe * 1.6, L.fy + .8, 4.4, 2.3, 0, 0, Math.PI * 2); }));
+    c.fillStyle = INK; c.beginPath(); c.ellipse(0, hipY + 1, 8.4, 5.6, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = pants; c.beginPath(); c.ellipse(0, hipY + 1, 7.7, 4.9, 0, 0, Math.PI * 2); c.fill();
+    // the jersey: shoulders wider than the waist, tucked in at the belt
+    const torso = () => { c.beginPath(); c.moveTo(-7.4, hipY + 1); c.lineTo(-9.6, ty + 8); c.quadraticCurveTo(-11.6, ty + 1.5, -8, ty - 1.4); c.quadraticCurveTo(0, ty - 3.4, 8, ty - 1.4); c.quadraticCurveTo(11.6, ty + 1.5, 9.6, ty + 8); c.lineTo(7.4, hipY + 1); c.closePath(); };
+    torso(); c.fillStyle = color; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.1; c.stroke();
+    if (opts.stripes) { c.save(); torso(); c.clip(); c.strokeStyle = 'rgba(255,255,255,.24)'; c.lineWidth = .8; c.beginPath(); for (let sx = -10; sx <= 10; sx += 3) { c.moveTo(sx, hipY + 2); c.lineTo(sx, ty - 4); } c.stroke(); c.restore(); }
+    shadeTorso(c, torso, ty, hipY);
+    if (!opts.back) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = .8; c.beginPath(); c.moveTo(0, ty - 2.4); c.lineTo(0, hipY); c.stroke(); } // the placket down the front
+    if (opts.rim !== undefined ? opts.rim : LIGHT.rim) { torso(); c.strokeStyle = 'rgba(255,238,196,.5)'; c.lineWidth = 1; c.stroke(); }
+    rect(c, -7.6, hipY - 1, 15.2, 2.6, opts.trim || '#1f1b16'); // belt
+    if (PATCH && color === PATCH.jersey && (opts.trim || '#1f1b16') === PATCH.trim && !opts.back) { ellipse(c, -5, ty + 6, 2.8, 2.8, '#e3ae2a'); ellipse(c, -5, ty + 6, 1.8, 1.8, PATCH.jersey); }
+    if (PATCH && color === PATCH.jersey && (opts.trim || '#1f1b16') === PATCH.trim && opts.back) { ellipse(c, -7, ty + 3, 2, 2, '#e3ae2a'); }
     if (opts.number) {
       c.fillStyle = opts.numColor || '#f8f1df'; c.textAlign = 'center';
-      if (opts.name) { c.font = 'bold 5.5px "IBM Plex Sans", sans-serif'; c.fillText(String(opts.name).toUpperCase().slice(0, 10), 0, ty + 8); }
-      c.font = 'bold 13px "IBM Plex Sans", sans-serif'; c.fillText(opts.number, 0, ty + 20); c.textAlign = 'left';
+      if (opts.name) { c.font = 'bold 4.4px "IBM Plex Sans", sans-serif'; c.fillText(String(opts.name).toUpperCase().slice(0, 10), 0, ty + 6.5); }
+      c.font = 'bold 10.5px "IBM Plex Sans", sans-serif'; c.fillText(opts.number, 0, ty + 17.5); c.textAlign = 'left';
     }
-    // arms: sleeve (jersey) to the elbow, then forearm, hand or glove
-    const under = opts.under || skin;
-    const arm = (sx, a, glove) => {
-      const [hx, hy] = limb(c, sx, ty + 5, a[0], a[1], 12, 11, color, under, 5.5);
-      if (glove) ellipse(c, hx, hy, 5.5, 6.5, '#6a4122'); else ellipse(c, hx, hy, 2.6, 2.6, skin);
-    };
+    // arms (or both hands on the bat)
     if (pose === 'bat' || pose === 'swing' || pose === 'follow') {
-      const a = pose === 'swing' ? lerp(-2.4, 1.2, k) : pose === 'follow' ? 2.6 : -2.4;
-      const hx = 6, hy = ty + 12;
-      [[-9, -4], [9, 3]].forEach(([sx, ex]) => { const ey = (ty + 5 + hy) / 2 + 5; line(c, sx, ty + 5, ex, ey, color, 5.5); line(c, ex, ey, hx, hy, under, 5); });
-      line(c, hx, hy, hx + Math.cos(a) * 36, hy + Math.sin(a) * 36, '#c9a066', 4.5);
-      ellipse(c, hx, hy, 3, 3, opts.trim || '#1f1b16');
+      const ang = pose === 'swing' ? lerp(-2.4, 1.2, k) : pose === 'follow' ? 2.6 : -2.4;
+      const hx = 5.5, hy = ty + 11;
+      [[-8.6, -4], [8.6, 3]].forEach(([sx, ex]) => { const ey = (ty + 3 + hy) / 2 + 4; tp(c, sx, ty + 3, ex, ey, 6 + OUT, 4.8 + OUT, INK); tp(c, ex, ey, hx, hy, 4.8 + OUT, 3.6 + OUT, INK); tp(c, sx, ty + 3, ex, ey, 6, 4.8, color); tp(c, ex, ey, hx, hy, 4.6, 3.6, under); });
+      const bx = hx + Math.cos(ang) * 33, by = hy + Math.sin(ang) * 33;
+      tp(c, hx, hy, bx, by, 2.6 + OUT, 4.4 + OUT, INK); tp(c, hx, hy, bx, by, 2.6, 4.4, '#c9a066'); tp(c, hx, hy, lerp(hx, bx, .25), lerp(hy, by, .25), 2.8, 2.8, '#2a2016');
+      ellipse(c, hx, hy, 2.8, 2.8, opts.trim || '#1f1b16');
     } else {
-      arm(-9, A.la, opts.glove === 'L' || (pose === 'crouch' ? false : opts.glove === true));
-      arm(9, A.ra, opts.glove === 'R' || pose === 'crouch');
+      const arms = [[-8.8, A.la, opts.glove === 'L' || (crouch ? false : opts.glove === true)], [8.8, A.ra, opts.glove === 'R' || crouch]].map(([sx, a, gl]) => {
+        const sy = ty + 2.6, [ex, ey] = seg(sx, sy, a[0], UA), [hx, hy] = seg(ex, ey, a[1], FA);
+        return { sx, sy, ex, ey, hx, hy, mx: lerp(sx, ex, .62), my: lerp(sy, ey, .62), gl };
+      });
+      fillWith(c, INK, () => arms.forEach(M => { tpa(c, M.sx, M.sy, M.ex, M.ey, 6 + OUT, 4.8 + OUT); tpa(c, M.ex, M.ey, M.hx, M.hy, 4.8 + OUT, 3.6 + OUT); }));
+      fillWith(c, color, () => arms.forEach(M => tpa(c, M.sx, M.sy, M.mx, M.my, 6.2, 5.2)));
+      fillWith(c, under, () => arms.forEach(M => { tpa(c, M.mx, M.my, M.ex, M.ey, 5, 4.6); tpa(c, M.ex, M.ey, M.hx, M.hy, 4.6, 3.6); }));
+      arms.forEach(M => { if (M.gl) { ellipse(c, M.hx, M.hy, 5, 5.8, INK); ellipse(c, M.hx, M.hy, 4.2, 5, '#7a4a26'); } else { ellipse(c, M.hx, M.hy, 2.6, 2.6, INK); ellipse(c, M.hx, M.hy, 2, 2, skin); } });
     }
-    // head, ear, cap
-    ellipse(c, 0, ty - 9, 8.9, 9.9, INK); ellipse(c, 0, ty - 9, 8, 9, opts.back ? '#2a1f18' : skin);
-    if (!opts.back) { ellipse(c, -7.5, ty - 8, 2, 3, skin); ellipse(c, -3, ty - 9, 1.1, 1.1, '#1f1b16'); ellipse(c, 3, ty - 9, 1.1, 1.1, '#1f1b16'); }
-    if (!opts.capless) { c.fillStyle = opts.cap || color; c.beginPath(); c.ellipse(0, ty - 13, 9, 6, 0, Math.PI, 0); c.fill(); if (!opts.back) rect(c, -2, ty - 14, 13, 3, opts.cap || color); else rect(c, -1, ty - 16, 2, 2, 'rgba(255,255,255,.35)'); }
-    if (opts.mask) { // the umpire's mask: a dark frame and bars over the face
-      c.strokeStyle = '#111'; c.lineWidth = 1.6; c.strokeRect(-6, ty - 13, 12, 10);
-      for (let i = 1; i < 3; i++) line(c, -6, ty - 13 + i * 3.4, 6, ty - 13 + i * 3.4, '#111', 1.2);
-      line(c, 0, ty - 13, 0, ty - 3, '#111', 1.2);
-    }
-    if (opts.flushed) { c.fillStyle = `rgba(220,40,30,${opts.flushed})`; c.beginPath(); c.ellipse(0, ty - 9, 8, 9, 0, 0, Math.PI * 2); c.fill(); }
+    headW(c, ty, opts, skin, color, false);
     c.restore();
   }
 
-  // A runner drawn side-on, facing +x: profile head (nose, eye, ear, cap brim forward), a
-  // narrow torso, the far arm and leg behind the body in shade, a real running gait — lead knee
-  // up, trailing heel kicked toward the seat — and arms pumping opposite the legs.
+  // A runner drawn side-on, facing +x: profile head (nose, eye, ear, cap brim forward), a narrow
+  // torso leaning into the run, the far arm and leg behind the body in shade, a real running gait —
+  // lead knee up, trailing heel kicked toward the seat — and arms pumping opposite the legs.
   function sideRunner(c, x, y, s, color, k, opts) {
-    const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16';
+    const skin = opts.skin || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16', under = opts.under || shadeOf(opts.trim || '#2a2a2a');
     const q = Math.sin(k * 12);
     c.save(); c.translate(x, y); c.scale(s, s);
     const sh = opts.shadows || LIGHT.shadows;
-    sh.forEach(dx => ellipse(c, dx * 14, 2, 16 + Math.abs(dx) * 10, 5, `rgba(0,0,0,${.26 / sh.length + .04})`));
+    sh.forEach(dx => ellipse(c, dx * 14, 1.5, 14 + Math.abs(dx) * 10, 4, `rgba(0,0,0,${.24 / sh.length + .05})`));
     c.translate(0, -Math.abs(q) * 2.4);
     if (opts.lean) c.rotate(opts.lean);
     if (opts.flip) c.scale(-1, 1);
-    const ty = -54, hipY = -26;
-    const leg = (p, far) => {
-      const thigh = .8 * p, shin = p > 0 ? thigh - .55 * p : thigh - 1.5 * -p; // forward: knee up, shin down; back: heel kicked up
-      const [fx, fy, kx, ky] = limb(c, far ? 2 : -1, hipY, thigh, shin, 14, 13, far ? '#bdb6a6' : pants, far ? '#bdb6a6' : pants, 7);
-      line(c, lerp(kx, fx, .45), lerp(ky, fy, .45), fx, fy, sock, 6);
-      ellipse(c, fx + 2.5, fy + 1, 5, 2.6, '#16120e'); // the cleat, toe forward
-    };
-    const arm = (p, far) => {
-      const up = -.95 * p, fore = up + 1.45; // elbow bent ~90°, hand pumping forward
-      const [hx, hy] = limb(c, far ? 3 : 0, ty + 6, up, fore, 11, 10, far ? shadeOf(color) : color, far ? '#b8875f' : skin, 5.5);
-      ellipse(c, hx, hy, 2.6, 2.6, far ? '#b8875f' : skin);
-    };
-    arm(q, true); leg(-q, true); // far side, behind the body
-    // torso: narrow, chest forward
-    c.beginPath(); c.moveTo(-6, hipY + 4); c.lineTo(-7.5, ty + 2); c.quadraticCurveTo(0, ty - 7, 7.5, ty + 1); c.quadraticCurveTo(9, ty + 14, 6.5, hipY + 4); c.closePath();
-    c.fillStyle = color; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
-    if (opts.stripes) { c.save(); c.clip(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.2; for (let sx = -6; sx <= 7; sx += 4) { c.beginPath(); c.moveTo(sx, hipY + 4); c.lineTo(sx, ty - 6); c.stroke(); } c.restore(); }
-    rect(c, -6.5, hipY + 1, 13.5, 3, opts.trim || '#1f1b16');
-    leg(q, false); arm(-q, false); // near side, over the body
-    // head in profile
-    ellipse(c, 1.5, ty - 9, 8.4, 9.4, INK); ellipse(c, 1.5, ty - 9, 7.6, 8.6, skin);
-    ellipse(c, 8.6, ty - 7.5, 2.2, 1.8, skin); // nose
-    ellipse(c, 5, ty - 10, 1.1, 1.1, '#1f1b16'); // eye
-    ellipse(c, -1.5, ty - 8, 1.9, 2.6, '#c99572'); // ear
-    if (!opts.capless) { c.fillStyle = opts.cap || color; c.beginPath(); c.ellipse(1, ty - 13, 8.6, 6, 0, Math.PI, 0); c.fill(); rect(c, 4, ty - 14, 11, 3, opts.cap || color); }
-    else ellipse(c, 0, ty - 15, 7, 3.5, '#2a1f18');
+    const ty = -58, hipY = -34;
+    const ang = p => { const thigh = .85 * p; return [thigh, p > 0 ? thigh - .5 * p : thigh - 1.55 * -p]; }; // forward: knee up; back: heel kicked up
+    const arm = p => { const up = -.95 * p; return [up, up + 1.5]; }; // elbow bent ~90°
+    armW(c, 2, ty + 3, arm(q), shadeOf(color), under, skin, false, true); // far side, behind the body
+    const ff = legW(c, 1.5, hipY, ang(-q), pants, sock, true); cleat(c, ff[0], ff[1], 1);
+    c.fillStyle = INK; c.beginPath(); c.ellipse(0, hipY + 1, 6.6, 5.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = pants; c.beginPath(); c.ellipse(0, hipY + 1, 5.9, 4.7, 0, 0, Math.PI * 2); c.fill();
+    const torso = () => { c.beginPath(); c.moveTo(-5.6, hipY + 1); c.lineTo(-6.6, ty + 2); c.quadraticCurveTo(-1, ty - 3.5, 5.8, ty); c.quadraticCurveTo(8.4, ty + 10, 5.6, hipY + 1); c.closePath(); };
+    torso(); c.fillStyle = color; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.1; c.stroke();
+    if (opts.stripes) { c.save(); torso(); c.clip(); c.strokeStyle = 'rgba(255,255,255,.24)'; c.lineWidth = .8; for (let sx = -6; sx <= 7; sx += 3) { c.beginPath(); c.moveTo(sx, hipY + 2); c.lineTo(sx, ty - 4); c.stroke(); } c.restore(); }
+    shadeTorso(c, torso, ty, hipY);
+    rect(c, -5.8, hipY - 1, 11.6, 2.6, opts.trim || '#1f1b16');
+    const nf = legW(c, -.5, hipY, ang(q), pants, sock, false); cleat(c, nf[0], nf[1], 1);
+    armW(c, -.5, ty + 3, arm(-q), color, under, skin, false, false); // near side, over the body
+    headW(c, ty, opts, skin, color, true);
     c.restore();
   }
   function shadeOf(hex) { // a darker version of a #rrggbb colour, for limbs on the far side
@@ -505,19 +562,20 @@ var UW = globalThis.UW = globalThis.UW || {};
     while (x < W) { const txt = ads[i % ads.length], tw = c.measureText(txt).width + 18; rect(c, x, 140, tw, 10, i % 2 ? '#e3ae2a' : '#f4f2ec'); c.fillStyle = i % 2 ? '#1f1b16' : '#b8241b'; c.fillText(txt, x + 9, 148); x += tw + 6; i++; }
   }
   // The infield, set for the hitter, breaking toward the ball on contact
+  let QUEUE = null; // the center-field scene's people, drawn back to front
   function fielders(c, g, st, t, K, secs, which) {
     // the shift: against a pull hitter the infield slides toward his pull side (a righty pulls to
     // left field, screen right from center field); otherwise a little shading, batter by batter
     const bNow = st.lastBat, sh = B.shifted(bNow) ? (B.bats(bNow) === 'L' ? -1 : 1) : 0;
     const shade = sh ? sh * (which === 'middle' ? 36 : 16) : ((g.li || 0) * 37 % 5 - 2) * 6;
-    const spots = which === 'corners' ? [[712 + shade, 264, .8], [248 + shade, 264, .8]] : [[650 + shade, 338, 1.18], [310 + shade, 338, 1.18]];
+    const spots = (which === 'corners' ? [at(-56, 84), at(56, 84)] : [at(-30, 116), at(30, 116)]).map(q => [q[0] + shade, q[1], q[2]]);
     const live = st.hitT && t >= st.hitT && t - st.hitT < 1300, dir = st.hitKind === 'hr' ? -1 : 1;
     spots.forEach(([x, y, s], i) => {
       let px = x, pose = 'stand';
       let face = {};
       if (live) { const k = Math.min(1, (t - st.hitT) / 900); px = x + dir * (i ? -1 : 1) * 40 * ease(k) * (which === 'middle' ? 1 : .5); pose = k < 1 ? 'run' : 'stand'; if (k < 1) face = runFacing(dir * (i ? -1 : 1), 0); }
       else if (st.pitchT && t - st.pitchT < 700) pose = 'crouch';
-      player(c, px, y, s, K.jersey, pose === 'crouch' ? 'stand' : pose, secs, Object.assign({ back: true, cap: K.cap, trim: K.trim, stripes: K.stripes, glove: 'L', numColor: K.num, number: String(10 + i * 7 + (which === 'middle' ? 3 : 0)) }, face, pose === 'run' ? { back: false } : {}));
+      (QUEUE ? f => QUEUE.push([y, f]) : f => f())(() => player(c, px, y, s, K.jersey, pose === 'crouch' ? 'stand' : pose, secs, Object.assign({ back: true, cap: K.cap, trim: K.trim, stripes: K.stripes, glove: 'L', numColor: K.num, number: String(10 + i * 7 + (which === 'middle' ? 3 : 0)) }, face, pose === 'run' ? { back: false } : {})));
     });
   }
   // The home team's mascot does a bit between half-innings, after a home run, and in rallies
@@ -568,6 +626,53 @@ var UW = globalThis.UW = globalThis.UW || {};
     [[-2, 140], [962, 140]].forEach(([x, y]) => { line(c, x + 20, y, x + 20, y - 92, '#f2c34e', 3); });
   }
 
+  // The ground for either camera: mowing stripes, the infield skin (the dirt arc behind the bases),
+  // the grass infield, base paths, the dirt circles at the plate and mound, the chalk.
+  const DIRT = '#b5814f', DIRT_EDGE = 'rgba(70,40,16,.28)';
+  function polyW(c, cam, pts) { c.beginPath(); pts.forEach(([u, v], i) => { const q = proj(cam, u, v); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath(); }
+  const circleW = (cx, cv, r, n) => Array.from({ length: n || 40 }, (_, i) => { const a = i / (n || 40) * Math.PI * 2; return [cx + Math.cos(a) * r, cv + Math.sin(a) * r]; });
+  function drawGround(c, cam, grassA, stripes) {
+    const vmax = cam.toward ? cam.a - 60 : 420;
+    if (stripes) { // mowing: alternate bands across the field, and a second set crossing them on the infield
+      for (let i = 0; i < 40; i++) { const v0 = -60 + i * 14, v1 = v0 + 14; if (v0 > vmax) break; if (i % 2) continue; polyW(c, cam, [[-420, v0], [420, v0], [420, Math.min(v1, vmax)], [-420, Math.min(v1, vmax)]]); c.fillStyle = 'rgba(255,255,255,.045)'; c.fill(); }
+    }
+    // the skin: from home along the first-base line to the arc, around behind second, back along the third-base line
+    const arc = []; for (let i = 0; i <= 48; i++) { const a = lerp(1.253, -1.253, i / 48); arc.push([95 * Math.sin(a), 60.5 + 95 * Math.cos(a)]); }
+    polyW(c, cam, [[0, 0]].concat(arc)); c.fillStyle = DIRT; c.fill(); c.strokeStyle = DIRT_EDGE; c.lineWidth = 1.2; c.stroke();
+    // the grass infield, inset from the base paths; base cutouts at first and third
+    polyW(c, cam, [[0, 9], [57.6, 63.6], [0, 121.3], [-57.6, 63.6]]); c.fillStyle = grassA; c.fill(); c.strokeStyle = DIRT_EDGE; c.stroke();
+    if (stripes) { c.save(); polyW(c, cam, [[0, 9], [57.6, 63.6], [0, 121.3], [-57.6, 63.6]]); c.clip(); for (let i = -6; i < 6; i++) { if (i % 2) continue; polyW(c, cam, [[i * 12, -10], [i * 12 + 12, -10], [i * 12 + 12, 140], [i * 12, 140]]); c.fillStyle = 'rgba(0,0,0,.035)'; c.fill(); } c.restore(); }
+    [[63.6, 63.6], [-63.6, 63.6]].forEach(([u, v]) => { polyW(c, cam, circleW(u - Math.sign(u) * 2, v, 9)); c.fillStyle = DIRT; c.fill(); });
+    // the plate circle and the mound
+    polyW(c, cam, circleW(0, 0, 13)); c.fillStyle = DIRT; c.fill(); c.strokeStyle = DIRT_EDGE; c.stroke();
+    polyW(c, cam, circleW(0, 59, 9)); c.fillStyle = '#ba8655'; c.fill(); c.stroke();
+    polyW(c, cam, [[-1, 60.3], [1, 60.3], [1, 60.8], [-1, 60.8]]); c.fillStyle = '#f3ecd9'; c.fill(); // the rubber
+    // chalk: foul lines, batter's boxes
+    c.strokeStyle = 'rgba(255,255,255,.88)'; c.lineWidth = 2;
+    [1, -1].forEach(sg => { const a0 = proj(cam, 0, 0), a1 = proj(cam, sg * vmax, vmax); c.beginPath(); c.moveTo(a0[0], a0[1]); c.lineTo(a1[0], a1[1]); c.stroke(); });
+    c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,255,255,.7)';
+    [1, -1].forEach(sg => { polyW(c, cam, [[sg * 1.3, -2.6], [sg * 5.3, -2.6], [sg * 5.3, 3.4], [sg * 1.3, 3.4]]); c.stroke(); });
+    // texture in the dirt
+    c.save(); polyW(c, cam, [[0, 0]].concat(arc)); c.clip();
+    for (let i = 0; i < 320; i++) { const u = ((i * 73) % 190) - 95, v = (i * 41) % 160; const q = proj(cam, u, v); c.fillStyle = i % 3 ? 'rgba(80,46,18,.10)' : 'rgba(255,240,215,.08)'; c.fillRect(q[0], q[1], 2, 1); }
+    c.restore();
+  }
+  // a base bag (drawn a little larger than life so it reads), lit when a runner is on it
+  function bag(c, cam, u, v, on) {
+    const z = 1.9; polyW(c, cam, [[u - z, v], [u, v + z], [u + z, v], [u, v - z]]);
+    c.fillStyle = on ? '#e3ae2a' : '#f6f1e2'; c.fill(); c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; c.stroke();
+  }
+  function plateW(c, cam) { polyW(c, cam, [[-1.1, .3], [1.1, .3], [1.1, -.8], [0, -1.8], [-1.1, -.8]]); c.fillStyle = '#f6f1e2'; c.fill(); }
+
+  // CAM 3's infield never changes either: drawn once
+  let HIGH_LAYER = null;
+  function highGround() {
+    const Ld = LAYER_DPR();
+    if (HIGH_LAYER && HIGH_LAYER.d === Ld) return HIGH_LAYER.cv;
+    const cv = document.createElement('canvas'); cv.width = W * Ld; cv.height = H * Ld;
+    const c = cv.getContext('2d'); c.scale(Ld, Ld); drawGround(c, CAMS.high, '#2f7040', false);
+    HIGH_LAYER = { cv, d: Ld }; return cv;
+  }
   // The grass, dirt and chalk never change within a game, so they are drawn once
   // (per season look: spring is greener, September browner) and reused every frame.
   const LAYERS = {};
@@ -579,16 +684,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const G = { spring: ['#35804a', '#235f36'], september: ['#4f6b37', '#3a5428'], offseason: ['#3f6648', '#2c4a35'] }[look.replace(/\d+$/, '')] || ['#2c6b3e', '#1e5530'];
     const grass = c.createLinearGradient(0, 150, 0, H); grass.addColorStop(0, G[0]); grass.addColorStop(1, G[1]);
     rect(c, 0, 152, W, H - 152, grass);
-    c.globalAlpha = .08; for (let i = 0; i < 14; i++) rect(c, 0, 160 + i * 18, W, 9, '#ffffff'); c.globalAlpha = 1;
-    c.fillStyle = '#b07a4a';
-    c.beginPath(); c.moveTo(P.plate[0], P.plate[1] - 26); c.lineTo(out(P.first, 50), P.first[1]); c.lineTo(P.second[0], H + 30); c.lineTo(out(P.third, 50), P.third[1]); c.closePath(); c.fill();
-    c.fillStyle = G[0];
-    c.beginPath(); c.moveTo(P.plate[0], P.plate[1] + 6); c.lineTo(inward(P.first, 40), P.first[1] + 4); c.lineTo(inward(P.second, 60), H + 40); c.lineTo(inward(P.third, 40), P.third[1] + 4); c.closePath(); c.fill();
-    ellipse(c, P.plate[0], P.plate[1] - 4, 50, 14, '#b07a4a');
-    ellipse(c, P.mound[0], P.mound[1] + 30, 70, 18, '#b07a4a');
-    for (let i = 0; i < 260; i++) { const x = (i * 97) % W, y = 160 + (i * 53) % (H - 160); c.fillStyle = 'rgba(0,0,0,.05)'; c.fillRect(x, y, 2, 1); } // grain in the turf
-    line(c, P.plate[0], P.plate[1], 0, 300, 'rgba(255,255,255,.85)', 2);
-    line(c, P.plate[0], P.plate[1], W, 300, 'rgba(255,255,255,.85)', 2);
+    drawGround(c, CAMS.cf, grass, true);
     return (LAYERS[look] = cv);
   }
 
@@ -597,7 +693,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // bottom, first base on the right, runners going counterclockwise. It shows the actual play:
   // where the ball went (from the play-by-play), who fielded it, the throw, and every runner.
   const HB = [[480, 392], [612, 300], [480, 228], [348, 300], [480, 392]]; // home, 1st, 2nd, 3rd, home
-  const HF = { P: [480, 292], '1B': [592, 276], '2B': [548, 240], SS: [412, 240], '3B': [368, 276], LF: [255, 176], CF: [480, 146], RF: [705, 176], C: [480, 404] };
+  const HF = { P: [480, 303], '1B': [592, 276], '2B': [548, 240], SS: [412, 240], '3B': [368, 276], LF: [255, 176], CF: [480, 146], RF: [705, 176], C: [480, 404] };
   const SPOT = { P: [474, 304, 'P'], C: [458, 372, 'C'], FOUL: [650, 372, '1B'], '1B': [600, 286, '1B'], '2B': [540, 252, '2B'], SS: [418, 252, 'SS'], '3B': [362, 288, '3B'],
     LF: [262, 190, 'LF'], CF: [480, 160, 'CF'], RF: [698, 190, 'RF'], LFs: [312, 214, 'LF'], CFs: [480, 200, 'CF'], RFs: [648, 214, 'RF'],
     LL: [176, 214, 'LF'], RL: [784, 214, 'RF'], LCg: [360, 150, 'CF'], RCg: [600, 150, 'CF'], LW: [236, 132, 'LF'], CW: [480, 120, 'CF'], RW: [724, 132, 'RF'],
@@ -671,13 +767,9 @@ var UW = globalThis.UW = globalThis.UW || {};
     c.fillStyle = '#2c6b3e'; c.beginPath(); c.moveTo(480, 470); c.lineTo(-60, 150); c.quadraticCurveTo(480, 40, 1020, 150); c.closePath(); c.fill();
     parkWall(c, g);
     c.globalAlpha = .07; for (let i = 0; i < 10; i++) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(480, 470); c.lineTo(-60 + i * 108, 150); c.lineTo(-6 + i * 108, 150); c.fill(); } c.globalAlpha = 1;
-    // the infield: dirt skin, grass, base paths
-    c.fillStyle = '#b07a4a'; c.beginPath(); c.moveTo(480, 400); c.lineTo(628, 298); c.quadraticCurveTo(560, 196, 480, 210); c.quadraticCurveTo(400, 196, 332, 298); c.closePath(); c.fill();
-    c.fillStyle = '#2c6b3e'; c.beginPath(); c.moveTo(480, 372); c.lineTo(585, 302); c.lineTo(480, 246); c.lineTo(375, 302); c.closePath(); c.fill();
-    line(c, 480, 392, -40, 120, 'rgba(255,255,255,.85)', 2); line(c, 480, 392, 1000, 120, 'rgba(255,255,255,.85)', 2);
-    HB.slice(1, 4).forEach(([x, y]) => { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); rect(c, -5, -5, 10, 10, '#f3ecd9'); c.restore(); });
-    ellipse(c, 480, 300, 16, 9, '#b07a4a'); ellipse(c, 480, 394, 22, 9, '#b07a4a');
-    c.save(); c.translate(480, 392); rect(c, -4, -3, 8, 6, '#f3ecd9'); c.restore();
+    // the infield, in true perspective from up here
+    c.drawImage(highGround(), 0, 0, W, H);
+    [WB.first, WB.second, WB.third].forEach(([u, v]) => bag(c, CAMS.high, u, v, false)); plateW(c, CAMS.high);
     const play = cam.play || { kind: '1B', at: 'CF', bases: [0, 0, 0] };
     const spot = SPOT[play.at] || SPOT.CF, who = spot[2], kind = play.kind;
     const TL = timeline(play), { hit, ground, Tb, isOut, throwT, throwMs } = TL;
@@ -867,7 +959,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // The path a home-run hitter takes around the bases (scene space)
   // home → first (left) → second (near camera) → third (right) → home
-  const TROT = [[504, 200, .85], [218, 250, .8], [375, 382, 1.05], [742, 250, .8], [504, 200, .85]];
+  const TROT = [[4, -2], WB.first, WB.second, WB.third, [4, -2]].map(([u, v]) => at(u, v));
   function trotPos(k) {
     const seg = Math.min(3, Math.floor(k * 4)), q = k * 4 - seg, a = TROT[seg], b = TROT[seg + 1];
     return [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q), b[0] - a[0], b[1] - a[1]];
@@ -1038,30 +1130,33 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
     // outfield → infield: drawn once per season look into an offscreen layer
     c.drawImage(fieldLayer(g.S), 0, 0, W, H);
-    [[P.first, 0], [P.third, 2]].forEach(([p, i]) => { c.save(); c.translate(p[0], p[1]); c.scale(1, .45); c.rotate(Math.PI / 4); rect(c, -9, -9, 18, 18, g.bases[i] ? '#e3ae2a' : '#f3ecd9'); c.restore(); });
-    c.fillStyle = '#f3ecd9'; c.beginPath(); c.moveTo(P.plate[0] - 8, P.plate[1]); c.lineTo(P.plate[0] + 8, P.plate[1]); c.lineTo(P.plate[0] + 8, P.plate[1] + 3); c.lineTo(P.plate[0], P.plate[1] + 6); c.lineTo(P.plate[0] - 8, P.plate[1] + 3); c.fill();
+    [[WB.first, 0], [WB.second, 1], [WB.third, 2]].forEach(([w, i]) => bag(c, CAMS.cf, w[0], w[1], !!g.bases[i]));
+    plateW(c, CAMS.cf);
+    // everyone on the field is queued and drawn back to front, so nearer players cover farther ones
+    const Q = QUEUE = [], later = (y, fn) => Q.push([y, fn]);
     // around the plate: the on-deck batter and the base coaches (the batting side)
-    ellipse(c, 392, 184, 14, 4, 'rgba(255,255,255,.35)');
-    player(c, 392, 184, .62, batK.jersey, 'swing', rmNow ? .3 : (Math.sin(secs * 1.7) + 1) / 2, { cap: batK.cap, trim: batK.trim, stripes: batK.stripes });
+    const OD = at(38, -25), C1 = at(75, 55), C3 = at(-75, 55);
+    ellipse(c, OD[0], OD[1], 14 * OD[2], 4 * OD[2], 'rgba(255,255,255,.3)');
+    later(OD[1], () => player(c, OD[0], OD[1], OD[2], batK.jersey, 'swing', rmNow ? .3 : (Math.sin(secs * 1.7) + 1) / 2, { cap: batK.cap, trim: batK.trim, stripes: batK.stripes }));
     const waving3 = g.bases[1] || g.bases[2];
-    player(c, 168, 238, .66, '#2c3445', 'stand', 0, { cap: batK.cap, pants: '#2c3445', trim: '#2c3445' });
-    player(c, 794, 238, .66, '#2c3445', waving3 && !rmNow ? 'throw' : 'stand', (secs * 1.4) % 1, { cap: batK.cap, pants: '#2c3445', trim: '#2c3445', flip: true });
+    later(C1[1], () => player(c, C1[0], C1[1], C1[2], '#2c3445', 'stand', 0, { cap: batK.cap, pants: '#2c3445', trim: '#2c3445' }));
+    later(C3[1], () => player(c, C3[0], C3[1], C3[2], '#2c3445', waving3 && !rmNow ? 'throw' : 'stand', (secs * 1.4) % 1, { cap: batK.cap, pants: '#2c3445', trim: '#2c3445', flip: true }));
     // the bullpen, beyond the right-field line: a reliever gets loose when their starter is in trouble
     if (weBat && g.oppP.ire >= 50) { player(c, 884, 282, .62, fieldK.jersey, rmNow ? 'stand' : 'throw', (secs * .9) % 1, { cap: fieldK.cap, trim: fieldK.trim, glove: 'L' }); player(c, 930, 286, .58, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim }); }
     // the corner infielders, in the distance
     fielders(c, g, st, t, fieldK, secs, 'corners');
     // plate scene: umpire, catcher, batter
     const ej = st.eject && t < st.eject.until;
-    player(c, P.plate[0] - 8, P.plate[1] - 4, .78, '#22262b', ej ? 'thumb' : 'stand', ej ? (t - st.eject.t) / 500 : 0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', mask: true });
-    if (ej) player(c, P.plate[0] + 52, P.plate[1] - 2, .8, '#2c3445', 'argue', secs, { cap: fieldK.cap, pants: '#2c3445', trim: '#2c3445' }); // the manager comes out to argue
-    player(c, P.plate[0], P.plate[1] + 6, .82, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim });
+    later(P.plate[1] - 4, () => player(c, P.plate[0] - 8, P.plate[1] - 4, .9, '#22262b', ej ? 'thumb' : 'stand', ej ? (t - st.eject.t) / 500 : 0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', mask: true }));
+    if (ej) later(P.plate[1] - 2, () => player(c, P.plate[0] + 52, P.plate[1] - 2, .92, '#2c3445', 'argue', secs, { cap: fieldK.cap, pants: '#2c3445', trim: '#2c3445' })); // the manager comes out to argue
+    later(P.plate[1] + 5, () => player(c, P.plate[0], P.plate[1] + 5, .92, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim }));
     const trotting = st.trot && t >= st.trot.t && t < st.trot.t + st.trot.dur;
     const hs = B.bats(st.lastBat) === 'L' ? -1 : 1; // righties on the third-base side (screen right from center field)
     const sw = st.swingT && t >= st.swingT ? Math.min(1, (t - st.swingT) / 180) : 0;
     const follow = sw >= 1 && t - st.swingT < 600;
     const kicking = st.kick && t >= st.kick.t && t < st.kick.until;
     if (kicking && !st.kick.dirt) { st.kick.dirt = true; for (let i = 0; i < 10; i++) st.dust.push({ x: P.plate[0] + 22 * hs, y: P.plate[1] + 4, vx: hs * (.8 + Math.random() * 1.6), vy: -Math.random() * 1.2, life: .7 }); }
-    if (!trotting) player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0 });
+    if (!trotting) later(P.plate[1] + 6, () => player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0 }));
     // the bat flip
     if (st.toss && t >= st.toss.t && t < st.toss.t + 1100) {
       const q = (t - st.toss.t) / 1100, bx = lerp(P.plate[0] + 24 * hs, P.plate[0] + 120 * hs, q), by = P.plate[1] - 40 - Math.sin(q * Math.PI) * 70;
@@ -1069,8 +1164,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
     if (sw >= 1 && t - st.swingT > 600) st.swingT = 0;
     // runners (with movement): base index → screen point
-    const bpt = [P.first, [inward(P.second, 15), H - 18], P.third]; // second base: left of the pitcher, not behind him
-    c.save(); c.translate(bpt[1][0], H - 8); c.scale(1, .45); c.rotate(Math.PI / 4); rect(c, -11, -11, 22, 22, g.bases[1] ? '#e3ae2a' : '#f3ecd9'); c.restore();
+    const bW = [at(60, 66), at(-3, 125), at(-60, 66)], bpt = bW.map(q => [q[0], q[1]]); // standing just off each bag
     [0, 1, 2].forEach(i => {
       const r = g.bases[i];
       if (!r) return;
@@ -1084,7 +1178,8 @@ var UW = globalThis.UW = globalThis.UW || {};
       R.at = pos;
       const sliding = k > .6 && k < 1 && st.dustT && t - st.dustT < 900;
       const face = k < 1 ? runFacing(bpt[i][0] - R.from[0], bpt[i][1] - R.from[1]) : { back: false };
-      player(c, pos[0], pos[1], i === 1 ? 1.05 : .8, batK.jersey, sliding ? 'slide' : k < 1 ? 'run' : 'stand', secs, Object.assign({ cap: batK.cap, trim: batK.trim, stripes: batK.stripes }, k < 1 ? face : {}));
+      later(pos[1], () => player(c, pos[0], pos[1], lerp(R.from === P.plate ? .95 : R.s || bW[i][2], bW[i][2], ease(k)), batK.jersey, sliding ? 'slide' : k < 1 ? 'run' : 'stand', secs, Object.assign({ cap: batK.cap, trim: batK.trim, stripes: batK.stripes }, k < 1 ? face : {})));
+      if (k >= 1) R.s = bW[i][2];
     });
     Object.keys(st.runners).forEach(k => { if (![0, 1, 2].some(i => g.bases[i] && (g.bases[i].id || g.bases[i].name) === k)) delete st.runners[k]; });
     // home run trot
@@ -1093,11 +1188,23 @@ var UW = globalThis.UW = globalThis.UW || {};
       else if (t >= st.trot.t) {
         const k = rmNow ? 1 : (t - st.trot.t) / st.trot.dur, p = trotPos(Math.min(.999, k));
         const K2 = st.trot.ours ? ourK : theirK;
-        player(c, p[0], p[1], p[2], K2.jersey, k > .97 ? 'stand' : 'run', secs * .7, Object.assign({ cap: K2.cap, trim: K2.trim, stripes: K2.stripes }, k > .97 ? {} : runFacing(p[3], p[4])));
+        later(p[1], () => player(c, p[0], p[1], p[2], K2.jersey, k > .97 ? 'stand' : 'run', secs * .7, Object.assign({ cap: K2.cap, trim: K2.trim, stripes: K2.stripes }, k > .97 ? {} : runFacing(p[3], p[4]))));
       }
     }
-    // the middle infielders, close to camera, and the home mascot on the warning track
+    // the middle infielders, nearer the camera
     fielders(c, g, st, t, fieldK, secs, 'middle');
+    // the pitcher, from behind, on the mound: windup → throw
+    const P0 = g.oppP, ire = Math.min(1, (weBat ? P0.ire : 10) / 100);
+    const pk = st.pitchT ? (t - st.pitchT) / 380 : 2;
+    const pitcherK = weBat ? theirK : ourK;
+    const pose = pk < .45 ? 'windup' : pk < 1 ? 'throw' : 'stand';
+    const PS = at(0, 60.5)[2]; // how big he stands out there
+    later(P.mound[1], () => player(c, P.mound[0], P.mound[1], PS, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0 }));
+    QUEUE = null;
+    Q.sort((p1, p2) => p1[0] - p2[0]).forEach(q => q[1]());
+    const headY = P.mound[1] - 78 * PS; // the pitcher's head
+    if (weBat && P0.ire > 80) { c.strokeStyle = 'rgba(230,230,230,.7)'; c.lineWidth = 3; for (let s2 = 0; s2 < 2; s2++) { const sx = P.mound[0] + (s2 ? 8 : -8), sy = headY - 6; c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.sin(secs * 6 + s2) * 6, sy - 12, sx, sy - 22 - (secs * 30 % 10)); c.stroke(); } }
+    if (weBat && P0.ire > 60 && !rmNow && pk > 2 && t - st.lastSpit > 4200) { st.lastSpit = t; st.spit.push({ x: P.mound[0] + 8, y: headY + 8, vx: 2.2, vy: -1.2, life: 1 }); }
     mascot(c, g, st, t, secs);
     // shadow of the stands creeps across the field through a day game
     if (g.weather === 'sun') {
@@ -1109,7 +1216,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       const Bw = st.brawl;
       if (t > Bw.until) st.brawl = null;
       else {
-        const center = [480, 262];
+        const center = [P.mound[0], P.mound[1] + 8];
         const k0 = rmNow ? 1 : (t - Bw.t) / 900;
         for (let pass = 0; pass < 2; pass++) {
           if (pass === 1) { // dust cloud over the pile
@@ -1127,23 +1234,15 @@ var UW = globalThis.UW = globalThis.UW || {};
         if (k0 >= 1 && !Bw.capsOut) { Bw.capsOut = true; for (let i = 0; i < 6; i++) st.caps.push({ x: center[0] + (Math.random() - .5) * 100, y: center[1] - 40, vx: (Math.random() - .5) * 4, vy: -4 - Math.random() * 3, r: 0, vr: (Math.random() - .5) * .5, c: i % 2 ? ourK.cap : theirK.cap, life: 1 }); }
       }
     }
-    // the pitcher, from behind: windup → throw
-    const P0 = g.oppP, ire = Math.min(1, (weBat ? P0.ire : 10) / 100);
-    const pk = st.pitchT ? (t - st.pitchT) / 380 : 2;
-    const pitcherK = weBat ? theirK : ourK;
-    const pose = pk < .45 ? 'windup' : pk < 1 ? 'throw' : 'stand';
-    player(c, P.mound[0], P.mound[1] + 62, 1.72, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0 });
-    if (weBat && P0.ire > 80) { c.strokeStyle = 'rgba(230,230,230,.7)'; c.lineWidth = 4; for (let s2 = 0; s2 < 2; s2++) { const sx = P.mound[0] + (s2 ? 14 : -14), sy = P.mound[1] - 54; c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.sin(secs * 6 + s2) * 8, sy - 14, sx, sy - 26 - (secs * 30 % 10)); c.stroke(); } }
-    if (weBat && P0.ire > 60 && !rmNow && pk > 2 && t - st.lastSpit > 4200) { st.lastSpit = t; st.spit.push({ x: P.mound[0] + 12, y: P.mound[1] - 44, vx: 2.2, vy: -1.2, life: 1 }); }
     // the ball: mound → plate (with its shadow), then off the bat (with a trail)
     if (pk >= .45 && pk < 1) {
       const k = (pk - .45) / .55, pt = st.ptype || { name: 'FASTBALL' };
       const brk = pt.name === 'CURVEBALL' ? [0, 16] : pt.name === 'SLIDER' ? [16, 6] : pt.name === 'CHANGEUP' ? [0, 8] : [0, 0];
-      const at = q => [lerp(P.mound[0] + 10, P.plate[0], q) + brk[0] * q * q, lerp(P.mound[1] - 30, P.plate[1] - 26, q) - Math.sin(q * Math.PI) * (pt.name === 'CURVEBALL' ? 26 : 18) + brk[1] * q * q];
+      const at = q => [lerp(P.mound[0] + 8, P.plate[0] + 2, q) + brk[0] * q * q, lerp(P.mound[1] - 70 * PS, P.plate[1] - 30, q) - Math.sin(q * Math.PI) * (pt.name === 'CURVEBALL' ? 14 : 8) + brk[1] * q * q];
       const p = at(k);
-      ellipse(c, p[0], lerp(P.mound[1] + 34, P.plate[1] + 2, k), lerp(5, 2.4, k), lerp(2, 1, k), 'rgba(0,0,0,.25)');
-      if (pt.name === 'FASTBALL') for (let j = 1; j <= 3; j++) { const q = at(Math.max(0, k - j * .05)); line(c, q[0], q[1], p[0], p[1], `rgba(255,255,255,${.28 - j * .07})`, lerp(5, 2.4, k) * 1.6); }
-      ellipse(c, p[0], p[1], lerp(5, 2.4, k), lerp(5, 2.4, k), '#ffffff');
+      ellipse(c, p[0], lerp(P.mound[1], P.plate[1] + 2, k), lerp(3.4, 2.2, k), lerp(1.4, 1, k), 'rgba(0,0,0,.25)');
+      if (pt.name === 'FASTBALL') for (let j = 1; j <= 3; j++) { const q = at(Math.max(0, k - j * .06)); line(c, q[0], q[1], p[0], p[1], `rgba(255,255,255,${.3 - j * .08})`, lerp(3.4, 2.2, k) * 1.5); }
+      ellipse(c, p[0], p[1], lerp(3.4, 2.2, k), lerp(3.4, 2.2, k), '#ffffff');
     }
     // the strike-zone box with where the pitch crossed, for a moment after each pitch
     if (st.ptype && st.pitchT && t - st.pitchT > 380 && t - st.pitchT < 1500 && !st.hitT) {
