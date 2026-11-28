@@ -6,7 +6,7 @@
 //  3. No page errors in either view.
 // Prints "live: ok" when everything holds.   node tools/live.js
 const path = require('path');
-const { loadPlaywright, startServer, click } = require(path.join(__dirname, 'screens.js'));
+const { loadPlaywright, startServer, click, clearBriefings } = require(path.join(__dirname, 'screens.js'));
 const { chromium } = loadPlaywright();
 const PORT = 8797;
 const server = startServer(PORT);
@@ -16,8 +16,7 @@ async function startGame(page, view) {
   await page.evaluate(v => { localStorage.clear(); localStorage.setItem('uw-rm', '0'); localStorage.setItem('uw-view', v); localStorage.setItem('uw-focus', '0'); localStorage.setItem('uw-tips', '{"decision":1,"malice":1,"ire":1}'); }, view);
   await page.reload(); await page.waitForTimeout(400);
   await page.evaluate(() => { const s = document.querySelector('.titleseq'); if (s) s.click(); });
-  await click(page, '[data-act="new"]'); await click(page, '[data-act="closeModal"]');
-  await page.evaluate(() => { let g = 0; while (document.querySelector('[data-act="bevent"]') && g++ < 12) document.querySelector('[data-act="bevent"]').click(); const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click(); });
+  await click(page, '[data-act="new"]'); await clearBriefings(page);
   await click(page, '[data-act="play"]'); await click(page, '[data-act="coachskip"]');
   await page.evaluate(() => { const s = document.querySelector('[data-act="speed"][data-s="normal"]'); if (s) s.click(); setInterval(() => { const d = document.querySelector('[data-act="decide"]'); if (d) d.click(); }, 300); });
 }

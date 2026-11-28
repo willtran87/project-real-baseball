@@ -69,4 +69,17 @@ async function tour(page, port, { night, hc }, visit) {
   await click(page, '[data-act="closeModal"]'); await settle(page);
 }
 
-module.exports = { loadPlaywright, startServer, tour, click };
+// Answer every briefing item and close every modal, waiting for each fold animation (with motion on,
+// a modal takes about half a second to go; clicking past it would start a game behind a briefing).
+async function clearBriefings(page) {
+  for (let i = 0; i < 30; i++) {
+    const did = await page.evaluate(() => {
+      const b = document.querySelector('[data-act="bevent"]'); if (b) { b.click(); return true; }
+      const c = document.querySelector('[data-act="closeModal"]'); if (c) { c.click(); return true; }
+      return false;
+    });
+    await page.waitForTimeout(did ? 450 : 150);
+    if (!did && !(await page.evaluate(() => !!document.querySelector('.modal')))) return;
+  }
+}
+module.exports = { loadPlaywright, startServer, tour, click, clearBriefings };

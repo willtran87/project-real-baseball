@@ -7,7 +7,7 @@
 // Usage:  node tools/motion.js [--headed] [--phone] [--only hr,brawl]
 const path = require('path');
 const fs = require('fs');
-const { loadPlaywright, startServer, click } = require('./screens');
+const { loadPlaywright, startServer, click, clearBriefings } = require('./screens');
 const { chromium } = loadPlaywright();
 
 const ARGS = process.argv.slice(2);
@@ -50,13 +50,16 @@ const MOMENTS = [
   await page.goto(`http://localhost:${PORT}/`);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('uw-rm', '0'); localStorage.setItem('uw-view', 'broadcast'); localStorage.setItem('uw-tips', '{"decision":1,"malice":1}'); });
   await page.reload();
-  await click(page, '[data-act="new"]');
-  await click(page, '[data-act="closeModal"]');
-  await page.evaluate(() => { let g = 0; while (document.querySelector('[data-act="bevent"]') && g++ < 12) document.querySelector('[data-act="bevent"]').click(); const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click(); });
+  await click(page, '[data-act="new"]'); await clearBriefings(page);
   await click(page, '[data-act="play"]');
   await click(page, '[data-act="coachskip"]');
   await click(page, '[data-act="pause"]');
   await page.waitForTimeout(5200); // let the series-opener card finish
+  // without a broadcast on screen every moment below would "pass" with nothing drawn
+  if (!(await page.evaluate(() => !!document.getElementById('bcast')))) {
+    console.log('! the game never started (no broadcast on screen); nothing was measured');
+    await browser.close(); server.kill(); process.exit(1);
+  }
   const fps = await page.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(n / ((performance.now() - t0) / 1000)); }; requestAnimationFrame(f); }));
   console.log(`requestAnimationFrame: ${fps.toFixed(1)} fps${fps < 20 ? '  (throttled: try --headed)' : ''}`);
   // the middle of three runs of 30: a single run varies by about a millisecond

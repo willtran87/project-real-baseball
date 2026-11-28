@@ -161,6 +161,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (st.lower && st.lower.until > at) { const len = st.lower.until - st.lower.t; st.lower.t = st.wrap.until + 150; st.lower.until = st.lower.t + len; }
     }
     if (type === 'tarp') st.tarp = { t, until: t + 5200 };
+    if (type === 'note') st.note = { text: String(data.text || ''), t, until: t + (data.ms || 6500) }; // a coach's note, pinned in the corner
     if (type === 'dust') st.dustT = t;
     if (type === 'tape') st.tape = Object.assign({ t, until: t + 4600, imgs: [img(data.crestA), img(data.crestB)], gms: [img(data.gmA), img(data.gmB)] }, data);
     if (type === 'freeze') {
@@ -185,7 +186,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (type === 'walkoff') for (let i = 0; i < (lo() ? 50 : 170); i++) st.confetti.push({ x: Math.random() * GW, y: -Math.random() * GH, vx: (Math.random() - .5) * 1.4, vy: 1.2 + Math.random() * 1.8, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: ['#b8241b', '#e3ae2a', '#f4f2ec', '#25508f', '#6fcf8f'][i % 5], life: 1 });
     if (rm()) { draw(); if (LIFE[type]) setTimeout(() => B.redraw(), LIFE[type] + 60); }
     // for screen readers: say what the broadcast just showed
-    const said = { hr: data.ours ? 'Home run! Your hitter takes the long trot.' : 'Home run for the other side.', brawl: 'The benches clear. A brawl at the mound.', eject: 'Ejection. The umpire throws someone out.', walkoff: 'Walk-off win! Confetti.', tape: `Series opener: ${data.nameA || ''} versus ${data.nameB || ''}.`, lower: `${data.tag ? data.tag + ': ' : ''}${data.title || ''}. ${data.sub || ''}`, wrap: data.text, dugout: data.label ? data.label.replace(/^CAM 5 · /, '') : '', tarp: 'Rain delay. The grounds crew pulls the tarp.' }[type];
+    const said = { note: "Coach's note: " + (data.text || ''), hr: data.ours ? 'Home run! Your hitter takes the long trot.' : 'Home run for the other side.', brawl: 'The benches clear. A brawl at the mound.', eject: 'Ejection. The umpire throws someone out.', walkoff: 'Walk-off win! Confetti.', tape: `Series opener: ${data.nameA || ''} versus ${data.nameB || ''}.`, lower: `${data.tag ? data.tag + ': ' : ''}${data.title || ''}. ${data.sub || ''}`, wrap: data.text, dugout: data.label ? data.label.replace(/^CAM 5 · /, '') : '', tarp: 'Rain delay. The grounds crew pulls the tarp.' }[type];
     if (said && B.onSay) B.onSay(said);
   };
   // Pitch types: purely visual (the engine doesn't model them)
@@ -1206,6 +1207,20 @@ var UW = globalThis.UW = globalThis.UW || {};
       font('900', 34, '"Playfair Display", Georgia, serif'); c.fillStyle = '#1f1b16'; c.textAlign = 'center'; c.fillText('REPLAY', GW / 2, 120); c.textAlign = 'left';
       c.restore();
     }
+    // a coach's note: the game explaining itself at the moment it matters (v18)
+    if (st.note && t < st.note.until) {
+      grp('note');
+      const N = st.note, k = rmG ? 1 : Math.min(1, (t - N.t) / MO().settle), out = rmG ? 0 : Math.max(0, (t - (N.until - MO().settle)) / MO().settle);
+      const nw = Math.min(360, GW - 40); font('500', 13);
+      const words = N.text.split(' '), lines = []; let cur = '';
+      words.forEach(w0 => { const tst = cur ? cur + ' ' + w0 : w0; if (c.measureText(tst).width > nw - 28 && cur) { lines.push(cur); cur = w0; } else cur = tst; }); if (cur) lines.push(cur);
+      const nh = 34 + lines.length * 17, nx = 20 - (1 - ease(k)) * (nw + 30) - out * (nw + 30), ny = portrait ? H + 12 : 96;
+      c.save(); c.globalAlpha = Math.min(1, 1 - out + .2);
+      rect(c, nx + 3, ny + 3, nw, nh, 'rgba(0,0,0,.25)'); rect(c, nx, ny, nw, nh, '#fff4b8'); rect(c, nx, ny, nw, 4, '#e3ae2a');
+      font('400', 12, '"Permanent Marker", cursive'); c.fillStyle = '#b8241b'; c.fillText("COACH'S NOTE", nx + 14, ny + 22);
+      font('500', 13); c.fillStyle = '#1f1b16'; lines.forEach((l, i) => c.fillText(l, nx + 14, ny + 42 + i * 17));
+      c.restore();
+    }
     // the batter's introduction: a lower third above the score bug
     if (st.lower && t >= st.lower.t && t < st.lower.until) {
       const L = st.lower, k = rmG ? 1 : Math.min(1, (t - L.t) / MO().settle), out = rmG ? 0 : Math.max(0, (t - (L.until - MO().settle)) / MO().settle);
@@ -1258,6 +1273,26 @@ var UW = globalThis.UW = globalThis.UW || {};
       const T0 = st.tape, set = MO().settle, k = rmG ? 1 : Math.min(1, (t - T0.t) / set), out = rmG ? 0 : Math.max(0, (t - (T0.until - set)) / set);
       grp(k < 1 || out > 0 ? 'anim' : 'tape');
       c.save(); c.globalAlpha = 1 - out;
+      const shadeP = hx => { const n = parseInt(String(hx).slice(1), 16); if (isNaN(n)) return hx; return `rgb(${Math.round((n >> 16) * .55)},${Math.round(((n >> 8) & 255) * .55)},${Math.round((n & 255) * .55)})`; };
+      if (portrait) { // v18: on a phone, a compact band across the top, so the field stays in view
+        const bandY = 64, bh = 124;
+        c.translate(0, lerp(-(bandY + bh), 0, ease(k)));
+        c.fillStyle = shadeP(T0.colorA || '#b8241b'); c.beginPath(); c.moveTo(0, bandY); c.lineTo(GW / 2 + 16, bandY); c.lineTo(GW / 2 - 16, bandY + bh); c.lineTo(0, bandY + bh); c.fill();
+        c.fillStyle = shadeP(T0.colorB || '#25508f'); c.beginPath(); c.moveTo(GW / 2 + 16, bandY); c.lineTo(GW, bandY); c.lineTo(GW, bandY + bh); c.lineTo(GW / 2 - 16, bandY + bh); c.fill();
+        const fit = (txt, maxW) => { let fs = 18; font('900', fs, '"Playfair Display", Georgia, serif'); while (fs > 10 && c.measureText(txt).width > maxW) { fs -= 1; font('900', fs, '"Playfair Display", Georgia, serif'); } };
+        [[0, T0.nameA, T0.recA], [1, T0.nameB, T0.recB]].forEach(([i, nm, rec]) => {
+          const left = !i, cx = left ? 14 : GW - 14 - 46, tx = left ? 68 : GW - 68, label = String(nm).toUpperCase();
+          if (ready(T0.imgs[i])) c.drawImage(T0.imgs[i], cx, bandY + 14, 46, 46 * 1.15);
+          c.textAlign = left ? 'left' : 'right'; fit(label, GW / 2 - 96); c.fillStyle = '#fff'; c.fillText(label, tx, bandY + 36);
+          font('600', 13); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(rec, tx, bandY + 56);
+        });
+        c.textAlign = 'center'; font('900', 28, '"Playfair Display", Georgia, serif'); c.fillStyle = '#e3ae2a'; c.fillText('VS', GW / 2, bandY + 52);
+        const rv = clamp(T0.rivalry || 0, 0, 100), rw = GW - 120;
+        font('600', 10); c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText(`${(T0.title || 'SERIES OPENER').split('·')[0].trim()} · RIVALRY ${Math.round(rv)}`, GW / 2, bandY + bh - 24);
+        rect(c, GW / 2 - rw / 2, bandY + bh - 16, rw, 6, 'rgba(255,255,255,.25)'); rect(c, GW / 2 - rw / 2, bandY + bh - 16, rw * rv / 100, 6, '#e3ae2a');
+        c.textAlign = 'left'; c.restore();
+        return;
+      }
       rect(c, 0, 0, GW, GH, `rgba(8,12,10,${.72 * k})`);
       const half = (side, col) => { c.fillStyle = col; c.beginPath(); const sx = side ? lerp(GW, GW / 2 - 30, ease(k)) : lerp(-GW / 2, 0, ease(k)); c.moveTo(sx, 70); c.lineTo(sx + GW / 2 + 30, 70); c.lineTo(sx + GW / 2, 300); c.lineTo(sx - 30 * (side ? 1 : 0), 300); c.fill(); return sx; };
       const shade = hx => { const n = parseInt(String(hx).slice(1), 16); if (isNaN(n)) return hx; const f = .55; return `rgb(${Math.round((n >> 16) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`; };

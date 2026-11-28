@@ -295,8 +295,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     try {
       const raw = String(text || '').trim();
       if (!raw.startsWith('UNWSAVE:')) return { err: 'That isn\'t an Unwritten save code.' };
+      if (raw.length > 2e6) return { err: 'That save code is far too big to be real.' }; // real ones are well under 200 KB
       const S = JSON.parse(decodeURIComponent(escape(atob(raw.slice(8)))));
-      if (!S || !S.roster || !S.standings) return { err: 'The save code is damaged.' };
+      // the shape of a save, checked before anything trusts it
+      const okShape = S && typeof S === 'object' && Array.isArray(S.roster) && Array.isArray(S.pitchers) && S.standings && typeof S.standings === 'object' && typeof S.teamName === 'string' && Number.isFinite(S.day);
+      if (!okShape) return { err: 'The save code is damaged.' };
       UW.cleanSave(S); UW.migrate(S);
       return { S };
     } catch (e) { return { err: 'The save code could not be read.' }; }

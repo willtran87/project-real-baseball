@@ -259,6 +259,71 @@ test('assistant GM spends actions; settings remove events; ladder evaluates', ()
   assert(st && st.name.includes('Rung 1') && st.done === false, 'ladder status');
 });
 
+test('saves are cleaned of injected markup when loaded or imported', () => {
+  const S = UW.newState('Evil<img src=x onerror=alert(1)>', 'villain', 'short');
+  S.roster[0].name = '<script>steal()</script>Bob';
+  S.shame = (S.shame || []).concat(['<b>Big</b> win <i class="mal">(hanging)</i> <a href="javascript:x">click</a>', '<svg onload=alert(1)>hi']);
+  UW.slot = 3; localStorage.setItem('unwritten-save-v2-s3', JSON.stringify(S));
+  const L = UW.load(3), all = JSON.stringify(L);
+  assert(!/<img|<script|<svg|<a |onerror|onload|javascript:/i.test(all), 'markup survived loading: ' + all.match(/.{20}(<img|<script|<svg|<a |onerror|onload).{20}/i));
+  assert(L.teamName === 'Evil' && L.roster[0].name === 'steal()Bob', 'text lost: ' + L.teamName + ' / ' + L.roster[0].name);
+  assert(all.includes('<b>Big</b>') && all.includes('<i class=\\"mal\\">'), "the game's own formatting was stripped");
+  const r = UW.importSave(UW.exportSave(S));
+  assert(!r.err && !/<script|onerror/i.test(JSON.stringify(r.S)), 'import kept markup');
+  assert(/too big/.test(UW.importSave('UNWSAVE:' + 'A'.repeat(3e6)).err), 'an oversized save code was not refused for its size');
+  localStorage.removeItem('unwritten-save-v2-s3'); UW.slot = 1;
+});
+
+test('autosave history rotates once per game day and restores (undoably)', () => {
+  UW.slot = 2;
+  const S = UW.newState('T', 'villain', 'short');
+  S.day = 0; UW.save(S); UW.save(S);
+  assert(UW.autosaves(2).length === 0, 'no history before a day passes');
+  S.day = 1; UW.save(S); S.day = 2; UW.save(S); S.day = 3; UW.save(S); S.day = 4; UW.save(S);
+  const bk = UW.autosaves(2);
+  assert(bk.length === 3 && /after game 3/.test(bk[0].label) && /after game 1/.test(bk[2].label), 'ring wrong: ' + bk.map(b => b.label));
+  assert(UW.restoreAutosave(2, 0) && UW.load(2).day === 3, 'restore failed');
+  assert(UW.autosaves(2)[0].label === 'Before restoring', 'restore is not undoable');
+  ['', '-bk'].forEach(x => localStorage.removeItem('unwritten-save-v2-s2' + x)); UW.slot = 1;
+});
+
+test('pressure point: each choice does what it says, deterministically', () => {
+  const run = opt => {
+    const S = UW.newState('T', 'villain', 'full'); S.seed = 4242; S.events = [];
+    const g = UW.Game.create(S, { auto: false });
+    let n = 0, seen = null;
+    while (!g.done && n++ < 3000) {
+      if (g.pending) {
+        if (g.pending.kind === 'pressure' && !seen) { seen = { ire: g.oppP.ire, heat: g.heatGain }; UW.Game.decide(g, opt); seen.after = { ire: g.oppP.ire, heat: g.heatGain }; break; }
+        UW.Game.decide(g);
+      } else { g.oppP.ire = Math.max(g.oppP.ire, 70); UW.Game.step(g); } // keep their pitcher rattled so a pressure point comes up
+    }
+    return seen;
+  };
+  const push = run('push'), steady = run('steady'), ease = run('ease'), push2 = run('push');
+  assert(push && steady && ease, 'no pressure point came up');
+  assert(push.after.ire >= push.ire + 8 && push.after.heat >= push.heat + 3, 'leaning on him did not add ire and heat');
+  assert(Math.abs(steady.after.ire - steady.ire) < .01, 'staying the course changed ire');
+  assert(ease.after.ire <= ease.ire - 9, 'letting him stew did not cool him');
+  assert(push2.after.ire === push.after.ire, 'not deterministic');
+});
+
+test('brawls happen a few times a season with a full notebook, never every game', () => {
+  let games = 0, brawls = 0;
+  for (let i = 0; i < 8; i++) {
+    const S = UW.newState('T', 'villain', 'full');
+    UW.RESEARCH.forEach(n => { S.research[n.id] = true; n.unlocks.forEach(r => { if (S.rules[r].status === 'locked') S.rules[r].status = 'known'; }); });
+    const give = (p, ...rs) => (p.rules = rs.filter(r => UW.usable(S, r)));
+    S.roster.forEach(p => give(p, 'admire', 'sweet'));
+    S.pitchers.forEach(p => (p.rules = ['inside'].filter(r => UW.usable(S, r))));
+    let n = 0;
+    while (S.phase === 'office' && n++ < 30) { S.events = []; const { g } = playGame(S); games++; brawls += g.events.filter(e => e.type === 'brawl').length; }
+  }
+  const rate = brawls / games;
+  results.push(`      brawls per game with a full notebook: ${rate.toFixed(3)} (${brawls} in ${games})`);
+  assert(rate > 0.03 && rate < 0.5, 'brawl rate out of band: ' + rate);
+});
+
 test('UI: a full season through the stubbed DOM', () => {
   const els = {};
   const mk = id => ({ id, innerHTML: '', value: 'Test', checked: false, hidden: false, files: null, dataset: {}, childNodes: [],
@@ -268,7 +333,7 @@ test('UI: a full season through the stubbed DOM', () => {
   let modalRoot = null;
   globalThis.document = { getElementById: id => (els[id] = els[id] || mk(id)), createElement: () => (modalRoot = modalRoot || mk('modal')), body: Object.assign(mk('body'), { appendChild() {} }), addEventListener() {} };
   globalThis.setTimeout = () => 1; globalThis.clearTimeout = () => {}; globalThis.setInterval = () => 1; globalThis.clearInterval = () => {}; globalThis.requestAnimationFrame = f => f(); globalThis.performance = globalThis.performance || { now: () => Date.now() };
-  require(JS('fx.js')); require(JS('art.js')); require(JS('art2.js')); require(JS('art3.js')); require(JS('figure.js')); require(JS('broadcast.js')); require(JS('ui.js'));
+  require(JS('fx.js')); require(JS('art.js')); require(JS('art2.js')); require(JS('art3.js')); require(JS('figure.js')); require(JS('broadcast.js')); require(JS('ui-league.js')); require(JS('ui.js'));
   const app = els.app;
   const click = (act, data) => app.handlers.click({ target: { closest: () => ({ dataset: Object.assign({ act }, data || {}), disabled: false, checked: false }) }, preventDefault() {} });
   const bad = h => { const m = h.match(/.{0,40}(undefined|NaN|\[object Object\]).{0,20}/); return m && m[0]; };
@@ -307,6 +372,16 @@ test('UI: a full season through the stubbed DOM', () => {
   assert(/<svg viewBox="0 0 640/.test(app.innerHTML) || true, 'charts');
   click('tab', { tab: 'league' }); click('sub', { id: 'analytics' });
   assert(/Malice Analytics/.test(app.innerHTML), 'analytics did not render');
+});
+
+test('the play reader understands every play-by-play line (the broadcast aims by it)', () => {
+  const want = { '1B': '1B', '2B': '2B', '3B': '3B', GB: 'GB', FB: 'FB', LO: 'LO' };
+  const all = k => UW.PBP[k].concat(UW.PBP_LATE[k] || [], UW.PBP_RATTLED[k] || []);
+  const bad = [];
+  Object.keys(want).forEach(k => all(k).forEach(l => { const r = UW.BCAST.classify('Joe ' + l); if (!r || r.kind !== want[k] || !r.at) bad.push(k + ': ' + l); }));
+  ['K', 'BB', 'HR'].forEach(k => all(k).forEach(l => { if (UW.BCAST.classify('Joe ' + l)) bad.push(k + ' read as a ball in play: ' + l); }));
+  ['grounds into a double play', "grounds into a fielder's choice", 'hits a sacrifice fly', 'is thrown out, but the runners move up'].forEach(l => { if (!UW.BCAST.classify('Joe ' + l)) bad.push('special: ' + l); });
+  assert(!bad.length, bad.slice(0, 5).join(' | '));
 });
 
 // ----------------------------------------------------------------- report

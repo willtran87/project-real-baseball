@@ -22,6 +22,19 @@ function check() {
     if (r.right > vw + 2 && !scrollers(el.parentElement || el)) out.push(`${label(el)} sticks out ${Math.round(r.right - vw)}px`);
     if ((cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis') && el.scrollWidth > el.clientWidth + 2 && el.children.length === 0 && el.textContent.trim()) out.push(`${label(el)} clips its text "${el.textContent.trim().slice(0, 30)}"`);
   });
+  // controls hidden in a sideways-scrolling box: the box "fits", but you'd never find the button
+  // (how the phone Game Plan's rule slots went unnoticed before v18)
+  if (vw <= 600) document.querySelectorAll('#app button, #app select, #app input:not([type=hidden])').forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || el.closest('[hidden], .sr-only, details:not([open])')) return;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const ox = getComputedStyle(p).overflowX;
+      if ((ox === 'auto' || ox === 'scroll' || ox === 'hidden') && p.scrollWidth > p.clientWidth + 2) {
+        const pr = p.getBoundingClientRect();
+        if (r.left >= pr.right - 4) { out.push(`${label(el)} is out of sight in a sideways-scrolling ${label(p)}`); break; }
+      }
+    }
+  });
   document.querySelectorAll('.card, .printout, .tile').forEach(el => {
     if (!el.textContent.trim() && !el.querySelector('svg, canvas, img, input, select, button')) out.push(`${label(el)} is empty`);
   });

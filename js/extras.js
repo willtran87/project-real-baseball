@@ -15,13 +15,13 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ===========================================================================
   UW.MANAGE = {
     pinch: { name: 'Pinch-hit', desc: 'A fresh bench bat (55/55) hits for the next batter, for the rest of the game. Once per game.',
-      can: g => weBat(g) && !g.used.pinch && !g.pinch },
+      when: 'while you bat, once a game', can: g => weBat(g) && !g.used.pinch && !g.pinch },
     hitrun: { name: 'Hit-and-run', desc: 'Runner on first goes: no double play, first-to-third on a single — but caught 45% of the time on a strikeout.',
-      can: g => weBat(g) && g.bases[0] && !g.bases[1] && g.outs < 2 && !g.hitRun },
+      when: 'while you bat, a runner on first only, under 2 outs', can: g => weBat(g) && g.bases[0] && !g.bases[1] && g.outs < 2 && !g.hitRun },
     ibb: { name: 'Intentional walk', desc: 'Put their next hitter on. Walking their best hitter is a provocation (+4 tilt).',
-      can: g => !weBat(g) && !g.bases[0] && !g.ibbNext },
+      when: 'while they bat, first base open', can: g => !weBat(g) && !g.bases[0] && !g.ibbNext },
     pull: { name: 'Pull your pitcher', desc: 'Go to the bullpen now.',
-      can: g => !weBat(g) && g.ourP.starter }
+      when: 'while they bat, your starter still in', can: g => !weBat(g) && g.ourP.starter }
   };
   UW.Game.canManage = (g, id) => !g.done && !g.pending && UW.MANAGE[id].can(g);
   UW.Game.manage = (g, id) => {
@@ -87,6 +87,13 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   UW.hooks.create.push((S, g) => {
     g.used = {};
+    // v18: the den. Once you're truly the villain (villainy 70+), your home crowd has decided who you are,
+    // and the visiting starter hears about it before the first pitch. Only committed villainy earns this.
+    if (g.home && !S.exhibition && (S.villainy || 0) >= 70) {
+      const x = Math.round(3 + ((S.villainy || 0) - 70) / 10);
+      g.oppP.ire += x * 2; g.oppP.comp = Math.max(20, g.oppP.comp - x);
+      g.api.log('rule', `Your home crowd knows exactly who you are now. They boo ${g.oppP.name} through his warmup tosses. <b>+${x * 2} ire</b>`);
+    }
     // weather
     g.weather = pick(['clear', 'clear', 'clear', 'clear', 'sun', 'cold', 'rain']);
     if (UW.isOff && UW.isOff(S, 'weather')) g.weather = 'clear';
@@ -121,7 +128,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // how hard to lean on him: the brawl-or-bust tension the game is about, as a real choice.
     // At most once an inning, three times a game; it doesn't use up the cap other moments rely on.
     const Pp = g.oppP;
-    if (weBat(g) && !g.pending && g.inning <= 8 && Pp.ire >= 55 && Pp.ire < 98 && !g.asked['press' + g.inning] && (g.pressures || 0) < 3) {
+    if (weBat(g) && !g.pending && g.inning <= 8 && Pp.ire >= 40 && Pp.ire < 98 && !g.asked['press' + g.inning] && (g.pressures || 0) < 4) { // v18: from 40 ire, up to four a game
       g.asked['press' + g.inning] = true; g.pressures = (g.pressures || 0) + 1;
       const m = g.moments; g.moments = 0;
       g.api.ask('pressure', `🔥 <b>PRESSURE POINT:</b> ${Pp.name} is at <b>${Math.round(Pp.ire)} ire</b> (composure ${Math.round(Pp.comp)}). Your dugout is looking at you.`, [
@@ -129,6 +136,20 @@ var UW = globalThis.UW = globalThis.UW || {};
         { id: 'steady', label: 'Stay the course', desc: 'Keep doing what you are doing.' },
         { id: 'ease', label: 'Let him stew', desc: 'Go quiet: −10 ire, −3 heat, your own dugout settles. Live to needle another day.' }
       ], 'steady');
+      g.moments = m;
+    }
+    // v18: trouble on the mound — the defensive side of the same tension. When their half starts and your
+    // pitcher is struggling (or you're getting run over), decide: visit, leave him, or go to the pen.
+    const Pu = g.ourP, behind = g.score.them - g.score.us;
+    if (!weBat(g) && !g.pending && g.inning <= 8 && !g.asked['mound' + g.inning] && (g.moundCalls || 0) < 2 &&
+        (Pu.comp <= 55 || g.ourTilt >= 30 || (behind >= 2 && g.inning >= 4))) {
+      g.asked['mound' + g.inning] = true; g.moundCalls = (g.moundCalls || 0) + 1;
+      const m = g.moments; g.moments = 0;
+      g.api.ask('mound', `🧢 <b>TROUBLE ON THE MOUND:</b> ${Pu.name} (composure ${Math.round(Pu.comp)}${behind > 0 ? `, down ${behind}` : ''}). Your dugout tilt is ${Math.round(g.ourTilt)}. Their dugout smells blood.`, [
+        { id: 'visit', label: 'Mound visit', desc: 'The catcher and coach go out and say something calming, or at least loud: composure +12, your tilt −10.' },
+        { id: 'stay', label: 'Leave him in', desc: 'He got you here. Let him work.' },
+        { id: 'pen', label: 'Go to the bullpen now', desc: 'A fresh, calm reliever. Your starter will not love it.' }
+      ], 'stay');
       g.moments = m;
     }
     // rain delay
@@ -151,6 +172,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     const P = g.oppP;
     if (o === 'push') { const x = 14 * g.api.ireMult('chatter', null); g.api.addIre(x); g.heatGain += 3; g.ireByRule.coach = (g.ireByRule.coach || 0) + x; g.api.log('rule', `Your whole dugout leans on ${P.name}. He hears every word. +${Math.round(x)} ire`); }
     else if (o === 'ease') { P.ire = Math.max(0, P.ire - 10); g.heatGain = Math.max(0, g.heatGain - 3); g.ourTilt = Math.max(0, g.ourTilt - 6); g.api.log('pbp', `Your dugout goes quiet. ${P.name} looks almost disappointed.`); }
+  };
+  UW.moments.mound = (g, o) => {
+    const P = g.ourP;
+    if (o === 'visit') { P.comp = Math.min(P.base || 70, P.comp + 12); g.ourTilt = Math.max(0, g.ourTilt - 10); g.api.log('pbp', `Mound visit. Whatever was said, ${P.name} takes a long breath.`); }
+    else if (o === 'pen') { g.api.log('pbp', `You go to the bullpen. ${P.name} hands over the ball without making eye contact.`); g.api.pullOurPitcher(); }
   };
   UW.moments.rain = (g, o) => {
     if (o === 'stall') {

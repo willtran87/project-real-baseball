@@ -53,6 +53,16 @@ const resolve = page => page.evaluate(() => { let g = 0; while (document.querySe
   await page.focus('.lc-row[data-i="0"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
   const back = await page.evaluate(() => document.querySelector('.lc-row[data-i="0"] .lc-name').textContent);
   check('Lineup card: keyboard', back === first, `${first} back to slot 1`);
+  // rule cards by keyboard alone, with what a screen reader would announce at each step
+  await page.focus('.rtray .rchip'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+  const rc = await page.evaluate(() => {
+    const chip = document.querySelector('.rtray .rchip.on'), slot = document.querySelector('.rslot.can:not(.full)');
+    if (slot) slot.setAttribute('data-test', 'target');
+    return { name: chip && chip.textContent.trim().split(' Lv')[0], pressed: chip && chip.getAttribute('aria-pressed'), before: slot && slot.getAttribute('aria-label') };
+  });
+  await page.focus('.rslot[data-test="target"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+  const placed = await page.evaluate(n => [...document.querySelectorAll('.rslot.full')].some(b => (b.getAttribute('aria-label') || '').startsWith(n + ', assigned to')), rc.name);
+  check('Rule cards: keyboard and screen reader', rc.pressed === 'true' && /Activate to place/.test(rc.before || '') && placed, `${rc.name}: picked (aria-pressed ${rc.pressed}), "${(rc.before || '').slice(0, 60)}", placed ${placed}`);
 
   // 3. Print: the rulebook prints without the game chrome
   await click(page, '[data-act="tab"][data-tab="notebook"]'); await page.waitForTimeout(300);
