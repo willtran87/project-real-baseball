@@ -102,6 +102,17 @@ Open `index.html` in a browser. There's no build step and no dependencies. Saves
 | **Presentation** | Runners travel the basepaths, the batter swings, the umpire gets a face, crowd ambience swells with tension, the postgame is a newspaper front page with a "photo," and there's a season recap reel and a copyable season card. |
 | **Accessibility & mobile** | Tooltips on every meter, ARIA roles, focus outlines, keyboard shortcuts, reduced motion, and a stacked mobile layout. |
 
+## v15.3: lefties, the shift, plays at the plate, replays
+
+| Area | What changed |
+|---|---|
+| **Left-handed hitters** | About 3 in 10 hitters bat left (fixed per player by name, or a `bats: 'L'` field). Lefties stand on the first-base side of the plate, and their bat flips and dirt kicks go the other way. Their intro card says "bats left". |
+| **The shift** | Pull hitters with power 62 or more face a visible shift: the infield slides toward their pull side in both camera views, with a "THE SHIFT IS ON" tag. |
+| **Plays at the plate** | On a single with a runner on second, the outfielder throws home, the catcher sets up, the runner slides in, and the umpire calls "SAFE!". |
+| **Second base** | Runners at second stand left of the pitcher, not behind him, on a base bag drawn there. The home-run trot goes the same way. |
+| **Double-play replay** | Every double play gets a wipe into a half-speed, zoomed replay of the turn at second, letterboxed like the home-run replay, and is saved as a clip. Pacing waits for it (`UW.BCAST.camLeft()`). |
+| **Version control** | The project is a git repository. Screenshots, `node_modules` and Playwright scratch are ignored; rebuild them with the tools. |
+
 ## v15.2: the play, shown
 
 | Area | What changed |

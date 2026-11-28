@@ -1344,7 +1344,7 @@
     if (G._lastLi !== g.li && view === 'broadcast' && weBatNow) {
       const nb = g.lineup[g.li % 9];
       G._introduced = G._introduced || {};
-      if (nb && !G._introduced[nb.id || nb.name]) { G._introduced[nb.id || nb.name] = true; const st = nb.stats || {}, ab = Math.max(0, (st.pa || 0) - (st.bb || 0)); UW.BCAST.event('lower', { title: nb.name, sub: ab ? `${nb.pos} · ${(st.h / ab).toFixed(3).replace(/^0/, '')} · ${st.hr || 0} HR this season` : `${nb.pos} · first at-bat this season`, tag: nb.arch && nb.arch !== 'none' && UW.ARCHETYPES[nb.arch] ? UW.ARCHETYPES[nb.arch].name : '', color: '#b8241b', svg: UW.FX.playerFace(nb, 84) }); }
+      if (nb && !G._introduced[nb.id || nb.name]) { G._introduced[nb.id || nb.name] = true; const st = nb.stats || {}, ab = Math.max(0, (st.pa || 0) - (st.bb || 0)); UW.BCAST.event('lower', { title: nb.name, sub: ab ? `${nb.pos}${UW.BCAST.bats(nb) === 'L' ? ' · bats left' : ''} · ${(st.h / ab).toFixed(3).replace(/^0/, '')} · ${st.hr || 0} HR this season` : `${nb.pos}${UW.BCAST.bats(nb) === 'L' ? ' · bats left' : ''} · first at-bat this season`, tag: nb.arch && nb.arch !== 'none' && UW.ARCHETYPES[nb.arch] ? UW.ARCHETYPES[nb.arch].name : '', color: '#b8241b', svg: UW.FX.playerFace(nb, 84) }); }
     }
     if (G._lastLi !== g.li) { G._lastLi = g.li; const nb = g.lineup[g.li % 9]; if (weBatNow && nb && ['showboat', 'diva'].includes(nb.arch)) UW.FX.play('stinger'); }
     UW.FX.music(g.done ? null : Math.max(g.tilt, g.oppP.ire));
@@ -1367,10 +1367,10 @@
     if (fresh.some(e => e.t === 'hr')) need = 8800;
     else if (fresh.some(e => e.t === 'hrthem')) need = 5600;
     else if (/BENCHES CLEAR|EJECTED/.test(txt)) need = 3400;
-    else if (play && (speed !== 'highlights' || /^[123]B$/.test(play.kind))) need = UW.BCAST.playMs(play.kind) + 250;
+    else if (play && (speed !== 'highlights' || /^[123]B$/.test(play.kind))) need = Math.max(UW.BCAST.playMs(play.kind), UW.BCAST.camLeft()) + 250;
     else if (fresh.some(e => e.t === 'inning') && speed !== 'highlights') need = 1800;
     // a third out on CAM 3 is followed by the line score: wait for both
-    if (play && fresh.some(e => e.t === 'inning') && speed !== 'highlights') need = Math.max(need, UW.BCAST.playMs(play.kind) + 1900);
+    if (play && fresh.some(e => e.t === 'inning') && speed !== 'highlights') need = Math.max(need, Math.max(UW.BCAST.playMs(play.kind), UW.BCAST.camLeft()) + 1900);
     // nothing happens under the series-opener card: the first pitch waits for it
     if (G._tapeUntil && Date.now() < G._tapeUntil) need = Math.max(need, G._tapeUntil - Date.now() + 250);
     return Math.max(base, need);

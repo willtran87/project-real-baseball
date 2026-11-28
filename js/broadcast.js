@@ -71,6 +71,14 @@ var UW = globalThis.UW = globalThis.UW || {};
   B.detach = () => { if (state && state.raf) cancelAnimationFrame(state.raf); state = null; };
   B.redraw = () => { if (state && rm()) { size(state.cv); draw(); } };
   B.isPortrait = () => portrait;
+  // Each hitter bats left or right, fixed by name (about 3 in 10 lefties) unless the data says otherwise.
+  // Pull hitters with real power get the shift.
+  const nameHash = s => { let h = 0; s = String(s || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+  B.bats = p => !p ? 'R' : p.bats ? p.bats : nameHash(p && (p.name || p.id)) % 10 < 3 ? 'L' : 'R';
+  B.shifted = p => !!p && (p.power || 0) >= 62;
+  function batterNow(g) { const weBat = g.home ? !g.top : g.top; return weBat ? g.lineup && g.lineup[g.li % 9] : g.theirLineup && g.theirLineup[g.tli % 9]; }
+  // how long the current camera (and any replay queued after it) still needs, in ms
+  B.camLeft = () => state && state.cam ? Math.max(0, (state.camNext ? state.camNext.until : state.cam.until) - now()) : 0;
   B.dpr = () => DPR;
   // how long each overlay lives (ms): reduced motion schedules one more still frame to clear it
   B.caption = text => { if (state) { state.caption = { text: String(text || ''), t: now() }; if (rm()) B.redraw(); } };
@@ -90,10 +98,21 @@ var UW = globalThis.UW = globalThis.UW || {};
       const isHit = play.kind === '1B' || play.kind === '2B' || play.kind === '3B';
       st.pitchT = t; st.hitT = t + 360; st.hitKind = isHit ? 'hit' : 'out'; st.swingT = t + 330; st.stop = { at: t + 360, dur: isHit ? 60 : 30 }; st.ptype = null;
       // cut to the high home camera to show the play
-      st.cam = { kind: 'high', t: t + 520, until: t + B.playMs(play.kind), play };
+      const b0 = st.lastBat;
+      play.shift = B.shifted(b0) ? (B.bats(b0) === 'L' ? 1 : -1) : 0; // in CAM 3, a righty's pull side is screen-left
+      play.close = play.kind === '1B' && !!(play.bases && play.bases[1]) && !INFIELD.has(play.at); // the runner from second tries to score
+      st.camNext = null;
+      st.cam = { kind: 'high', t: t + 520, until: t + B.playMs(play.kind, play.close), play };
+      // a double play gets a slow-motion replay of the turn at second
+      if (play.kind === 'DP' && !play.fc && !lo()) {
+        const at = st.cam.until + 150;
+        st.wipe = { start: st.cam.until - 300, dur: 700 };
+        st.camNext = { kind: 'high', t: at, until: at + 3500, play, replay: true, slow: .5, offset: 400, zoom: [520, 262, 1.6] };
+        clip('Double play', 6500);
+      }
       // a line score (or the next batter's card) sent just before the play waits for it to finish
-      const shift = (o, gap) => { if (o && o.until > t) { const len = o.until - o.t, at = Math.max(o.t, st.cam.until + gap); o.t = at; o.until = at + len; } };
-      shift(st.wrap, 100); shift(st.lower, st.wrap && st.wrap.until > t ? st.wrap.until - st.cam.until + 150 : 200);
+      const shift = (o, gap) => { if (o && o.until > t) { const len = o.until - o.t, at = Math.max(o.t, (st.camNext || st.cam).until + gap); o.t = at; o.until = at + len; } };
+      shift(st.wrap, 100); shift(st.lower, st.wrap && st.wrap.until > t ? st.wrap.until - (st.camNext || st.cam).until + 150 : 200);
     }
     if (type === 'hr') {
       // live: contact → flight → the trot; then a wipe into the slow-motion replay
@@ -113,10 +132,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (type === 'tape') st.cam = { kind: 'blimp', t, until: t + 4600 };
     if (type === 'dugout') st.cam = { kind: 'dugout', t, until: t + 1900, label: data.label };
     if (type === 'kdirt') st.kick = { t: t + 380, until: t + 1300 };
-    if (type === 'lower') { const at = Math.max(st.wrap && t < st.wrap.until ? st.wrap.until + 150 : t, st.cam && st.cam.kind === 'high' && t < st.cam.until ? st.cam.until + 200 : t); st.lower = Object.assign({ t: at, until: at + (data.ms || 2800), img: img(data.svg) }, data); } // waits for the inning wrap
+    if (type === 'lower') { const at = Math.max(st.wrap && t < st.wrap.until ? st.wrap.until + 150 : t, st.cam && st.cam.kind === 'high' && t < st.cam.until ? (st.camNext || st.cam).until + 200 : t); st.lower = Object.assign({ t: at, until: at + (data.ms || 2800), img: img(data.svg) }, data); } // waits for the inning wrap
     if (type === 'wrap') {
       // the line score waits for the play on CAM 3 to finish, and the next batter's card waits for it
-      const at = st.cam && st.cam.kind === 'high' && t < st.cam.until ? st.cam.until + 100 : t;
+      const at = st.cam && st.cam.kind === 'high' && t < st.cam.until ? (st.camNext || st.cam).until + 100 : t;
       st.wrap = Object.assign({ t: at, until: at + 1700 }, data);
       if (st.lower && st.lower.until > at) { const len = st.lower.until - st.lower.t; st.lower.t = st.wrap.until + 150; st.lower.until = st.lower.t + len; }
     }
@@ -424,7 +443,10 @@ var UW = globalThis.UW = globalThis.UW || {};
   }
   // The infield, set for the hitter, breaking toward the ball on contact
   function fielders(c, g, st, t, K, secs, which) {
-    const shade = ((g.li || 0) * 37 % 5 - 2) * 6; // a little shift, batter by batter
+    // the shift: against a pull hitter the infield slides toward his pull side (a righty pulls to
+    // left field, screen right from center field); otherwise a little shading, batter by batter
+    const bNow = st.lastBat, sh = B.shifted(bNow) ? (B.bats(bNow) === 'L' ? -1 : 1) : 0;
+    const shade = sh ? sh * (which === 'middle' ? 36 : 16) : ((g.li || 0) * 37 % 5 - 2) * 6;
     const spots = which === 'corners' ? [[712 + shade, 264, .8], [248 + shade, 264, .8]] : [[650 + shade, 338, 1.18], [310 + shade, 338, 1.18]];
     const live = st.hitT && t >= st.hitT && t - st.hitT < 1300, dir = st.hitKind === 'hr' ? -1 : 1;
     spots.forEach(([x, y, s], i) => {
@@ -541,7 +563,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
   // how long CAM 3 stays on each kind of play (ms, from the cut)
   const PLAY_MS = { '1B': 1900, '2B': 2500, '3B': 3100, GB: 1750, DP: 2050, FB: 1900, LO: 1150 };
-  B.playMs = kind => (PLAY_MS[kind] || 1600) + 520;
+  B.playMs = (kind, close) => (PLAY_MS[kind] || 1600) + 520 + (close ? 900 : 0);
   // a point along the base paths, from base `from` (0 = home) going `n` bases, k in 0..1
   function pathAt(from, n, k) {
     const d = clamp(k, 0, 1) * n, seg = Math.min(from + n - 1, from + Math.floor(d)), q = d - (seg - from);
@@ -550,8 +572,17 @@ var UW = globalThis.UW = globalThis.UW || {};
   }
   const depth = y => .5 + clamp((y - 120) / 280, 0, 1) * .3;
   function drawHigh(c, g, t, cam, K) {
-    const ms = t - cam.t, secs = t / 1000, rmH = rm();
+    if (!cam.zoom) return drawHighScene(c, g, t, cam, K);
+    const [zx, zy, z] = cam.zoom, k = ease(clamp((t - cam.t) / 900, 0, 1)), zz = 1 + (z - 1) * k;
+    c.save(); c.translate(lerp(480, zx, k), lerp(200, zy, k)); c.scale(zz, zz); c.translate(-lerp(480, zx, k), -lerp(200, zy, k));
+    drawHighScene(c, g, t, cam, K);
+    c.restore();
+  }
+  const SHIFTX = { SS: 30, '2B': 44, '3B': 14, '1B': 10 };
+  function drawHighScene(c, g, t, cam, K) {
+    const ms = (cam.offset || 0) + (t - cam.t) * (cam.slow || 1), secs = t / 1000 * (cam.slow || 1), rmH = rm();
     const night = g.weather !== 'sun';
+    rect(c, -300, 0, W + 600, H + 200, '#2a6239'); // foul ground under everything (a zoomed replay sees past the fair lines)
     rect(c, 0, 0, W, 70, night ? '#141a2c' : '#86b9e0');
     c.fillStyle = night ? '#2b2433' : '#5b4c44'; c.beginPath(); c.moveTo(0, 150); c.quadraticCurveTo(480, 30, W, 150); c.lineTo(W, 60); c.quadraticCurveTo(480, -40, 0, 60); c.fill();
     for (let i = 0; i < 520; i++) { const q = i / 520, xx = q * W, yy = 60 + Math.pow((q - .5) * 2, 2) * 80 - 4 + (i % 7) * 9 - (1 - Math.pow((q - .5) * 2, 2)) * 70; c.fillStyle = ['#e9dcc0', '#b8241b', '#e3ae2a', '#7c6c8f'][i % 4]; c.fillRect(xx, yy + 30, 2.4, 2.4); }
@@ -578,15 +609,17 @@ var UW = globalThis.UW = globalThis.UW || {};
     const cover = kind === 'DP' ? (who === '2B' ? 'SS' : '2B') : null;
     const throwT = Tb + 140, throwMs = 360;
     Object.keys(HF).forEach(pos => {
-      if (pos === 'C' && who !== 'C') return; // behind the camera
-      let [x, y] = HF[pos], pose = 'stand', o = {};
+      if (pos === 'C' && who !== 'C' && !play.close) return; // behind the camera unless there's a play at the plate
+      const H0 = [HF[pos][0] + (SHIFTX[pos] || 0) * (play.shift || 0), HF[pos][1]];
+      let [x, y] = H0, pose = 'stand', o = {};
       if (pos === who) {
         const reach = isOut ? 1 : .8, kf = ease(clamp(ms / (Tb + (hit && !INFIELD.has(play.at) ? 260 : 0)), 0, 1));
         const sx = spot[0], sy = spot[1] - 6;
-        x = lerp(HF[pos][0], lerp(HF[pos][0], sx, reach), kf); y = lerp(HF[pos][1], lerp(HF[pos][1], sy, reach), kf);
+        x = lerp(H0[0], lerp(H0[0], sx, reach), kf); y = lerp(H0[1], lerp(H0[1], sy, reach), kf);
         pose = kf < 1 ? 'run' : 'stand';
         if (kind === 'LO' && pos !== 'CF' && ms < Tb + 200 && ms > Tb - 120) pose = 'slide';
-        if (pose === 'run') o = runFacing(sx - HF[pos][0], sy - HF[pos][1]);
+        if (pose === 'run') o = runFacing(sx - H0[0], sy - H0[1]);
+        if (play.close && ms > Tb + 330 && ms < Tb + 560) pose = 'throw';
         if (ground && isOut && ms > throwT - 60 && ms < throwT + 200) pose = 'throw';
       } else if (pos === cover) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[2][0] + 8, kc); y = lerp(y, HB[2][1] - 2, kc); pose = kc < 1 ? 'run' : 'stand'; }
       else if (pos === '1B' && (ground || kind === 'DP')) { const kc = ease(clamp(ms / Tb, 0, 1)); x = lerp(x, HB[1][0] - 6, kc); y = lerp(y, HB[1][1] - 6, kc); pose = kc < 1 ? 'run' : 'stand'; }
@@ -611,8 +644,9 @@ var UW = globalThis.UW = globalThis.UW || {};
       const p = R.n ? pathAt(R.from, R.n, k) : HB[R.from].concat([0, 0]);
       const lead = R.n ? 0 : 14; // holding: a short lead
       const moving = R.n && k > 0 && k < (R.stopAt || 1);
+      const sliding = play.close && R.from === 2 && k > .9 && k < 1;
       const x = p[0] - (R.from && !R.n ? lead * Math.sign(HB[R.from + 1][0] - HB[R.from][0] || 1) * -1 : 0), y = p[1];
-      player(c, x, y - 2, depth(y) + .04, K.bat.jersey, moving ? 'run' : 'stand', secs * 1.2, Object.assign({ cap: K.bat.cap, trim: K.bat.trim, stripes: K.bat.stripes, shadows: [0] }, moving ? runFacing(p[2], p[3]) : {}));
+      player(c, x, y - 2, depth(y) + .04, K.bat.jersey, sliding ? 'slide' : moving ? 'run' : 'stand', secs * 1.2, Object.assign({ cap: K.bat.cap, trim: K.bat.trim, stripes: K.bat.stripes, shadows: [0] }, moving ? runFacing(p[2], p[3]) : {}));
     });
     // the ball: off the bat, to the fielder, then thrown (to first, or second-to-first, or back in)
     let bx, by, lift = 0;
@@ -624,15 +658,20 @@ var UW = globalThis.UW = globalThis.UW || {};
     } else {
       const toSecond = [sx, sy, HB[2][0], HB[2][1], throwT];
       const legs = ground && isOut ? (kind === 'DP' ? (play.fc ? [toSecond] : [toSecond, [HB[2][0], HB[2][1], HB[1][0], HB[1][1], throwT + throwMs + 160]]) : [[sx, sy, HB[1][0], HB[1][1], throwT]])
-        : hit ? [[sx, sy, 480, 262, Tb + 380]] : [];
+        : play.close ? [[sx, sy, HB[4][0] + 6, HB[4][1] - 6, Tb + 380, 760]] : hit ? [[sx, sy, 480, 262, Tb + 380]] : [];
       bx = sx; by = sy - 10;
-      legs.forEach(([x1, y1, x2, y2, at]) => {
-        if (ms >= at) { const q = clamp((ms - at) / throwMs, 0, 1); bx = lerp(x1, x2, q); by = lerp(y1, y2, q) - 10; lift = Math.sin(q * Math.PI) * 14; }
+      legs.forEach(([x1, y1, x2, y2, at, dur]) => {
+        if (ms >= at) { const q = clamp((ms - at) / (dur || throwMs), 0, 1); bx = lerp(x1, x2, q); by = lerp(y1, y2, q) - 10; lift = Math.sin(q * Math.PI) * 14; }
       });
     }
     ellipse(c, bx, by + (lift ? 10 : 2), 3.5, 1.6, 'rgba(0,0,0,.3)');
     ellipse(c, bx, by - lift, 3.2 + lift / 60, 3.2 + lift / 60, '#fff');
     if (!ground && !isOut && ms > Tb - 40 && ms < Tb + 500) for (let i = 0; i < 3; i++) ellipse(c, sx + Math.sin(i * 2 + secs) * 10, sy + 2, 10 - i * 2, 3, 'rgba(190,150,105,.35)');
+    // the call at the plate: the runner beats the throw
+    if (play.close && ms > 1900 && ms < 2800) {
+      c.font = '800 15px "IBM Plex Sans Condensed", sans-serif'; rect(c, HB[4][0] - 96, HB[4][1] - 74, 50, 20, 'rgba(12,20,14,.8)');
+      c.fillStyle = '#ffd36b'; c.fillText('SAFE!', HB[4][0] - 90, HB[4][1] - 59);
+    }
     // the call: at first, or at second on a fielder's choice
     const two = kind === 'DP' && !play.fc, callAt = play.fc ? HB[2] : HB[1], callT = throwT + throwMs + (two ? throwMs + 160 : 0);
     if (ground && isOut && ms > callT && ms < callT + 900) {
@@ -745,7 +784,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // The path a home-run hitter takes around the bases (scene space)
   // home → first (left) → second (near camera) → third (right) → home
-  const TROT = [[504, 200, .85], [218, 250, .8], [420, 382, 1.05], [742, 250, .8], [504, 200, .85]];
+  const TROT = [[504, 200, .85], [218, 250, .8], [375, 382, 1.05], [742, 250, .8], [504, 200, .85]];
   function trotPos(k) {
     const seg = Math.min(3, Math.floor(k * 4)), q = k * 4 - seg, a = TROT[seg], b = TROT[seg + 1];
     return [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q), b[0] - a[0], b[1] - a[1]];
@@ -780,6 +819,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     c.save();
     c.translate(-cropX, 0);
     if (B.photo.on) { const Z = B.photo; c.translate(W / 2 + Z.dx, H / 2 + Z.dy); c.scale(Z.zoom, Z.zoom); c.translate(-W / 2, -H / 2); }
+    if (st.cam && t >= st.cam.until && st.camNext) { st.cam = st.camNext; st.camNext = null; }
+    if (!st.cam || st.cam.kind !== 'high') st.lastBat = batterNow(g);
     // another camera has the shot
     if (st.cam && t >= st.cam.t && t < st.cam.until) {
       const cam = st.cam;
@@ -791,9 +832,10 @@ var UW = globalThis.UW = globalThis.UW || {};
       c.restore();
       if (portrait) { rect(c, 0, H, GW, GH - H, '#0c1410'); rect(c, 0, H, GW, 3, '#b8241b'); }
       grp('cam');
-      const label = { high: 'CAM 3 · HIGH HOME', blimp: 'THE BLIMP', dugout: cam.label || 'CAM 5 · DUGOUT' }[cam.kind];
+      const label = cam.replay ? 'REPLAY · THE TURN AT SECOND' : { high: 'CAM 3 · HIGH HOME', blimp: 'THE BLIMP', dugout: cam.label || 'CAM 5 · DUGOUT' }[cam.kind];
       c.font = '700 11px "IBM Plex Sans", sans-serif'; const lw = c.measureText(label).width;
-      rect(c, GW - lw - 30, portrait ? H - 30 : 70, lw + 16, 20, 'rgba(12,20,14,.85)'); c.fillStyle = '#f6f1de'; c.fillText(label, GW - lw - 22, portrait ? H - 16 : 84);
+      const ly = portrait ? H - 30 : st.card && t < st.card.until ? 174 : 70; // below the ace card when it's up
+      rect(c, GW - lw - 30, ly, lw + 16, 20, 'rgba(12,20,14,.85)'); c.fillStyle = '#f6f1de'; c.fillText(label, GW - lw - 22, ly + 14);
       graphics(c, g, t);
       if (B.audit) auditEnd(c);
       return;
@@ -931,19 +973,21 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (ej) player(c, P.plate[0] + 52, P.plate[1] - 2, .8, '#2c3445', 'argue', secs, { cap: fieldK.cap, pants: '#2c3445', trim: '#2c3445' }); // the manager comes out to argue
     player(c, P.plate[0], P.plate[1] + 6, .82, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim });
     const trotting = st.trot && t >= st.trot.t && t < st.trot.t + st.trot.dur;
+    const hs = B.bats(st.lastBat) === 'L' ? -1 : 1; // righties on the third-base side (screen right from center field)
     const sw = st.swingT && t >= st.swingT ? Math.min(1, (t - st.swingT) / 180) : 0;
     const follow = sw >= 1 && t - st.swingT < 600;
     const kicking = st.kick && t >= st.kick.t && t < st.kick.until;
-    if (kicking && !st.kick.dirt) { st.kick.dirt = true; for (let i = 0; i < 10; i++) st.dust.push({ x: P.plate[0] + 22, y: P.plate[1] + 4, vx: .8 + Math.random() * 1.6, vy: -Math.random() * 1.2, life: .7 }); }
-    if (!trotting) player(c, P.plate[0] + 30, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: true });
+    if (kicking && !st.kick.dirt) { st.kick.dirt = true; for (let i = 0; i < 10; i++) st.dust.push({ x: P.plate[0] + 22 * hs, y: P.plate[1] + 4, vx: hs * (.8 + Math.random() * 1.6), vy: -Math.random() * 1.2, life: .7 }); }
+    if (!trotting) player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0 });
     // the bat flip
     if (st.toss && t >= st.toss.t && t < st.toss.t + 1100) {
-      const q = (t - st.toss.t) / 1100, bx = lerp(P.plate[0] + 24, P.plate[0] + 120, q), by = P.plate[1] - 40 - Math.sin(q * Math.PI) * 70;
+      const q = (t - st.toss.t) / 1100, bx = lerp(P.plate[0] + 24 * hs, P.plate[0] + 120 * hs, q), by = P.plate[1] - 40 - Math.sin(q * Math.PI) * 70;
       c.save(); c.translate(bx, by); c.rotate(q * 12); line(c, -16, 0, 16, 0, '#c9a066', 4.5); c.restore();
     }
     if (sw >= 1 && t - st.swingT > 600) st.swingT = 0;
     // runners (with movement): base index → screen point
-    const bpt = [P.first, [inward(P.second, 60), H - 18], P.third];
+    const bpt = [P.first, [inward(P.second, 15), H - 18], P.third]; // second base: left of the pitcher, not behind him
+    c.save(); c.translate(bpt[1][0], H - 8); c.scale(1, .45); c.rotate(Math.PI / 4); rect(c, -11, -11, 22, 22, g.bases[1] ? '#e3ae2a' : '#f3ecd9'); c.restore();
     [0, 1, 2].forEach(i => {
       const r = g.bases[i];
       if (!r) return;
@@ -1133,7 +1177,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     c.fillText(`${g.done ? 'FINAL' : (g.top ? '▲ ' : '▼ ') + g.inning}`, 182, GH - 28);
     [0, 1, 2].forEach(i => { c.fillStyle = i < g.outs ? '#ff6b5e' : 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(246 + i * 14, GH - 33, 5, 0, Math.PI * 2); c.fill(); });
     c.save(); c.translate(312, GH - 34); [[12, 0, 0], [0, -12, 1], [-12, 0, 2]].forEach(([dx, dy, i]) => { c.save(); c.translate(dx, dy); c.rotate(Math.PI / 4); rect(c, -5, -5, 10, 10, g.bases[i] ? '#e3ae2a' : 'rgba(255,255,255,.3)'); c.restore(); }); c.restore();
-    const inReplay = st.hrSlow && t >= st.hrSlow.start && t < st.hrSlow.start + st.hrSlow.dur; // replays run clean, like on TV
+    const inReplay = st.hrSlow && t >= st.hrSlow.start && t < st.hrSlow.start + st.hrSlow.dur || !!(st.cam && st.cam.replay && t >= st.cam.t && t < st.cam.until); // replays run clean, like on TV
     grp('malice');
     if (!inReplay) rect(c, 14, 14, 186, 34, 'rgba(184,36,27,.92)');
     font('900', 13, '"Playfair Display", Georgia, serif'); c.fillStyle = '#fff';
@@ -1154,7 +1198,12 @@ var UW = globalThis.UW = globalThis.UW || {};
       font('400', 15, '"Permanent Marker", cursive'); c.fillStyle = '#b8241b'; c.fillText(st.card.sub || '', x + 20, 126);
       font('400', 12); c.fillStyle = '#5b5246'; wrap(c, st.card.body || '', x + 20, 146, cw - 30, 15);
     }
-    const slow = st.hrSlow && t >= st.hrSlow.start && t < st.hrSlow.start + st.hrSlow.dur;
+    const slow = st.hrSlow && t >= st.hrSlow.start && t < st.hrSlow.start + st.hrSlow.dur || st.cam && st.cam.replay && t >= st.cam.t && t < st.cam.until;
+    if (!st.cam && !slow && B.shifted(st.lastBat) && !g.done && !(st.eject && t < st.eject.until) && !(st.card && t < st.card.until) && !(st.brawl && t < st.brawl.until)) {
+      grp('shift'); const label = `THE SHIFT IS ON · ${B.bats(st.lastBat) === 'L' ? 'LEFTY' : 'RIGHTY'} PULL HITTER`;
+      font('700', 11); const lw = c.measureText(label).width, lx = portrait ? 14 : GW - lw - 30, ly = portrait ? H - 30 : 70;
+      rect(c, lx, ly, lw + 16, 20, 'rgba(12,20,14,.85)'); rect(c, lx, ly, 3, 20, '#e3ae2a'); c.fillStyle = '#f6f1de'; c.fillText(label, lx + 9, ly + 14);
+    }
     if (slow) {
       grp('replay'); rect(c, 0, 0, GW, 34, '#000'); rect(c, 0, H - 34, GW, 34, '#000');
       font('900', 18, '"Playfair Display", Georgia, serif'); c.fillStyle = '#e3ae2a'; c.fillText('REPLAY', 20, 23);
