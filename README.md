@@ -6,6 +6,13 @@
 
 You're the GM of a bad baseball team. Your new coach has a theory: baseball's unwritten rules aren't etiquette, they're mechanics you can exploit. Research them, assign them to the right players, make the big calls during games, and stay ahead of a league that adapts to you, copies you, plays dirty back, and keeps rewriting its rulebook to stop you. Do it for as many seasons as the owner will put up with you.
 
+![Unwritten title screen](docs/screenshots/title.png)
+
+| Front Office | Live Broadcast |
+| :---: | :---: |
+| ![Unwritten Front Office screen showing matchup, rivalry, daily actions, and Commissioner Harlan Vale heat gauge](docs/screenshots/office.png) | ![Unwritten live TV broadcast view showing the baseball diamond, scoreboard, and crowd signs](docs/screenshots/broadcast.jpg) |
+| *Scout matchups, run office schemes, and track League Heat* | *Pitch-by-pitch TV broadcast with Malice Runs and dugout tilt* |
+
 ## Running it
 
 Play it online at https://willtran87.github.io/project-real-baseball/, open `index.html` in a browser, or serve it with `node tools/serve.js` (http://localhost:8765; needed for art and audio packs). There's no build step. Saves live in `localStorage`; Settings → Saves can download a backup, and the last three autosaves of each slot can be restored.
