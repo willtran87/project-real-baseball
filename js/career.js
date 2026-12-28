@@ -10,7 +10,18 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Achievements (stored across saves)
   // =========================================================================
   const AKEY = 'unwritten-achievements';
-  UW.achievements = () => { try { return JSON.parse(localStorage.getItem(AKEY)) || {}; } catch (e) { return {}; } };
+  const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  UW.cleanAchievements = raw => {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const [k, v] of Object.entries(raw)) {
+      if (FORBIDDEN_KEYS.has(k) || !v || typeof v !== 'object') continue;
+      if (!Object.prototype.hasOwnProperty.call(UW.ACHIEVEMENTS, k) && !/^scn_[a-z0-9_]{1,32}$/i.test(k)) continue;
+      out[k] = { date: UW.cleanPlain(v.date, 24), team: UW.cleanPlain(v.team, 32) };
+    }
+    return out;
+  };
+  UW.achievements = () => { try { return UW.cleanAchievements(JSON.parse(localStorage.getItem(AKEY))); } catch (e) { return {}; } };
   const saveAch = a => { try { localStorage.setItem(AKEY, JSON.stringify(a)); } catch (e) { /* ignore */ } };
   UW.unlockedArch = () => {
     const a = UW.achievements();
@@ -665,6 +676,8 @@ var UW = globalThis.UW = globalThis.UW || {};
 (function () {
   const { clamp, pick, chance, shuffle } = UW.util;
   const fix2 = x => +x.toFixed(2);
+  const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  const ACH_KEY = 'unwritten-achievements';
   UW.hooks.newSeason = UW.hooks.newSeason || [];
 
   UW.addPregame = (S, o) => {
@@ -715,18 +728,92 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.slot = 1;
   const keyOf = n => (n > 1 ? `${SAVE}-s${n}` : SAVE);
   // Text inside a save is shown on screen. Saves can come from anywhere (a pasted code, a backup
-  // file, a hand-edited browser), so whatever is loaded keeps only the game's own harmless markup.
+  // file, a hand-edited browser), so whatever is loaded keeps only the game's own harmless markup
+  // and strips HTML/attribute metacharacters (<>&"') from every untrusted text segment.
   const TAG_OK = /^<\/?(b|i|em|strong|u|s|span)( class="[\w -]*")?>$|^<br ?\/?>$/i;
-  UW.cleanText = t => String(t).replace(/<[^>]*>?/g, tag => (TAG_OK.test(tag) ? tag : ''));
+  const TAG_RE = /<[^>]*>?/g;
+  const stripOutsideTags = s => {
+    const str = String(s == null ? '' : s);
+    let out = '', last = 0, m;
+    TAG_RE.lastIndex = 0;
+    while ((m = TAG_RE.exec(str)) !== null) {
+      out += str.slice(last, m.index).replace(/[<>&"']/g, '');
+      if (TAG_OK.test(m[0])) out += m[0];
+      last = m.index + m[0].length;
+    }
+    out += str.slice(last).replace(/[<>&"']/g, '');
+    return out;
+  };
+  UW.cleanText = t => String(t == null ? '' : t).replace(TAG_RE, tag => (TAG_OK.test(tag) ? tag : ''));
+  UW.cleanRuleDef = (r, opts) => {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+    const name = UW.cleanPlain(r.name, 40);
+    if (!name) return null;
+    const kind = ['batter', 'pitcher', 'team', 'office'].includes(r.kind) ? r.kind : 'team';
+    const def = {
+      name,
+      kind,
+      tag: r.tag && Object.prototype.hasOwnProperty.call(UW.TAGS, r.tag) ? r.tag : null,
+      ire: clamp(Number.isFinite(+r.ire) ? +r.ire : 4, 0, 30),
+      deny: clamp(Number.isFinite(+r.deny) ? +r.deny : 50, 0, 99),
+      trigger: UW.cleanPlain(r.trigger || (kind === 'batter' ? 'Half of plate appearances' : kind === 'pitcher' ? 'Some opposing plate appearances' : 'Every half-inning you bat'), 80),
+      desc: UW.cleanPlain(r.desc || 'A community-made unwritten rule.', 200),
+      effect: UW.cleanPlain(r.effect || 'Ire on the opposing pitcher.', 120),
+      written: UW.cleanPlain(r.written || `Rule 10.00: ${name} is prohibited.`, 220)
+    };
+    if (r.flavor !== undefined) def.flavor = UW.cleanPlain(r.flavor, 160);
+    if (r.custom || (opts && opts.custom)) def.custom = true;
+    if (r.pack !== undefined || (opts && opts.packName)) def.pack = UW.cleanPlain((opts && opts.packName) || r.pack || 'Rule pack', 40);
+    return def;
+  };
   UW.cleanSave = (o, depth) => {
     depth = depth || 0;
-    if (depth > 14 || o === null || typeof o !== 'object') return o;
-    for (const k of Object.keys(o)) {
-      const v = o[k];
-      if (typeof v === 'string') { if (v.indexOf('<') >= 0) o[k] = UW.cleanText(v); }
-      else if (v && typeof v === 'object') UW.cleanSave(v, depth + 1);
+    if (o === null || typeof o !== 'object') return o;
+    if (depth > 20) return null;
+    if (Array.isArray(o)) {
+      for (let i = 0; i < o.length; i++) {
+        const v = o[i];
+        if (typeof v === 'string') o[i] = stripOutsideTags(v);
+        else if (v && typeof v === 'object') o[i] = UW.cleanSave(v, depth + 1);
+      }
+      return o;
     }
-    if (depth === 0 && typeof o.teamName === 'string') o.teamName = o.teamName.replace(/[<>&"]/g, '').slice(0, 32) || 'Port Hollis Dirtbags';
+    for (const k of Object.keys(o)) {
+      if (FORBIDDEN_KEYS.has(k)) { delete o[k]; continue; }
+      const v = o[k];
+      if (typeof v === 'string') o[k] = stripOutsideTags(v);
+      else if (v && typeof v === 'object') {
+        const cleaned = UW.cleanSave(v, depth + 1);
+        if (cleaned === null) delete o[k];
+      }
+    }
+    if (depth === 0) {
+      if (typeof o.teamName === 'string') o.teamName = UW.cleanPlain(o.teamName, 32) || 'Port Hollis Dirtbags';
+      if (typeof o.code === 'string' && !/^[A-Z0-9-]{1,32}$/i.test(o.code)) o.code = null;
+      if (o.teamNames && typeof o.teamNames === 'object' && !Array.isArray(o.teamNames)) {
+        const cleanTeams = {};
+        for (const [tid, tv] of Object.entries(o.teamNames)) {
+          if (FORBIDDEN_KEYS.has(tid) || !/^[a-z0-9_-]{1,24}$/i.test(tid) || !tv || typeof tv !== 'object') continue;
+          const entry = {};
+          const city = UW.cleanPlain(tv.city, 24);
+          const name = UW.cleanPlain(tv.name, 24);
+          if (city) entry.city = city;
+          if (name) entry.name = name;
+          if (typeof tv.color === 'string' && /^#[0-9a-f]{6}$/i.test(tv.color)) entry.color = tv.color;
+          if (Object.keys(entry).length) cleanTeams[tid] = entry;
+        }
+        o.teamNames = cleanTeams;
+      }
+      if (o.customRules && typeof o.customRules === 'object' && !Array.isArray(o.customRules)) {
+        const cleanRules = {};
+        for (const [rid, rv] of Object.entries(o.customRules).slice(0, 10)) {
+          if (FORBIDDEN_KEYS.has(rid) || !/^[a-z0-9_]{1,32}$/i.test(rid)) continue;
+          const def = UW.cleanRuleDef(rv, { custom: true });
+          if (def) cleanRules[rid] = def;
+        }
+        o.customRules = cleanRules;
+      }
+    }
     return o;
   };
   // The last three autosaves of each slot are kept (rotated once per game day), in case a bug or a bad
@@ -764,7 +851,122 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.clearSave = n => { try { localStorage.removeItem(keyOf(n || UW.slot)); } catch (e) { /* ignore */ } };
   UW.listSaves = () => [1, 2, 3].map(n => ({ n, S: UW.load(n) }));
   const HALL = 'unwritten-hall';
-  UW.hall = () => { try { return JSON.parse(localStorage.getItem(HALL)) || []; } catch (e) { return []; } };
+  UW.cleanHall = raw => {
+    if (!Array.isArray(raw)) return [];
+    const num = (v, min) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min || 0, v) : 0);
+    return raw.slice(0, 25).filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(x => ({
+      team: UW.cleanPlain(x.team, 32) || 'Port Hollis Dirtbags',
+      phil: x.phil && Object.prototype.hasOwnProperty.call(UW.PHILOSOPHIES, x.phil) ? x.phil : 'villain',
+      difficulty: x.difficulty && Object.prototype.hasOwnProperty.call(UW.DIFF, x.difficulty) ? x.difficulty : 'gm',
+      seasons: Math.round(num(x.seasons, 0)),
+      titles: Math.round(num(x.titles, 0)),
+      w: Math.round(num(x.w, 0)),
+      l: Math.round(num(x.l, 0)),
+      written: Math.round(num(x.written, 0)),
+      malice: +num(x.malice, 0).toFixed(1),
+      reason: x.reason === 'fired' ? 'fired' : (UW.cleanPlain(x.reason, 24) || 'retired'),
+      date: UW.cleanPlain(x.date, 24)
+    }));
+  };
+  UW.hall = () => { try { return UW.cleanHall(JSON.parse(localStorage.getItem(HALL))); } catch (e) { return []; } };
+  const BOOL_KEYS = new Set(['uw-sound', 'uw-voice', 'uw-rm', 'uw-music', 'uw-narrate', 'uw-auto', 'uw-focus', 'uw-captions', 'uw-night', 'uw-hc', 'uw-readable', 'uw-cb', 'uw-cursor']);
+  const SAVE_KEYS = new Set([SAVE, `${SAVE}-s2`, `${SAVE}-s3`]);
+  const BK_KEYS = new Set([`${SAVE}-bk`, `${SAVE}-s2-bk`, `${SAVE}-s3-bk`]);
+  UW.cleanBackupEntry = (k, v) => {
+    if (typeof k !== 'string' || typeof v !== 'string' || FORBIDDEN_KEYS.has(k)) return null;
+    if (SAVE_KEYS.has(k)) {
+      try {
+        const parsed = JSON.parse(v);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        return JSON.stringify(UW.cleanSave(parsed));
+      } catch (e) { return null; }
+    }
+    if (BK_KEYS.has(k)) {
+      try {
+        const arr = JSON.parse(v);
+        if (!Array.isArray(arr)) return null;
+        const cleanRing = [];
+        for (const item of arr.slice(0, 3)) {
+          if (!item || typeof item !== 'object' || typeof item.data !== 'string') continue;
+          const saved = JSON.parse(item.data);
+          if (!saved || typeof saved !== 'object' || Array.isArray(saved)) continue;
+          cleanRing.push({
+            at: typeof item.at === 'number' && Number.isFinite(item.at) ? item.at : Date.now(),
+            label: UW.cleanPlain(item.label, 64),
+            data: JSON.stringify(UW.cleanSave(saved))
+          });
+        }
+        return JSON.stringify(cleanRing);
+      } catch (e) { return null; }
+    }
+    if (k === ACH_KEY) {
+      try { return JSON.stringify(UW.cleanAchievements(JSON.parse(v))); } catch (e) { return null; }
+    }
+    if (k === HALL) {
+      try { return JSON.stringify(UW.cleanHall(JSON.parse(v))); } catch (e) { return null; }
+    }
+    if (k === 'unwritten-daily') {
+      try {
+        const raw = JSON.parse(v), out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        for (const [dk, dv] of Object.entries(raw)) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || !dv || typeof dv !== 'object') continue;
+          out[dk] = UW.cleanSave(Object.assign({}, dv));
+        }
+        return JSON.stringify(out);
+      } catch (e) { return null; }
+    }
+    if (k === 'uw-packs') {
+      try { return JSON.stringify(UW.cleanPacks ? UW.cleanPacks(JSON.parse(v)) : []); } catch (e) { return null; }
+    }
+    if (k === 'uw-duels') {
+      try {
+        const raw = JSON.parse(v), out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        for (const [dk, dv] of Object.entries(raw)) {
+          if (FORBIDDEN_KEYS.has(dk) || !/^[A-Z0-9-]{1,32}$/i.test(dk) || !Array.isArray(dv)) continue;
+          out[dk] = dv.slice(0, 20).filter(x => x && typeof x === 'object').map(x => ({
+            team: UW.cleanPlain(x.team, 32),
+            w: Number.isFinite(+x.w) ? +x.w : 0,
+            l: Number.isFinite(+x.l) ? +x.l : 0,
+            malice: Number.isFinite(+x.malice) ? +x.malice : 0,
+            date: UW.cleanPlain(x.date, 24)
+          }));
+        }
+        return JSON.stringify(out);
+      } catch (e) { return null; }
+    }
+    if (k === 'uw-playlog') {
+      try {
+        const arr = JSON.parse(v);
+        if (!Array.isArray(arr)) return null;
+        return JSON.stringify(UW.cleanSave(arr.slice(-3000)));
+      } catch (e) { return null; }
+    }
+    if (k === 'uw-tips') {
+      try {
+        const raw = JSON.parse(v), out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        for (const [tk, tv] of Object.entries(raw)) {
+          if (!FORBIDDEN_KEYS.has(tk) && /^[a-z0-9_-]{1,32}$/i.test(tk) && tv) out[tk] = 1;
+        }
+        return JSON.stringify(out);
+      } catch (e) { return null; }
+    }
+    if (k === 'uw-paper') {
+      try {
+        const val = JSON.parse(v);
+        return JSON.stringify(UW.COSMETICS && Object.prototype.hasOwnProperty.call(UW.COSMETICS, val) ? val : 'cream');
+      } catch (e) { return null; }
+    }
+    if (BOOL_KEYS.has(k)) return v === '1' ? '1' : '0';
+    if (k === 'uw-speed') return ['slow', 'normal', 'fast', 'highlights'].includes(v) ? v : 'highlights';
+    if (k === 'uw-view') return ['broadcast', 'manager'].includes(v) ? v : 'broadcast';
+    if (k === 'uw-detail') return ['high', 'medium', 'low'].includes(v) ? v : 'high';
+    if (k === 'uw-voice-name') return UW.cleanPlain(v, 80);
+    if (/^uw-[a-z0-9-]{1,32}$/.test(k)) return UW.cleanPlain(v, 128);
+    return null;
+  };
   UW.addToHall = (S, reason) => {
     if (!S || !S.career || S.hallDone) return;
     const done = S.career.seasons;

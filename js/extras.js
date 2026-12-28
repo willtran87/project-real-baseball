@@ -276,11 +276,17 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.authorCost = 8;
   UW.registerCustom = S => {
     Object.entries(S.customRules || {}).forEach(([id, def]) => {
-      UW.RULES[id] = def;
+      if (!/^[a-z0-9_]{1,32}$/i.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) return;
+      const clean = UW.cleanRuleDef(def, { custom: true });
+      if (!clean) return;
+      UW.RULES[id] = clean;
       if (!S.rules[id]) S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: true, mult: 1 };
     });
     Object.entries(UW.PACK_RULES || {}).forEach(([id, def]) => {
-      UW.RULES[id] = def;
+      if (!/^[a-z0-9_]{1,32}$/i.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) return;
+      const clean = UW.cleanRuleDef(def);
+      if (!clean) return;
+      UW.RULES[id] = clean;
       if (!S.rules[id]) S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: false, tests: 0, mult: +(0.8 + Math.random() * 0.45).toFixed(2), how: 'pack', found: { season: S.season || 1, day: S.day } };
     });
   };
@@ -290,7 +296,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (n >= 3) return 'Your notebook only has room for three inventions.';
     if (S.rp < UW.authorCost) return `Inventing a rule costs ${UW.authorCost} RP.`;
     if (!a || !b || a === b || !UW.usable(S, a) || !UW.usable(S, b)) return 'Pick two different rules you can currently use.';
-    name = String(name || '').replace(/[<>&"]/g, '').trim().slice(0, 40);
+    name = UW.cleanPlain(name, 40);
     if (!name) return 'Give your rule a name.';
     const A = UW.RULES[a], B = UW.RULES[b];
     const id = 'custom' + (n + 1);
@@ -309,35 +315,48 @@ var UW = globalThis.UW = globalThis.UW || {};
     return null;
   };
   const PKEY = 'uw-packs';
+  UW.cleanPacks = raw => {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const p of raw.slice(0, 20)) {
+      if (!p || typeof p !== 'object' || !p.rules || typeof p.rules !== 'object' || Array.isArray(p.rules)) continue;
+      const packName = UW.cleanPlain(p.name, 40) || 'Rule pack';
+      const cleanRules = {};
+      for (const [rawId, r] of Object.entries(p.rules).slice(0, 50)) {
+        const cleanId = String(rawId).replace(/[^a-z0-9_]/gi, '').slice(0, 29);
+        if (!cleanId || ['__proto__', 'constructor', 'prototype'].includes(cleanId)) continue;
+        const id = cleanId.startsWith('pack_') ? cleanId : 'pack_' + cleanId.slice(0, 24);
+        const def = UW.cleanRuleDef(r, { packName });
+        if (def) cleanRules[id] = def;
+      }
+      if (Object.keys(cleanRules).length) out.push({ name: packName, rules: cleanRules });
+    }
+    return out;
+  };
   UW.PACK_RULES = {};
-  try { (JSON.parse(localStorage.getItem(PKEY) || '[]') || []).forEach(p => Object.assign(UW.PACK_RULES, p.rules)); } catch (e) { /* ignore */ }
+  try { UW.cleanPacks(JSON.parse(localStorage.getItem(PKEY) || '[]')).forEach(p => Object.assign(UW.PACK_RULES, p.rules)); } catch (e) { /* ignore */ }
   UW.loadPack = text => {
     let pack;
     try { pack = JSON.parse(text); } catch (e) { return 'That file is not valid JSON.'; }
-    if (!pack || typeof pack.rules !== 'object') return 'A rule pack needs a "rules" object.';
+    if (!pack || typeof pack.rules !== 'object' || Array.isArray(pack.rules)) return 'A rule pack needs a "rules" object.';
+    const packName = UW.cleanPlain(pack.name, 40) || 'Rule pack';
     const clean = {};
     for (const [rawId, r] of Object.entries(pack.rules)) {
       const id = 'pack_' + String(rawId).replace(/[^a-z0-9_]/gi, '').slice(0, 24);
       if (!r || typeof r.name !== 'string') return `Rule "${rawId}" needs a name.`;
-      const kind = ['batter', 'pitcher', 'team', 'office'].includes(r.kind) ? r.kind : 'team';
-      clean[id] = {
-        name: String(r.name).replace(/[<>&"]/g, '').slice(0, 40), kind, tag: UW.TAGS[r.tag] ? r.tag : null,
-        ire: clamp(+r.ire || 4, 0, 30), deny: clamp(+r.deny || 50, 0, 99),
-        trigger: String(r.trigger || (kind === 'batter' ? 'Half of plate appearances' : kind === 'pitcher' ? 'Some opposing plate appearances' : 'Every half-inning you bat')).replace(/[<>&"]/g, '').slice(0, 80),
-        desc: String(r.desc || 'A community-made unwritten rule.').replace(/[<>&"]/g, '').slice(0, 200),
-        effect: String(r.effect || 'Ire on the opposing pitcher.').replace(/[<>&"]/g, '').slice(0, 120),
-        written: String(r.written || `Rule 10.00: "${r.name}" is prohibited.`).replace(/[<>&"]/g, '').slice(0, 220), pack: String(pack.name || 'Rule pack').replace(/[<>&"]/g, '').slice(0, 40)
-      };
+      const def = UW.cleanRuleDef(r, { packName });
+      if (!def) return `Rule "${rawId}" needs a name.`;
+      clean[id] = def;
     }
     if (!Object.keys(clean).length) return 'The pack has no rules.';
     let packs = [];
-    try { packs = JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { /* ignore */ }
-    packs.push({ name: pack.name || 'Rule pack', rules: clean });
+    try { packs = UW.cleanPacks(JSON.parse(localStorage.getItem(PKEY) || '[]')); } catch (e) { /* ignore */ }
+    packs.push({ name: packName, rules: clean });
     try { localStorage.setItem(PKEY, JSON.stringify(packs)); } catch (e) { /* ignore */ }
     Object.assign(UW.PACK_RULES, clean);
     return null;
   };
-  UW.listPacks = () => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { return []; } };
+  UW.listPacks = () => { try { return UW.cleanPacks(JSON.parse(localStorage.getItem(PKEY) || '[]')); } catch (e) { return []; } };
   UW.clearPacks = () => { try { localStorage.removeItem(PKEY); } catch (e) { /* ignore */ } UW.PACK_RULES = {}; };
   UW.SAMPLE_PACK = JSON.stringify({ name: 'Sample Pack', rules: {
     eyebrow: { name: 'The Eyebrow Raise', kind: 'batter', tag: 'chatter', ire: 4, deny: 90, desc: 'One eyebrow. Slowly. After every pitch.', written: 'Rule 10.01: Batters shall keep both eyebrows level.' },
@@ -351,17 +370,22 @@ var UW = globalThis.UW = globalThis.UW || {};
   const origEnsure = UW.ensureTeams;
   UW.ensureTeams = S => {
     origEnsure(S);
-    const names = S.teamNames || {};
+    const names = (S && S.teamNames && typeof S.teamNames === 'object' && !Array.isArray(S.teamNames)) ? S.teamNames : {};
     for (let i = 0; i < UW.TEAMS.length; i++) {
       const t = UW.TEAMS[i];
-      if (names[t.id]) UW.TEAMS[i] = Object.assign({}, t, names[t.id]);
+      const ov = Object.prototype.hasOwnProperty.call(names, t.id) ? names[t.id] : null;
+      if (ov && typeof ov === 'object') {
+        const city = UW.cleanPlain(ov.city, 24);
+        const name = UW.cleanPlain(ov.name, 24);
+        const color = UW.cleanColor(ov.color, t.color);
+        UW.TEAMS[i] = Object.assign({}, t, { city: city || t.city, name: name || t.name, color });
+      }
     }
     UW.registerCustom(S);
   };
   UW.renameTeam = (S, id, city, name, color) => {
     S.teamNames = S.teamNames || {};
-    const clean = x => String(x || '').replace(/[<>&"]/g, '').trim().slice(0, 24);
-    S.teamNames[id] = { city: clean(city) || UW.teamById(id).city, name: clean(name) || UW.teamById(id).name, color: /^#[0-9a-f]{6}$/i.test(color || '') ? color : UW.teamById(id).color };
+    S.teamNames[id] = { city: UW.cleanPlain(city, 24) || UW.teamById(id).city, name: UW.cleanPlain(name, 24) || UW.teamById(id).name, color: UW.cleanColor(color, UW.teamById(id).color) };
     UW.ensureTeams(S);
   };
   function randomizeLeague(S) {

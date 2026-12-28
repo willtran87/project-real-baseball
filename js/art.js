@@ -91,20 +91,22 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   const SECOND = { pilgrims: '#f4f2ec', lumberjacks: '#1f1b16', senators: '#f4f2ec', crabs: '#1f1b16', mirage: '#f4f2ec', gators: '#f2c34e', monks: '#f2c34e' };
   const PATTERN = { pilgrims: 'stripe', lumberjacks: 'plaid', senators: 'pin', crabs: 'wave', mirage: 'sun', gators: 'scale', monks: 'plain' };
+  const esc = s => UW.escHtml(s);
+  const safeCol = c => UW.cleanColor(c, '#555555');
   ART.crest = (t, size) => {
     size = size || 40;
-    const p = id('cr'), sec = SECOND[t.id] || '#f3ecd9', pat = PATTERN[t.id] || 'pin';
+    const p = id('cr'), sec = SECOND[t.id] || '#f3ecd9', pat = PATTERN[t.id] || 'pin', col = safeCol(t.color);
     const patDef = {
-      stripe: `<pattern id="${p}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${t.color}"/><rect width="4" height="10" fill="${sec}" opacity=".35"/></pattern>`,
-      plaid: `<pattern id="${p}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${t.color}"/><path d="M0 6 H12 M6 0 V12" stroke="${sec}" stroke-width="2" opacity=".5"/></pattern>`,
-      pin: `<pattern id="${p}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${t.color}"/><path d="M4 0 V8" stroke="${sec}" stroke-width=".8" opacity=".6"/></pattern>`,
-      wave: `<pattern id="${p}" width="14" height="8" patternUnits="userSpaceOnUse"><rect width="14" height="8" fill="${t.color}"/><path d="M0 4 Q3.5 0 7 4 T14 4" stroke="${sec}" fill="none" stroke-width="1.4" opacity=".55"/></pattern>`,
-      sun: `<pattern id="${p}" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="${t.color}"/><circle cx="10" cy="10" r="3" fill="${sec}" opacity=".5"/></pattern>`,
-      scale: `<pattern id="${p}" width="10" height="8" patternUnits="userSpaceOnUse"><rect width="10" height="8" fill="${t.color}"/><path d="M0 8 Q5 0 10 8" stroke="${sec}" fill="none" opacity=".5"/></pattern>`,
-      plain: `<pattern id="${p}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${t.color}"/></pattern>`
+      stripe: `<pattern id="${p}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${col}"/><rect width="4" height="10" fill="${sec}" opacity=".35"/></pattern>`,
+      plaid: `<pattern id="${p}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${col}"/><path d="M0 6 H12 M6 0 V12" stroke="${sec}" stroke-width="2" opacity=".5"/></pattern>`,
+      pin: `<pattern id="${p}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${col}"/><path d="M4 0 V8" stroke="${sec}" stroke-width=".8" opacity=".6"/></pattern>`,
+      wave: `<pattern id="${p}" width="14" height="8" patternUnits="userSpaceOnUse"><rect width="14" height="8" fill="${col}"/><path d="M0 4 Q3.5 0 7 4 T14 4" stroke="${sec}" fill="none" stroke-width="1.4" opacity=".55"/></pattern>`,
+      sun: `<pattern id="${p}" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="${col}"/><circle cx="10" cy="10" r="3" fill="${sec}" opacity=".5"/></pattern>`,
+      scale: `<pattern id="${p}" width="10" height="8" patternUnits="userSpaceOnUse"><rect width="10" height="8" fill="${col}"/><path d="M0 8 Q5 0 10 8" stroke="${sec}" fill="none" opacity=".5"/></pattern>`,
+      plain: `<pattern id="${p}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${col}"/></pattern>`
     }[pat];
-    const init = (t.name || '?').slice(0, 1).toUpperCase() + (t.city || '?').slice(0, 1).toUpperCase();
-    return `<svg class="crest" viewBox="0 0 100 112" width="${size}" height="${size * 1.12}" aria-label="${t.city} ${t.name} crest"><defs>${patDef}</defs>
+    const init = esc((t.name || '?').slice(0, 1).toUpperCase() + (t.city || '?').slice(0, 1).toUpperCase());
+    return `<svg class="crest" viewBox="0 0 100 112" width="${size}" height="${size * 1.12}" aria-label="${esc(t.city)} ${esc(t.name)} crest"><defs>${patDef}</defs>
       <path d="M50 4 L92 16 V58 Q92 92 50 108 Q8 92 8 58 V16 Z" fill="url(#${p})" stroke="#1f1b16" stroke-width="5"/>
       <path d="M50 14 L82 23 V57 Q82 84 50 97 Q18 84 18 57 V23 Z" fill="none" stroke="${sec}" stroke-width="3"/>
       <text x="50" y="70" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="36" fill="#f8f1df" stroke="#1f1b16" stroke-width="1.5" paint-order="stroke">${init}</text></svg>`;
@@ -119,7 +121,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (t.id === 'lumberjacks' && x % 90 < 18) out += `<path d="M${x + w / 2} ${100 - h - 26} l12 26 h-24 Z" fill="#163a25"/>`;
       x += w + 2;
     }
-    return `<svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><rect width="600" height="100" fill="${t.color}" opacity=".18"/>${out}</svg>`;
+    return `<svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true"><rect width="600" height="100" fill="${safeCol(t.color)}" opacity=".18"/>${out}</svg>`;
   };
 
   // ---------------------------------------------------------------------------
@@ -231,7 +233,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (typeof document === 'undefined' || !document.body) return;
     const s = document.createElement('div');
     s.className = 'pinkslip';
-    s.innerHTML = `<b>NOTICE OF TERMINATION</b><br><br>To: General Manager, ${String(team || '').replace(/[<>&"]/g, '')}<br>Effective: immediately.<br>Reason: "the notebook."<br><br>— The Owner`;
+    s.innerHTML = `<b>NOTICE OF TERMINATION</b><br><br>To: General Manager, ${esc(team || '')}<br>Effective: immediately.<br>Reason: "the notebook."<br><br>— The Owner`;
     document.body.appendChild(s);
     setTimeout(() => s.remove && s.remove(), 7000);
   };
