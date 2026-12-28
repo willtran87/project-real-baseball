@@ -437,9 +437,10 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
   FX.logo = (t, size) => {
     size = size || 34;
-    const init = (t.name || '?').slice(0, 2).toUpperCase();
-    return `<svg class="logo" viewBox="0 0 100 100" width="${size}" height="${size}" aria-label="${t.city} ${t.name} logo">
-      <circle cx="50" cy="50" r="46" fill="${t.color}" stroke="#23201b" stroke-width="4"/>
+    const init = UW.escHtml((t.name || '?').slice(0, 2).toUpperCase());
+    const col = UW.cleanColor(t.color, '#555555');
+    return `<svg class="logo" viewBox="0 0 100 100" width="${size}" height="${size}" aria-label="${UW.escHtml(t.city)} ${UW.escHtml(t.name)} logo">
+      <circle cx="50" cy="50" r="46" fill="${col}" stroke="#23201b" stroke-width="4"/>
       <circle cx="50" cy="50" r="38" fill="none" stroke="#f3ecd9" stroke-width="2" stroke-dasharray="4 4"/>
       <text x="50" y="62" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="34" fill="#f3ecd9">${init}</text>
     </svg>`;

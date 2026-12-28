@@ -15,7 +15,14 @@ var UW = globalThis.UW = globalThis.UW || {};
   const uid = () => 'p' + Math.random().toString(36).slice(2, 9);
   const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ? o[k] : ''));
   const money = x => '$' + x.toFixed(2) + 'M';
-  UW.util = { clamp, pick, randint, chance, money, shuffle };
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC_MAP[c]);
+  const cleanPlain = (s, max) => String(s == null ? '' : s).replace(/<[^>]*>?/g, '').replace(/[<>&"']/g, '').trim().slice(0, max || 200);
+  const cleanColor = (c, fb) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? String(c) : (fb || '#555555'));
+  UW.escHtml = escHtml;
+  UW.cleanPlain = cleanPlain;
+  UW.cleanColor = cleanColor;
+  UW.util = { clamp, pick, randint, chance, money, shuffle, escHtml, cleanPlain, cleanColor };
 
   // Extension points (career.js, achievements, etc. register here)
   UW.hooks = { newState: [], create: [], afterGame: [], newSeason: [], preOurPA: [], preTheirPA: [], halfStart: [], preMoment: [], fired: [] };

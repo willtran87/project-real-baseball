@@ -274,6 +274,60 @@ test('saves are cleaned of injected markup when loaded or imported', () => {
   localStorage.removeItem('unwritten-save-v2-s3'); UW.slot = 1;
 });
 
+test('XSS attribute injection via save import, teamNames, customRules, and backup restore is neutralized', () => {
+  const S = UW.newState('Clean', 'villain', 'short');
+  S.teamNames = {
+    pilgrims: {
+      city: '" onmouseover="alert(1)',
+      name: '\' onclick=\'alert(2)',
+      color: '#112233" onload="alert(3)'
+    }
+  };
+  S.customRules = {
+    custom1: {
+      name: '"><img src=x onerror=alert(4)>',
+      kind: 'team" onclick="alert(5)',
+      desc: '\'"><svg onload=alert(6)>'
+    }
+  };
+  const imported = UW.importSave(UW.exportSave(S));
+  assert(!imported.err, imported.err);
+  UW.ensureTeams(imported.S);
+  const pilg = UW.teamById('pilgrims');
+  assert(/^#[0-9a-f]{6}$/i.test(pilg.color), 'invalid team color survived: ' + pilg.color);
+  assert(!/[<>&"']/.test(pilg.city) && !/[<>&"']/.test(pilg.name), 'teamName quotes survived: ' + pilg.city + ' / ' + pilg.name);
+  assert(UW.RULES.custom1.kind === 'team', 'invalid custom rule kind survived');
+  assert(!/[<>&"']/.test(UW.RULES.custom1.name), 'customRule XSS survived: ' + UW.RULES.custom1.name);
+
+  // Full backup restore sanitizer (RB-02): packs, achievements, hall, save slots
+  const noSpecial = obj => Object.values(obj).every(v => (typeof v === 'string' ? !/[<>&"']/.test(v) : (v && typeof v === 'object' ? noSpecial(v) : true)));
+  const badPacks = JSON.stringify([{
+    name: '<img src=x onerror=alert(1)>Pack',
+    rules: {
+      purexss: { name: '"><svg onload=alert(1)>', kind: 'evil" onclick="x' },
+      mixed: { name: 'Valid"><svg onload=alert(1)>Rule', kind: 'evil" onclick="x' }
+    }
+  }]);
+  const cleanPacks = JSON.parse(UW.cleanBackupEntry('uw-packs', badPacks));
+  assert(cleanPacks.length === 1 && !cleanPacks[0].rules.pack_purexss && cleanPacks[0].rules.pack_mixed.name === 'ValidRule' && cleanPacks[0].rules.pack_mixed.kind === 'team' && noSpecial(cleanPacks), 'uw-packs XSS survived: ' + JSON.stringify(cleanPacks));
+
+  const badAch = JSON.stringify({
+    first_blood: { date: '2026" onclick="alert(1)', team: '<script>x</script>Bob' },
+    '<img src=x>': { date: '1', team: '2' }
+  });
+  const cleanAch = JSON.parse(UW.cleanBackupEntry('unwritten-achievements', badAch));
+  assert(!cleanAch['<img src=x>'], 'bogus achievement key survived');
+  assert(noSpecial(cleanAch), 'achievement XSS survived: ' + JSON.stringify(cleanAch));
+
+  const badHall = JSON.stringify([{ team: '"><img src=x>Dirtbags', date: '" onmouseover="x', reason: '<svg>fired' }]);
+  const cleanHall = JSON.parse(UW.cleanBackupEntry('unwritten-hall', badHall));
+  assert(cleanHall.length === 1 && noSpecial(cleanHall), 'hall XSS survived: ' + JSON.stringify(cleanHall));
+
+  assert(UW.cleanBackupEntry('uw-test-marker', 'yes') === 'yes', 'benign uw- marker dropped');
+  assert(UW.cleanBackupEntry('unwritten-evil', '<script>') === null, 'unknown unwritten- key accepted');
+  assert(UW.escHtml(`<a href="x" title='y'>&`) === '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;', 'escHtml incomplete');
+});
+
 test('autosave history rotates once per game day and restores (undoably)', () => {
   UW.slot = 2;
   const S = UW.newState('T', 'villain', 'short');
@@ -372,6 +426,15 @@ test('UI: a full season through the stubbed DOM', () => {
   assert(/<svg viewBox="0 0 640/.test(app.innerHTML) || true, 'charts');
   click('tab', { tab: 'league' }); click('sub', { id: 'analytics' });
   assert(/Malice Analytics/.test(app.innerHTML), 'analytics did not render');
+
+  // Render-time SVG/HTML attribute escaping (even with raw uncleaned team objects)
+  const evilTeam = { id: 'pilgrims', city: 'A" onmouseover="alert(1)', name: '<svg onload=alert(2)>', color: '#112233" onload="alert(3)' };
+  const crestSvg = UW.ART.crest(evilTeam, 40);
+  const skySvg = UW.ART.skyline(evilTeam);
+  const logoSvg = UW.FX.logo(evilTeam, 26);
+  assert(!/onmouseover="|onload="|<svg onload/i.test(crestSvg) && crestSvg.includes('aria-label="A&quot; onmouseover=&quot;alert(1) &lt;svg onload=alert(2)&gt; crest"') && crestSvg.includes('fill="#555555"'), 'ART.crest failed to neutralize attributes: ' + crestSvg);
+  assert(!/onload="/i.test(skySvg) && skySvg.includes('fill="#555555"'), 'ART.skyline failed to neutralize color: ' + skySvg);
+  assert(!/onmouseover="|onload="|<svg onload/i.test(logoSvg) && logoSvg.includes('fill="#555555"'), 'FX.logo failed to neutralize attributes: ' + logoSvg);
 });
 
 test('the play reader understands every play-by-play line (the broadcast aims by it)', () => {

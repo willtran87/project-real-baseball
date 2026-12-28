@@ -104,7 +104,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     graph: { name: 'Graph paper', need: 2 }, steno: { name: 'Steno pad', need: 3 }, blueprint: { name: 'Blueprint', need: 4 }, stained: { name: 'Coffee-stained classic', need: 5 }, chalk: { name: 'Chalkboard', need: 6 }
   };
   UW.challengesDone = () => Object.keys(UW.achievements()).filter(k => k.startsWith('scn_')).length;
-  UW.cosmetic = () => LS.get('uw-paper', 'cream');
+  UW.cosmetic = () => { const v = LS.get('uw-paper', 'cream'); return Object.prototype.hasOwnProperty.call(UW.COSMETICS, v) ? v : 'cream'; };
   UW.setCosmetic = id => { if (UW.challengesDone() >= UW.COSMETICS[id].need) LS.set('uw-paper', id); };
 
   // ===========================================================================
@@ -298,7 +298,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (raw.length > 2e6) return { err: 'That save code is far too big to be real.' }; // real ones are well under 200 KB
       const S = JSON.parse(decodeURIComponent(escape(atob(raw.slice(8)))));
       // the shape of a save, checked before anything trusts it
-      const okShape = S && typeof S === 'object' && Array.isArray(S.roster) && Array.isArray(S.pitchers) && S.standings && typeof S.standings === 'object' && typeof S.teamName === 'string' && Number.isFinite(S.day);
+      const okShape = S && typeof S === 'object' && !Array.isArray(S) && Array.isArray(S.roster) && Array.isArray(S.pitchers) && S.standings && typeof S.standings === 'object' && typeof S.teamName === 'string' && Number.isFinite(S.day);
       if (!okShape) return { err: 'The save code is damaged.' };
       UW.cleanSave(S); UW.migrate(S);
       return { S };

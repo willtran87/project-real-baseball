@@ -34,12 +34,13 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // A jersey drawing for style tiles and the tale of the tape
   ART.jersey = (t, home, size) => {
-    const K = UW.KITS[t.id] || {}, body = home ? t.color : '#c9c5bb', ink = home ? (K.trim || '#f4f2ec') : t.color;
+    const col = UW.cleanColor(t.color, '#555555'), tid = esc(t.id);
+    const K = UW.KITS[t.id] || {}, body = home ? col : '#c9c5bb', ink = home ? (K.trim || '#f4f2ec') : col;
     const word = esc(String(t.name).toUpperCase().slice(0, 10));
     return `<svg viewBox="0 0 100 100" width="${size || 70}" height="${size || 70}" role="img" aria-label="${esc(t.name)} ${home ? 'home' : 'away'} jersey">
-      <defs><clipPath id="jc-${t.id}-${home ? 1 : 0}"><path d="M30 12 L42 8 Q50 14 58 8 L70 12 L92 28 L82 44 L74 38 L74 92 L26 92 L26 38 L18 44 L8 28 Z"/></clipPath></defs>
+      <defs><clipPath id="jc-${tid}-${home ? 1 : 0}"><path d="M30 12 L42 8 Q50 14 58 8 L70 12 L92 28 L82 44 L74 38 L74 92 L26 92 L26 38 L18 44 L8 28 Z"/></clipPath></defs>
       <path d="M30 12 L42 8 Q50 14 58 8 L70 12 L92 28 L82 44 L74 38 L74 92 L26 92 L26 38 L18 44 L8 28 Z" fill="${body}" stroke="#1f1b16" stroke-width="2.5"/>
-      ${home && K.stripes ? `<g clip-path="url(#jc-${t.id}-1)" stroke="rgba(255,255,255,.35)" stroke-width="1.4">${Array.from({ length: 12 }, (_, i) => `<path d="M${10 + i * 7} 0 V100"/>`).join('')}</g>` : ''}
+      ${home && K.stripes ? `<g clip-path="url(#jc-${tid}-1)" stroke="rgba(255,255,255,.35)" stroke-width="1.4">${Array.from({ length: 12 }, (_, i) => `<path d="M${10 + i * 7} 0 V100"/>`).join('')}</g>` : ''}
       <path d="M42 8 Q50 14 58 8" fill="none" stroke="${ink}" stroke-width="3"/>
       <text x="50" y="50" text-anchor="middle" font-family="${LETTER_FONT[K.letter || 'block'].replace(/'/g, '')}" font-weight="900" font-size="${word.length > 7 ? 9 : 11}" fill="${ink}" ${K.letter === 'script' ? 'transform="rotate(-8 50 50)"' : ''}>${word}</text>
       <text x="50" y="74" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="16" fill="${ink}">${hash(t.id) % 60 + 2}</text></svg>`;
@@ -236,7 +237,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       signers.push({ who: nem ? nem.name : M ? M.name : `The ${t.name}`, team: t });
     });
     const LINES = ['Have a terrible summer.', 'Never change. Actually, please change.', 'See you at the hearing!', 'Stay classless.', 'You owe me a new cap.', 'I hope your notebook gets wet.', 'Rot in the standings.', 'Great season. For a felon.', 'Remember me? I remember you.', 'Thanks for nothing, pal.'];
-    const sigs = signers.map((s, i) => `<div class="sig" style="--r:${(hash(s.who) % 14) - 7}deg;--x:${8 + (i % 2) * 46}%;--y:${10 + Math.floor(i / 2) * 44}%;--tc:${s.team.color}">${esc(pickH(LINES, s.who + season))}<br>— ${esc(s.who)}</div>`).join('');
+    const sigs = signers.map((s, i) => `<div class="sig" style="--r:${(hash(s.who) % 14) - 7}deg;--x:${8 + (i % 2) * 46}%;--y:${10 + Math.floor(i / 2) * 44}%;--tc:${UW.cleanColor(s.team.color, '#555555')}">${esc(pickH(LINES, s.who + season))}<br>— ${esc(s.who)}</div>`).join('');
     const supers = [
       ['Most Likely to Be Banned', best && best[1].total ? (UW.RULES[best[0]] || {}).name : 'TBD'],
       ['Best Supporting Villain', (S.written || []).length ? `${S.written.length} rule${S.written.length > 1 ? 's' : ''} written about you` : 'Nobody, yet'],
@@ -268,7 +269,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       return `<g class="mapline ${hot ? 'hot' : ''}" data-tip="${esc(t.city + ' ' + t.name)}: rivalry ${Math.round(rv)}${hot ? ' (they hate you)' : ''}">
         ${hot ? `<path d="M${us[0]} ${us[1]} Q${mx} ${my} ${at[0]} ${at[1]}" stroke="${col}" stroke-width="${4 + rv / 12}" fill="none" opacity=".25" filter="url(#mapglow)"/>` : ''}
         <path class="ml" d="M${us[0]} ${us[1]} Q${mx} ${my} ${at[0]} ${at[1]}" stroke="${col}" stroke-width="${1 + rv / 22}" fill="none" ${rv < 15 ? 'stroke-dasharray="3 5"' : ''}/>
-        <circle cx="${at[0]}" cy="${at[1]}" r="18" fill="#f4f2ec" stroke="${t.color}" stroke-width="3"/>
+        <circle cx="${at[0]}" cy="${at[1]}" r="18" fill="#f4f2ec" stroke="${UW.cleanColor(t.color, '#555555')}" stroke-width="3"/>
         ${ART.crest ? ART.crest(t, 26).replace('<svg ', `<svg x="${at[0] - 13}" y="${at[1] - 14}" `) : ''}
         <text x="${at[0]}" y="${at[1] + 32}" text-anchor="middle" class="mapcity">${esc(t.city)}</text>
         <text x="${at[0]}" y="${at[1] + 44}" text-anchor="middle" class="maprv">${Math.round(rv)}</text></g>`;
@@ -440,7 +441,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   ART.lettered = (text, opts) => {
     opts = opts || {};
-    const col = opts.color || '#b8241b', id = 'lt' + (hash(text + (opts.sub || '')) % 1e6);
+    const col = UW.cleanColor(opts.color, '#b8241b'), id = 'lt' + (hash(text + (opts.sub || '')) % 1e6);
     const fs = Math.max(34, Math.min(76, 760 / Math.max(6, text.length)));
     return `<svg class="lettered" viewBox="0 0 600 ${opts.sub ? 190 : 150}" role="img" aria-label="${esc(text)}">
       <defs><path id="${id}" d="M40 118 Q300 ${opts.flat ? 118 : 40} 560 118"/></defs>
