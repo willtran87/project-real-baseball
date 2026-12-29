@@ -208,8 +208,16 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // where each kind of ball goes on the clipboard field (left field is up and to the left)
   const AIM = { P: [0, -50], C: [-4, -14], FOUL: [50, -16], '1B': [52, -54], '2B': [26, -80], SS: [-26, -80], '3B': [-52, -54],
-    LF: [-90, -122], CF: [0, -138], RF: [90, -122], LFs: [-68, -100], CFs: [0, -110], RFs: [68, -100], LL: [-112, -100], RL: [112, -100],
-    LCg: [-50, -140], RCg: [50, -140], LW: [-100, -150], CW: [0, -160], RW: [100, -150], HOLE: [-70, -84], EYE: [70, -84] };
+    LF: [-90, -122], CF: [0, -138], RF: [90, -122], LFs: [-68, -100], CFs: [0, -110], RFs: [68, -100], LL: [-108, -106], RL: [108, -106],
+    LCg: [-50, -154], RCg: [50, -154], LW: [-94, -146], CW: [0, -176], RW: [94, -146], HOLE: [-70, -84], EYE: [70, -84] };
+  // whose ball it is
+  const CHASE = { LFs: 'LF', LL: 'LF', LW: 'LF', LCg: 'LF', CFs: 'CF', CW: 'CF', RCg: 'CF', RFs: 'RF', RL: 'RF', RW: 'RF', HOLE: 'SS', EYE: '2B', FOUL: 'C' };
+  function chase(el, at, aim) {
+    const who = CHASE[at] || at, f = UW.ART.FIELDERS.find(x => x[0] === who), m = f && el.querySelector(`.fielders [data-at="${who}"]`);
+    if (!m || typeof m.animate !== 'function') return;
+    const to = `translate(${((120 + aim[0] - f[1]) * .85).toFixed(1)}px, ${((170 + aim[1] - f[2]) * .85).toFixed(1)}px)`;
+    m.animate([{ transform: 'translate(0, 0)' }, { transform: to, offset: .4 }, { transform: to, offset: .6 }, { transform: 'translate(0, 0)' }], { duration: 1700, easing: 'ease-in-out' });
+  }
   function fly(el, kind, play) {
     if (!el || FX.reducedMotion) return;
     const b = el.querySelector('.ball');
@@ -219,6 +227,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const aim = play && AIM[play.at];
     b.style.setProperty('--dx', (aim ? aim[0] : Math.random() * 140 - 70).toFixed(0) + 'px');
     b.style.setProperty('--dy', (aim ? aim[1] : -70) + 'px');
+    if (aim && kind !== 'hr') chase(el, play.at, aim);
     requestAnimationFrame(() => b.classList.add(kind === 'hr' ? 'fly-hr' : 'fly-hit'));
   }
 
@@ -232,56 +241,53 @@ var UW = globalThis.UW = globalThis.UW || {};
   try { FX.reducedMotion = localStorage.getItem('uw-rm') === '1' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* ignore */ }
 
   const place = (c, xy) => { if (c.style) c.style.transform = `translate(${xy[0]}px, ${xy[1]}px)`; };
+  // which way a runner faces leaving home, first, second and third
+  const FACE = [-43, -135, -225, -317];
+  // a runner seen from above, with his name on the infield side of the bag
+  const makeRunner = (ours, name) => {
+    const c = document.createElementNS(NS, 'g');
+    c.setAttribute('class', 'runner on' + (ours ? ' ours' : ''));
+    c.innerHTML = UW.ART.topman(0, { color: 'var(--batc, #c2281d)' }) + (name ? `<text class="bp-run">${String(name).split(' ').pop().replace(/[<>&]/g, '')}</text>` : '');
+    return c;
+  };
+  const NAMEAT = [[-10, 3, 'end'], [0, -10, 'middle'], [10, 3, 'start']];
+  const nameSide = (c, base) => {
+    const t = c.querySelector && c.querySelector('.bp-run'), p = NAMEAT[base];
+    if (t && p && t.setAttribute) { t.setAttribute('x', p[0]); t.setAttribute('y', p[1]); t.setAttribute('text-anchor', p[2]); }
+  };
   // base index: -1 = home (batting), 0..2 = first..third, 3 = home (scoring)
   const at = b => b < 0 || b > 2 ? POS.home : POS[b];
   function run(c, from, to, perBase) {
     const pts = []; for (let b = from; b <= to; b++) pts.push(at(b));
+    // he faces where he's going, one base at a time, and looks to the next one when he stops
+    const body = c.querySelector && c.querySelector('.tm-body'), rest = `rotate(${FACE[Math.min(to, 2) + 1]}deg)`;
+    if (body && body.style) body.style.transform = rest;
     if (pts.length < 2 || FX.reducedMotion || typeof c.animate !== 'function') { place(c, at(to)); return 0; }
     const ms = (perBase || 420) * (pts.length - 1);
     const frames = pts.map((p, i) => ({ transform: `translate(${p[0]}px, ${p[1]}px)`, offset: i / (pts.length - 1) }));
     place(c, at(to));
     c.animate(frames, { duration: ms, easing: 'linear' });
+    if (body && body.animate) {
+      const legs = pts.length - 1, turn = [];
+      for (let k = 0; k < legs; k++) { const f = `rotate(${FACE[from + k + 1]}deg)`; turn.push({ transform: f, offset: k / legs }, { transform: f, offset: (k + .9) / legs }); }
+      body.animate(turn.concat({ transform: rest, offset: 1 }), { duration: ms, easing: 'linear' });
+    }
     return ms;
   }
   // a home run: the hitter's dot trots all the way around
   FX.trot = (el, ours) => {
     const svg = el && el.querySelector && el.querySelector('svg.field'), layer = svg && svg.querySelector('.runners');
     if (!layer || !document.createElementNS || FX.reducedMotion) return;
-    const c = document.createElementNS(NS, 'circle');
-    c.setAttribute('r', '6'); c.setAttribute('cx', '0'); c.setAttribute('cy', '0'); c.setAttribute('class', 'runner on' + (ours ? ' ours' : ''));
+    const c = makeRunner(ours);
     layer.appendChild(c); place(c, POS.home);
     const ms = run(c, -1, 3, 650);
     setTimeout(() => c.classList && c.classList.add('gone'), ms);
     setTimeout(() => c.parentNode && c.parentNode.removeChild(c), ms + 500);
   };
-  FX.field = (el, g) => {
+  FX.field = (el, g, homeName) => {
     if (!el) return;
     if (!el.querySelector('svg.field')) {
-      // v14: drawn in the broadcast's hand: ink outlines, a mowed outfield, the stands, the wall,
-      // dot-screen dirt, and all nine fielders in their team's color
-      el.innerHTML = `<svg class="field" viewBox="0 0 240 200" aria-label="Baseball field showing runners on base">
-        <defs><pattern id="fd-dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="#6b4a2e" opacity=".55"/></pattern>
-          <clipPath id="fd-out"><path d="M120 190 L10 80 A155 155 0 0 1 230 80 Z"/></clipPath></defs>
-        <path d="M120 196 L0 76 A170 170 0 0 1 240 76 Z" fill="#3a3236"/>
-        ${Array.from({ length: 60 }, (_, i) => { const a = Math.PI * (1.17 + i / 60 * .66), r = 162 + (i % 3) * 5; return `<circle cx="${(120 + Math.cos(a) * r).toFixed(1)}" cy="${(196 + Math.sin(a) * r).toFixed(1)}" r="1.6" fill="${['#e9dcc0', '#c2281d', '#e3ae2a', '#7c6c8f'][i % 4]}"/>`; }).join('')}
-        <path d="M120 190 L10 80 A155 155 0 0 1 230 80 Z" fill="#2f6b3c" stroke="#1f1b16" stroke-width="2"/>
-        <g clip-path="url(#fd-out)" opacity=".12">${Array.from({ length: 9 }, (_, i) => `<path d="M120 190 L${-40 + i * 40} 0 L${-20 + i * 40} 0 Z" fill="#fff"/>`).join('')}</g>
-        <path d="M10 80 A155 155 0 0 1 230 80" fill="none" stroke="#1d4a2c" stroke-width="5"/>
-        <path d="M120 175 L65 120 L120 65 L175 120 Z" fill="#b7895a" stroke="#1f1b16" stroke-width="1.5"/>
-        <path d="M120 175 L65 120 L120 65 L175 120 Z" fill="url(#fd-dots)"/>
-        <path d="M120 160 L80 120 L120 80 L160 120 Z" fill="#3d7e4a" stroke="#1f1b16" stroke-width="1"/>
-        <path d="M120 178 L14 72 M120 178 L226 72" stroke="#fff" stroke-width="1.2" opacity=".85"/>
-        <circle cx="120" cy="122" r="9" fill="#b7895a" stroke="#1f1b16" stroke-width="1.2"/>
-        <g class="fielders">${[[150, 108], [96, 100], [62, 112], [178, 112], [60, 52], [120, 34], [180, 52]].map(([x, y]) => `<circle class="fielder" cx="${x}" cy="${y}" r="4.2"/>`).join('')}</g>
-        <rect class="base b1" x="169" y="114" width="12" height="12" transform="rotate(45 175 120)"/>
-        <rect class="base b2" x="114" y="59" width="12" height="12" transform="rotate(45 120 65)"/>
-        <rect class="base b3" x="59" y="114" width="12" height="12" transform="rotate(45 65 120)"/>
-        <path d="M114 172 h12 l-6 7z" fill="#fff"/>
-        <g class="runners"></g>
-        <circle class="pitcher" cx="120" cy="118" r="5"/>
-        <g class="batter"><circle cx="108" cy="172" r="5"/><line class="bat" x1="108" y1="172" x2="100" y2="160" stroke="#d9b98a" stroke-width="2.5" stroke-linecap="round"/></g>
-        <circle class="ball" cx="120" cy="170" r="3.2"/>
-      </svg>`;
+      el.innerHTML = UW.ART.ballpark(homeName); // the view from the blimp (art3.js)
       el._runners = new Map();
     }
     const svg = el.querySelector('svg.field');
@@ -307,14 +313,12 @@ var UW = globalThis.UW = globalThis.UW || {};
       seen.add(id);
       let R = map.get(id);
       if (!R) {
-        const c = document.createElementNS(NS, 'circle');
-        c.setAttribute('r', '6'); c.setAttribute('cx', '0'); c.setAttribute('cy', '0');
-        c.setAttribute('class', 'runner on' + (weBat ? ' ours' : ''));
+        const c = makeRunner(weBat, r.name);
         layer.appendChild(c);
         R = { c, base: -1 }; map.set(id, R);
         place(c, POS.home);
       }
-      if (R.base !== i) { run(R.c, R.base, i); R.base = i; }
+      if (R.base !== i) { nameSide(R.c, i); run(R.c, R.base, i); R.base = i; }
     });
     // runners who left the bases: the lead runners score (as many as the runs that just came in),
     // the rest were put out
@@ -330,7 +334,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     const pc = svg.querySelector('.pitcher');
     if (pc && pc.classList) pc.classList.toggle('ours', !weBat);
     // the fielding side wears its color; the batting side wears its own
-    if (svg.style && svg.style.setProperty && g.T) { svg.style.setProperty('--fieldc', weBat ? (g.T.color || '#555') : '#b8241b'); svg.style.setProperty('--batc', weBat ? '#b8241b' : (g.T.color || '#555')); }
+    if (svg.style && svg.style.setProperty && g.T) { svg.style.setProperty('--fieldc', weBat ? (g.T.color || '#555') : '#b8241b'); svg.style.setProperty('--batc', weBat ? '#b8241b' : (g.T.color || '#555'));
+      // the home crowd and both dugouts (home sits on the first-base side) keep their colors all game
+      const them = g.T.color || '#555', us = '#b8241b';
+      svg.style.setProperty('--homec', g.home ? us : them); svg.style.setProperty('--d1', g.home ? us : them); svg.style.setProperty('--d3', g.home ? them : us); }
   };
   FX.floatText = (el, text, cls) => {
     if (!el || FX.reducedMotion || !document.createElementNS) return;

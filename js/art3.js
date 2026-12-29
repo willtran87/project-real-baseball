@@ -268,6 +268,169 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
 
   // ---------------------------------------------------------------------------
+  // The Manager view's ballpark, seen from the blimp (v21). The bases sit where FX.field runs its
+  // runners (home 120,172 · first 175,120 · second 120,65 · third 65,120): move one, move both.
+  // ---------------------------------------------------------------------------
+  // a ballplayer from straight above, facing `deg` (0 = right): shoulders, hands, cap and brim
+  ART.topman = (deg, o) => {
+    const c = o || {}, k = c.color || 'var(--fieldc, #555)';
+    return `<ellipse cx="1.2" cy="2" rx="6.6" ry="5.4" fill="#0b1d12" opacity=".35"/><g class="tm-body" transform="rotate(${deg})">
+      ${c.glove ? '<ellipse cx="4.6" cy="-5.4" rx="2.5" ry="2.1" fill="#8a5426" stroke="#1f1b16" stroke-width=".8"/>' : '<circle cx="4" cy="-5" r="1.6" fill="#d9a778" stroke="#1f1b16" stroke-width=".7"/>'}
+      <circle cx="4" cy="5" r="1.6" fill="#d9a778" stroke="#1f1b16" stroke-width=".7"/>
+      <path d="M-2.6 -6.2Q.6 -8 3 -5.6L2.8 5.6Q.6 8 -2.6 6.2Q-4.4 0 -2.6 -6.2Z" fill="${c.shirt || '#efe6d2'}" stroke="#1f1b16" stroke-width="1"/>
+      <path d="M-2.9 -5.4Q-4.2 0 -2.9 5.4L-.9 5.8Q-1.9 0 -.9 -5.8Z" fill="${k}"/>
+      <path d="M2 -3.1Q7.4 -2.6 7.4 0Q7.4 2.6 2 3.1Z" fill="${k}" stroke="#1f1b16" stroke-width=".9"/>
+      <circle r="3.9" fill="${k}" stroke="#1f1b16" stroke-width="1"/><path d="M-3.4 0H3.4M0 -3.4V3.4" stroke="#1f1b16" stroke-width=".5" opacity=".45"/><circle r=".8" fill="#fff" opacity=".85"/></g>`;
+  };
+  // [position, x, y] for the nine; everybody faces the plate
+  ART.FIELDERS = [['P', 120, 121], ['C', 120, 188], ['1B', 166, 103], ['2B', 146, 84], ['3B', 74, 103], ['SS', 94, 84], ['LF', 46, 48], ['CF', 120, 20], ['RF', 194, 48]];
+  ART.ballpark = homeName => {
+    // the wall: outfield fence from pole to pole, then in along the stands and round behind the plate
+    const fence = 'M-8 51A153.2 153.2 0 0 1 248 51', edge = `${fence}L252 59C238 78 214 104 202 122C190 150 168 196 120 206C72 196 50 150 38 122C26 104 2 78 -12 59Z`;
+    // one row of fans: the wall's own outline, pushed outward and dotted
+    const row = (s, gap, off, color) => `<path d="${edge}" transform="translate(120 100) scale(${s}) translate(-120 -100)" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 ${gap}" stroke-dashoffset="${off}"/>`;
+    const ring = (s, fill, extra) => `<path d="${edge}" transform="translate(120 100) scale(${s}) translate(-120 -100)" fill="${fill}" ${extra || ''}/>`;
+    const fans = [1.065, 1.1, 1.135, 1.195, 1.23, 1.265].map((s, i) => row(s, 9.2, i * 3.1, 'var(--homec, #b8241b)') + row(s, 13.8, i * 4.7 + 4.2, '#e9dcc0') + row(s, 23, i * 7.3 + 9, i % 2 ? '#8a7aa0' : '#d9a441') + row(s, 31, i * 5.1 + 15, '#d9a778')).join('');
+    const aisles = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * Math.PI * 2; return `M${(120 + Math.cos(a) * 90).toFixed(1)} ${(100 + Math.sin(a) * 90).toFixed(1)}L${(120 + Math.cos(a) * 290).toFixed(1)} ${(100 + Math.sin(a) * 290).toFixed(1)}`; }).join('');
+    const dirt = '#b98a5c', light = (x, y) => `<circle cx="${x}" cy="${y}" r="26" fill="url(#bp-glow)"/><rect x="${x - 8}" y="${y - 3.4}" width="16" height="6.8" rx="1" fill="#22262b" stroke="#1f1b16"/>${[-5, 0, 5].map(d => `<circle cx="${x + d}" cy="${y}" r="1.9" fill="#fff3c4"/>`).join('')}`;
+    const dugout = (x, y, a, color, side) => `<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-25" y="-7" width="50" height="14" rx="1.5" fill="#23382c" stroke="#1f1b16" stroke-width="1.2"/><rect x="-25" y="${side > 0 ? -7 : 2.6}" width="50" height="4.4" fill="${color}"/>
+      ${[-19, -12.5, -6, 1, 8, 14, 20].map((d, i) => `<circle cx="${d}" cy="${side * (2.6 + i % 2)}" r="2.1" fill="${color}" stroke="#1f1b16" stroke-width=".7"/>`).join('')}</g>`;
+    const mark = (x, y, a, t) => `<g transform="translate(${x} ${y}) rotate(${a})"><text class="bp-dist" text-anchor="middle" y="2.4">${t}</text></g>`;
+    // outside the gates: a parking lot by each lower corner, trees by the upper ones
+    const lot = (x, dir) => `<g transform="translate(${x} 122) scale(${dir} 1)"><path d="M0 0H44L50 34L66 94H0Z" fill="#2c332f"/>${[8, 38, 68].map((y, r) => Array.from({ length: 5 + r }, (_, i) => `<path d="M${3 + i * 8.5} ${y - 6}v13" stroke="#e9dcc0" stroke-width=".6" opacity=".4"/>${(i * 7 + r * 3) % 5 ? `<rect x="${4.6 + i * 8.5}" y="${y - 5}" width="5.400" height="10.500" rx="1.800" fill="${['#8a7aa0', '#b8432f', '#d9c9a4', '#4f7f8f', '#5a6068', '#c99a3c'][(i * 5 + r * 2) % 6]}" stroke="#1f1b16" stroke-width=".8"/><rect x="${5.500 + i * 8.5}" y="${y - 2}" width="3.600" height="3" fill="#1f2a30"/>` : ''}`).join('')).join('')}</g>`;
+    const trees = [[-44, -38, 8], [-30, -44, 7], [-46, -20, 6.5], [-18, -40, 6], [-47, 100, 7], [-40, 112, 5.5], [284, -38, 8], [270, -44, 7], [286, -20, 6.5], [258, -40, 6], [287, 100, 7], [280, 112, 5.5]].map(([x, y, r]) => `<circle cx="${x + 1.5}" cy="${y + 2}" r="${r}" fill="#0b1510" opacity=".5"/><circle cx="${x}" cy="${y}" r="${r}" fill="#2f5a3a" stroke="#1f1b16"/><circle cx="${x - r * .25}" cy="${y - r * .3}" r="${r * .55}" fill="#3f7349"/>`).join('');
+    const name = String(homeName || '').toUpperCase().slice(0, 13);
+    return `<svg class="field" viewBox="-52 -48 344 266" role="img" aria-label="The ballpark from above, with runners on base">
+      <defs><pattern id="fd-dots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".5" fill="#6b4a2e" opacity=".45"/></pattern>
+        <radialGradient id="bp-glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+        <radialGradient id="bp-lit" gradientUnits="userSpaceOnUse" cx="120" cy="96" r="165"><stop offset="0" stop-color="#fff8d8" stop-opacity=".2"/><stop offset="1" stop-color="#0b1d12" stop-opacity=".3"/></radialGradient>
+        <clipPath id="fd-out"><path d="${edge}"/></clipPath><clipPath id="bp-bowl"><path d="${edge}" transform="translate(120 100) scale(1.29) translate(-120 -100)"/></clipPath><clipPath id="bp-fair"><path d="M120 178L-40 26V-60H280V26Z"/></clipPath></defs>
+      ${lot(-50, 1)}${lot(290, -1)}${trees}
+      ${ring(1.325, '#4b4350', 'stroke="#1f1b16" stroke-width="2"')}${ring(1.295, '#2f2933')}<g>${fans}</g>
+      ${ring(1.166, 'none', 'stroke="#6f6678" stroke-width="3.4"')}<path d="${aisles}" stroke="#2f2933" stroke-width="2.6" clip-path="url(#bp-bowl)"/>
+      <path d="${edge}" fill="#2f6b3c" stroke="#1f1b16" stroke-width="7"/>
+      <g clip-path="url(#fd-out)">
+        <path d="${edge}" fill="none" stroke="${dirt}" stroke-width="19"/>
+        <g opacity=".075" fill="#fff" clip-path="url(#bp-fair)">${Array.from({ length: 9 }, (_, i) => `<path d="M${-190 + i * 44} 200L${10 + i * 44} -60H${32 + i * 44}L${-168 + i * 44} 200Z"/><path d="M${430 - i * 44} 200L${230 - i * 44} -60H${208 - i * 44}L${408 - i * 44} 200Z"/>`).join('')}</g>
+        <path d="M120 187L43.500 114A79 79 0 0 1 196.500 114Z" fill="${dirt}" stroke="#7d5a38" stroke-width="1"/><path d="M120 187L43.500 114A79 79 0 0 1 196.500 114Z" fill="url(#fd-dots)"/>
+        <path d="M120 157L81.500 120L120 82L158.500 120Z" fill="#3b7c48" stroke="#2a5c36" stroke-width="1" stroke-linejoin="round"/>
+        <path d="M120 157L81.500 120L100.700 101L139.300 138.500Z" fill="#fff" opacity=".07"/>
+        <circle cx="120" cy="176" r="16.500" fill="${dirt}" stroke="#7d5a38"/><circle cx="120" cy="176" r="16.500" fill="url(#fd-dots)"/>
+        <circle cx="120" cy="121" r="9.500" fill="${dirt}" stroke="#7d5a38"/><rect x="116.500" y="120" width="7" height="1.800" fill="#fff"/>
+        ${[[158, 180], [82, 180]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.600" fill="${dirt}" stroke="#fff" stroke-width=".8" stroke-opacity=".7"/>`).join('')}
+        <path d="M197 124l10 -9.500M43 124l-10 -9.500" stroke="#fff" stroke-width="1" opacity=".55"/>
+      </g>
+      <path d="M124 176L250 53M116 176L-10 53" stroke="#fff" stroke-width="1.500" opacity=".92"/>
+      <path d="M103 166h9v14h-9zM128 166h9v14h-9z" fill="none" stroke="#fff" stroke-width="1" opacity=".85"/>
+      <path d="${edge}" fill="url(#bp-lit)"/>
+      <path d="${fence}" fill="none" stroke="#17402a" stroke-width="7"/><path d="${fence}" fill="none" stroke="#e3ae2a" stroke-width="1.100" transform="translate(0 3.200)"/>
+      <path d="M-8 51V38M248 51V38" stroke="#ffd36b" stroke-width="2.400" stroke-linecap="round"/>
+      ${mark(17, 19, -41, '330')}${mark(120, -18.500, 0, '400')}${mark(223, 19, 41, '330')}
+      ${dugout(203, 152, -64, 'var(--d1, #b8241b)', -1)}${dugout(37, 152, 64, 'var(--d3, #555)', -1)}
+      <g transform="translate(120 -35)"><rect x="-45" y="-9.500" width="90" height="17" rx="1.500" fill="#12291c" stroke="#1f1b16" stroke-width="1.400"/><rect x="-42.500" y="-7" width="85" height="12" fill="none" stroke="#e3ae2a" stroke-width=".7" opacity=".6"/><text class="bp-board" text-anchor="middle" y="2">${name.replace(/[<>&]/g, '')}</text></g>
+      ${light(-26, -8)}${light(266, -8)}${light(-28, 176)}${light(268, 176)}
+      <g class="fielders">${ART.FIELDERS.map(([p, x, y]) => `<g transform="translate(${x} ${y})"><g class="${p === 'P' ? 'pitcher' : 'fielder'}" data-at="${p}">${ART.topman(p === 'C' ? -90 : Math.round(Math.atan2(172 - y, 120 - x) * 180 / Math.PI), { glove: true })}${p === 'P' || p === 'C' ? '' : `<text class="bp-pos" text-anchor="middle" y="-9.500">${p}</text>`}</g></g>`).join('')}
+        <g transform="translate(120 201)">${ART.topman(-90, { color: '#2b3038', shirt: '#4a5058' })}</g></g>
+      <rect class="base b1" x="169.500" y="114.500" width="11" height="11" transform="rotate(45 175 120)"/>
+      <rect class="base b2" x="114.500" y="59.500" width="11" height="11" transform="rotate(45 120 65)"/>
+      <rect class="base b3" x="59.500" y="114.500" width="11" height="11" transform="rotate(45 65 120)"/>
+      <path d="M115 170h10v4l-5 4l-5 -4z" fill="#fff" stroke="#1f1b16" stroke-width=".7"/>
+      <g class="runners"></g>
+      <g class="batter"><path class="bat" d="M108 172L98.500 157.500" stroke="#1f1b16" stroke-width="4" stroke-linecap="round"/><path class="bat" d="M108 172L98.500 157.500" stroke="#e2c08a" stroke-width="2.500" stroke-linecap="round"/><g transform="translate(107 173)">${ART.topman(0, { color: 'var(--batc, #c2281d)' })}</g></g>
+      <circle class="ball" cx="120" cy="170" r="3.200"/>
+    </svg>`;
+  };
+
+  // ---------------------------------------------------------------------------
+  // The trophy case: one small gilt sculpture per achievement (v21). 100 × 116; the figure stands on
+  // y 82 and the plinth is shared. Not earned yet: the same shape as an unlit silhouette.
+  // ---------------------------------------------------------------------------
+  ART.award = (id, got, size) => {
+    const K = got ? '#3a2604' : '#8f7250', dull = '#4a3220', G = 'url(#aw-g)', R = '#b8241b', P = '#fbf3dc', W = 2.4;
+    const f = c => got ? c : c === 'none' ? 'none' : dull;
+    const o = (d, c, w) => `<path d="${d}" fill="${f(c || G)}" stroke="${K}" stroke-width="${w || W}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const c = (x, y, r, k, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f(k || G)}" stroke="${K}" stroke-width="${w || W}"/>`;
+    const line = (d, k, w) => got ? `<path d="${d}" fill="none" stroke="${k || K}" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round"/>` : ''; // engraving: only on the real thing
+    const ball = (x, y, r) => c(x, y, r, P) + line(`M${x - r * .5} ${y - r * .8}q${r * .55} ${r * .8} 0 ${r * 1.6}M${x + r * .5} ${y - r * .8}q${-r * .55} ${r * .8} 0 ${r * 1.6}`, R, 1.5);
+    const bat = (deg, x, y) => `<g transform="rotate(${deg} ${x} ${y})">${o(`M${x - 2} ${y + 34}L${x - 2.4} ${y + 6}Q${x - 6} ${y - 10} ${x - 5} ${y - 30}Q${x} ${y - 37} ${x + 5} ${y - 30}Q${x + 6} ${y - 10} ${x + 2.4} ${y + 6}L${x + 2} ${y + 34}Z`)}${o(`M${x - 4} ${y + 33}h8v4h-8z`)}</g>`;
+    const cup = (x, y, s, k) => `<g transform="translate(${x} ${y}) scale(${s})">${o('M-19 -34Q-34 -36 -30 -22Q-27 -12 -15 -11M19 -34Q34 -36 30 -22Q27 -12 15 -11', 'none', 6)}${line('M-19 -34Q-34 -36 -30 -22Q-27 -12 -15 -11M19 -34Q34 -36 30 -22Q27 -12 15 -11', '#e0ad38', 3)}${o('M-20 -40H20V-26Q20 -8 4 -4V4H12V10H-12V4H-4V-4Q-20 -8 -20 -26Z', k)}</g>`;
+    const D = {
+      // the ejection thumb, cast in gold
+      firstblood: () => o('M40 82V66H66V82Z', R) + o('M34 66Q28 56 31 44Q33 36 42 36H64Q72 37 72 46V58Q72 66 64 67H38Z') + o('M42 38Q36 30 39 20Q40 9 47 9Q54 10 52 20Q51 28 56 34L52 42Z') + line('M50 47H71M51 56H71M56 39V46', K, 1.8),
+      brawl: () => o('M38 82V66H66V82Z', P) + o('M34 66Q22 52 26 32Q31 12 54 12Q78 14 76 36Q75 50 68 66Z', R) + o('M36 40Q28 44 30 54Q36 62 46 56Q52 50 47 42Q42 36 36 40Z', R) + line('M36 24Q44 17 55 18', '#ff9a8e', 3) + line('M38 74H66', K, 1.6),
+      // a baseball that has gone over to the other side
+      malice5: () => o('M29 34Q19 24 22 8Q29 20 40 21Z', R) + o('M71 34Q81 24 78 8Q71 20 60 21Z', R) + ball(50, 50, 29) + line('M34 41L45 46M66 41L55 46', K, 3.4) + (got ? '<circle cx="42" cy="51" r="2.6" fill="#1f1b16"/><circle cx="58" cy="51" r="2.6" fill="#1f1b16"/>' : '') + line('M39 62Q50 71 61 62', K, 2.6),
+      banned: () => o('M10 82V68Q28 60 50 68Q72 60 90 68V82Q72 75 50 82Q28 75 10 82Z', P) + line('M50 68V81M19 72Q32 68 43 73M57 73Q68 68 81 72', K, 1.4) + `<g transform="rotate(-32 52 38)">${o('M49 36H55V72H49Z')}${o('M32 18H72V38H32Z')}${o('M27 15H35V41H27Z', R)}${o('M69 15H77V41H69Z', R)}</g>`,
+      lawyered: () => o('M47 20H53V74H47Z') + o('M34 82Q36 73 50 73Q64 73 66 82Z') + c(50, 14, 6) + `<g transform="rotate(-13 50 24)">${o('M14 22H86V27H14Z')}</g>` + line('M20 34L11 54M20 34L29 54M82 20L73 40M82 20L91 40', K, 1.6) + o('M8 54H32Q30 66 20 66Q10 66 8 54Z') + o('M70 40H94Q92 52 82 52Q72 52 70 40Z') + (got ? `<text x="20" y="51" text-anchor="middle" font-family="Playfair Display, serif" font-weight="900" font-size="17" fill="${R}">§</text>` : ''),
+      // the zero in the hit column, no longer in one piece
+      desecration: () => o('M50 10Q76 10 76 46Q76 82 50 82Q24 82 24 46Q24 10 50 10ZM50 25Q40 25 40 46Q40 67 50 67Q60 67 60 46Q60 25 50 25Z').replace('<path', '<path fill-rule="evenodd"') + line('M66 14L58 27L68 33L60 45L72 52L61 62L66 74', K, 3) + ball(82, 30, 9.5) + line('M92 18l5 -5M95 27l5 -1', '#ffd36b', 2),
+      nemesis: () => bat(38, 50, 46) + bat(-38, 50, 46) + o('M54 6L32 46H47L40 78L70 34H54L64 6Z', R),
+      sweep: () => `<g transform="rotate(14 50 44)">${o('M47 5H53V44H47Z', '#a56b35')}${o('M36 44H64L72 80Q50 86 28 80Z')}${o('M35 41H65V50H35Z', R)}${line('M40 54L35 79M46 54L44 81M53 54L55 81M59 54L65 79', K, 1.5)}</g>`,
+      combos5: () => `<g transform="rotate(-38 46 40)">${o('M42 62H50V92Q46 96 42 92Z', '#7a4a24')}${c(46, 38, 27)}${c(46, 38, 20, '#cfe3ea')}</g>` + (got ? ball(46, 40, 11) : '') + line('M34 30Q38 24 46 23', '#fff', 2.6),
+      allcombos: () => o('M24 10H72Q78 10 78 16V76Q78 82 72 82H24Z', R) + o('M24 10H33V82H24Z', '#7c1610') + [20, 34, 48, 62, 74].map(y => o(`M18 ${y}h12`, 'none', 3)).join('') + o('M55 24L60.500 36L73 37.500L64 46L66 58.500L55 52.500L44 58.500L46 46L37 37.500L49.500 36Z') + line('M42 69H69', '#ffd36b', 2.4),
+      confirmed: () => o('M42 10H58V34L78 74Q80 82 72 82H28Q20 82 22 74L42 34Z', '#e4eef0') + o('M33 54H67L77 74Q79 81 72 81H28Q21 81 23 74Z', '#4f9d6b') + o('M38 7H62V13H38Z') + line('M39 66L47 74L62 58', '#fff', 5) + (got ? '<circle cx="44" cy="46" r="2.500" fill="#4f9d6b"/><circle cx="54" cy="40" r="2" fill="#4f9d6b"/>' : ''),
+      // a copycat, in somebody else's cap
+      copycat: () => o('M70 78Q92 74 84 52Q81 45 76 50Q82 62 68 66Z') + o('M34 82Q26 58 40 48H60Q76 58 68 82Z') + o('M30 30L29 12L41 20H59L71 12L70 32Q70 50 50 50Q30 50 30 30Z') + o('M30 24Q32 8 50 8Q68 8 70 24Z', R) + o('M28 23H62Q58 29 28 28Z', R) + line('M41 34v3M59 34v3', K, 3.4) + line('M47 40H53L50 43ZM50 43Q46 48 42 45M50 43Q54 48 58 45M26 38L37 39M26 44L37 42M74 38L63 39M74 44L63 42M44 82V68M56 82V68', K, 1.6),
+      villain100: () => o('M32 12H68L66 44H34Z', '#6d5a92') + o('M33 35H67V44H33Z', R) + o('M20 44H80Q82 51 74 51H26Q18 51 20 44Z', '#6d5a92') + o('M50 63Q42 54 32 60Q22 68 12 58Q16 76 34 74Q46 73 50 66Q54 73 66 74Q84 76 88 58Q78 68 68 60Q58 54 50 63Z') + line('M38 17L37 32', '#b9a8dc', 2.6),
+      champion: () => cup(50, 72, 1.42) + (got ? `<path d="M50 24l4 8.600 9.400 1.100 -7 6.400 1.900 9.300 -8.300 -4.700 -8.300 4.700 1.900 -9.300 -7 -6.400 9.400 -1.100z" fill="${R}" stroke="${K}" stroke-width="1.400"/>` : ''),
+      cleanchamp: () => o('M34 11Q34 4 50 4Q66 4 66 11Q66 18 50 18Q34 18 34 11ZM41 11Q41 14 50 14Q59 14 59 11Q59 8 50 8Q41 8 41 11Z').replace('<path', '<path fill-rule="evenodd"') + cup(50, 73, 1.2, '#f4f8f8') + [[20, 66, 8], [82, 60, 10], [76, 76, 5.500], [15, 50, 4.500], [88, 42, 5]].map(([x, y, r]) => c(x, y, r, '#cfe8f2', 1.700) + line(`M${x - r * .5} ${y - r * .2}q${r * .1} ${-r * .4} ${r * .5} ${-r * .4}`, '#fff', 1.700)).join(''),
+      dynasty: () => o('M18 74L12 26L32 46L50 14L68 46L88 26L82 74Z') + o('M17 70H83V82H17Z', R) + c(12, 24, 5) + c(50, 12, 6, R) + c(88, 24, 5) + [30, 50, 70].map(x => c(x, 76, 3.200, '#ffe9a8', 1.400)).join('') + line('M28 60H72', K, 1.600),
+      apology: () => [[34, 26, R], [50, 16, '#e8a13a'], [67, 26, R], [42, 38, '#d77aa4'], [59, 39, '#f4e6b0']].map(([x, y, k]) => o(`M${x} ${y}L50 66`, 'none', 2.600) + [0, 72, 144, 216, 288].map(a => c(x + Math.cos(a * Math.PI / 180) * 6.500, y + Math.sin(a * Math.PI / 180) * 6.500, 5, k, 1.500)).join('') + c(x, y, 4, '#ffe08a', 1.300)).join('') + o('M30 48L50 58L70 48L58 82H42Z', P) + o('M41 66H59V72H41Z', R),
+      broke: () => o('M74 30L82 17L63 21Z') + o('M26 74H36V82H26ZM60 74H70V82H60Z') + o('M14 50Q16 26 46 26Q80 26 82 52Q82 76 48 76Q24 76 18 62H9V50Z') + o('M42 30H58V34H42Z', '#3a2604', 1.200) + line('M56 28L49 42L60 48L51 60L58 74', K, 3) + line('M28 43v3M12 53v4', K, 3.600) + line('M83 46Q92 44 88 37', K, 2.600) + (got ? '<g stroke="#3a2604" stroke-width="1.400"><circle cx="88" cy="77" r="5" fill="#ffd36b"/><circle cx="78" cy="79" r="3.600" fill="#ffd36b"/></g>' : ''),
+      // there is a ball in that glove. nobody has asked
+      archives: () => o('M26 82Q14 60 18 38Q20 28 27 30L31 44Q30 16 39 14Q46 14 46 40Q48 9 56 10Q64 11 60 41Q66 17 73 21Q79 25 71 52Q80 46 85 52Q88 58 74 70Q68 80 62 82Z', '#a5662f') + (got ? ball(47, 56, 13) : '') + line('M33 49L29 34M46 42V20M60 44L64 26', '#5c3413', 1.600) + o('M30 58Q46 76 68 62L66 74Q48 84 32 74Z', '#a5662f') + line('M36 68l4 4M46 71l2 5M57 69l0 5', P, 1.800),
+      traded: () => `<g transform="rotate(-11 34 46)">${o('M16 22H50V70H16Z', P)}${o('M20 26H46V52H20Z', '#4f7f8f', 1.600)}${c(33, 37, 5.500, '#d9a778', 1.500)}${o('M23 52Q24 43 33 43Q42 43 43 52Z', R, 1.500)}${line('M21 59H45M21 64H38', K, 1.600)}</g><g transform="rotate(10 66 50)">${o('M50 28H84V76H50Z', P)}${o('M54 32H80V58H54Z', '#8a5a2e', 1.600)}${c(67, 43, 5.500, '#8a5a36', 1.500)}${o('M57 58Q58 49 67 49Q76 49 77 58Z', '#2f62a8', 1.500)}${line('M55 65H79M55 70H71', K, 1.600)}</g>${o('M36 14Q52 1 68 11L71 5L76 20L61 20L64 16Q52 8 41 18Z')}`
+    };
+    const w = size || 74;
+    return `<svg class="award${got ? ' lit' : ''}" viewBox="0 0 100 116" width="${w}" height="${Math.round(w * 1.16)}" aria-hidden="true"><defs><linearGradient id="aw-g" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#b07c14"/><stop offset=".3" stop-color="#f3cf6a"/><stop offset=".48" stop-color="#fff0b8"/><stop offset=".7" stop-color="#e0ad38"/><stop offset="1" stop-color="#94680c"/></linearGradient></defs>
+      ${(D[id] || D.champion)()}${o('M20 82H80V90H20Z', '#7a4c28')}${o('M14 90H86V115H14Z', '#5a351a')}${got ? `<rect x="28" y="96" width="44" height="12" rx="1.500" fill="${G}" stroke="${K}" stroke-width="1.400"/><path d="M34 100.500H66M40 104.500H60" stroke="${K}" stroke-width="1.300" opacity=".7"/>` : `<path d="M30 102.500H70" stroke="${K}" stroke-width="1.600" stroke-dasharray="4 4"/>`}</svg>`;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Office actions: the thing you'd pick up to do it (v21). 48 × 48, ink outline, flat color.
+  // Daily opportunities have their own. The opening memo borrows from the same drawer.
+  // ---------------------------------------------------------------------------
+  ART.actionArt = (id, size) => {
+    const K = '#1f1b16', P = '#f8f1df', R = '#b8241b', B = '#2f62a8', T = '#d9b777', N = '#8a5a2e', S = '#8d96a0', D = '#3a3f45';
+    const o = (d, f, w) => `<path d="${d}" fill="${f || 'none'}" stroke="${K}" stroke-width="${w || 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const c = (x, y, r, f, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f || 'none'}" stroke="${K}" stroke-width="${w || 2}"/>`;
+    const l = (d, k, w) => `<path d="${d}" fill="none" stroke="${k || K}" stroke-width="${w || 1.4}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const ball = (x, y, r) => c(x, y, r, P, 1.8) + l(`M${x - r * .5} ${y - r * .75}q${r * .55} ${r * .75} 0 ${r * 1.5}M${x + r * .5} ${y - r * .75}q${-r * .55} ${r * .75} 0 ${r * 1.5}`, R, 1.1);
+    const A = {
+      film: () => c(16, 15, 9.5, D) + c(33, 13, 7.5, D) + [0, 120, 240].map(a => `<circle cx="${(16 + Math.cos(a * Math.PI / 180) * 4.8).toFixed(1)}" cy="${(15 + Math.sin(a * Math.PI / 180) * 4.8).toFixed(1)}" r="2" fill="${P}"/><circle cx="${(33 + Math.cos((a + 40) * Math.PI / 180) * 3.8).toFixed(1)}" cy="${(13 + Math.sin((a + 40) * Math.PI / 180) * 3.8).toFixed(1)}" r="1.500" fill="${P}"/>`).join('') + o('M8 24H34V40H8Z', S) + o('M34 28L43 24V40L34 36Z', D) + o('M13 29H22V35H13Z', R, 1.5) + l('M12 40L9 46M30 40L33 46', K, 2.4),
+      scout: () => o('M8 15L13 8H20L21 15V36H4V29Z', D) + o('M40 15L35 8H28L27 15V36H44V29Z', D) + o('M21 17H27V27H21Z', S) + c(12.5, 37, 7.5, '#9fc4d8') + c(35.5, 37, 7.5, '#9fc4d8') + l('M9 35q2 -3 5 -3M32 35q2 -3 5 -3', '#fff', 1.8) + l('M9 18V26M39 18V26', S, 1.6),
+      interview: () => o('M8 8H40V45H8Z', N) + o('M12 12H36V42H12Z', P, 1.5) + o('M18 5H30V11H18Z', S) + `<path d="M24 18q-4 -3 -6 1q-4 0 -3 5q-2 5 3 6q1 5 6 3q5 2 6 -3q5 -1 3 -6q1 -5 -3 -5q-2 -4 -6 -1Z" fill="${K}"/><circle cx="21" cy="24" r="1.300" fill="${P}"/><circle cx="27" cy="24" r="1.300" fill="${P}"/>` + l('M17 38H31', K, 1.5),
+      meeting: () => o('M4 6H44V34H4Z', N) + o('M7 9H41V31H7Z', '#2c5140', 1.4) + l('M12 14l5 5M17 14l-5 5M31 22l5 5M36 22l-5 5', '#fff', 1.8) + `<circle cx="33" cy="15" r="3" fill="none" stroke="#fff" stroke-width="1.700"/>` + l('M19 20Q23 28 28 19', '#ffd36b', 1.7) + l('M29 16L28 19.5L25 18', '#ffd36b', 1.7) + l('M12 34L8 45M36 34L40 45M24 34V43', K, 2.4),
+      media: () => `<g transform="rotate(28 24 24)">${o('M20 22H28L26.500 45H21.500Z', D)}${o('M16 20H32V24H16Z', R)}${c(24, 12, 9, S)}${l('M17 8Q24 13 31 8M16 14Q24 19 32 14M24 3V21', K, 1.1)}</g>` + l('M5 14L10 17M4 24H9M7 33L11 30', R, 2.2),
+      lobby: () => o('M17 14V9Q17 6 20 6H28Q31 6 31 9V14', 'none', 3) + o('M4 14H44V41H4Z', N) + o('M12 18H36V26H12Z', '#7fb08a', 1.4) + o('M14 15H34V23H14Z', '#a5cfa9', 1.4) + c(24, 19, 2.600, P, 1.200) + o('M4 25H44V41H4Z', '#a56b35') + o('M20 22H28V29H20Z', '#e3ae2a', 1.6),
+      archives: () => o('M5 35H40V44H5Z', '#4f7f8f') + o('M9 26H43V35H9Z', R) + l('M12 39.500H30M16 30.500H33', '#ffe9a8', 1.6) + `<g transform="rotate(-7 24 16)">${o('M5 8Q14 4 24 9Q34 4 43 8V24Q34 20 24 25Q14 20 5 24Z', T)}${l('M24 9V25M10 12Q15 10 20 13M10 16Q15 14 20 17M28 13Q33 10 38 12M28 17Q33 14 38 16', K, 1.2)}</g>`,
+      flowers: () => [[14, 14, R], [25, 9, '#e8a13a'], [35, 15, '#d77aa4']].map(([x, y, k]) => l(`M${x} ${y}L24 36`, '#3f7a4a', 2.2) + [0, 72, 144, 216, 288].map(a => c(+(x + Math.cos(a * Math.PI / 180) * 4.500).toFixed(1), +(y + Math.sin(a * Math.PI / 180) * 4.500).toFixed(1), 3.300, k, 1.200)).join('') + c(x, y, 2.600, '#ffe08a', 1.100)).join('') + o('M10 25L24 32L38 25L29 46H19Z', P) + o('M18 36H30V40H18Z', R, 1.5),
+      lobbyump: () => o('M6 17Q6 7 24 7Q42 7 42 17V21H33V16Q24 14 15 16V21H6Z', K) + o('M13 22H35L42 42H6Z', '#33383e') + c(24, 32, 7.5, P) + c(24, 32, 2.600, S, 1.300) + [0, 60, 120, 180, 240, 300].map(a => `<circle cx="${(24 + Math.cos(a * Math.PI / 180) * 5.100).toFixed(1)}" cy="${(32 + Math.sin(a * Math.PI / 180) * 5.100).toFixed(1)}" r=".9" fill="${K}"/>`).join('') + l('M10 12Q16 10 22 10', S, 1.8),
+      lineupcard: () => `<g transform="rotate(-6 24 24)">${o('M9 5H39V44H9Z', P)}${o('M9 5H39V12H9Z', B)}${[17, 22, 27, 32, 37].map((y, i) => l(`M13 ${y}h2M18 ${y}h${[14, 11, 15, 10, 13][i]}`, K, 1.4)).join('')}</g>` + o('M27 34L40 21L45 26L32 39L25 41Z', '#e3ae2a', 1.7) + l('M37 24L42 29', K, 1.4),
+      groundskeeper: () => o('M12 20H34V42H12Z', '#4f9d6b') + l('M12 26H34', K, 1.4) + o('M34 34L45 17L41 14L34 23', '#4f9d6b') + o('M38 11L48 18L45 21L36 14Z', S, 1.6) + l('M13 20Q14 8 24 8Q32 8 33 20', K, 2.8) + l('M12 24Q3 26 5 34Q7 39 12 38', K, 2.8) + l('M43 26v3M46 24v4M40 28v3', B, 1.8),
+      bobblehead: () => o('M15 40H33V45H15Z', N) + o('M18 27H30L32 40H16Z', R) + l('M22 24l4 1.500l-4 1.500', K, 1.5) + c(24, 14, 10, '#e0ab7a') + o('M13.500 13Q14 3 24 3Q34 3 34.500 13Z', R) + o('M31 12.500H41Q39 16 31 15Z', R, 1.6) + l('M20.500 16v1.500M27.500 16v1.500', K, 2.2) + l('M20 21Q24 19 28 21', K, 1.6) + l('M7 8Q4 13 7 18M43 21Q46 24 44 28', S, 1.8),
+      psychologist: () => o('M3 26Q3 20 10 20L14 28H42Q46 28 46 32V37H6Z', '#7a4a6e') + o('M5 27Q3 14 11 12Q17 12 17 20L19 28H9Z', '#94608a') + l('M9 37V43M41 37V43', K, 3) + l('M22 32.500H40', '#d9b0cf', 1.6) + o('M26 6H44V18H36L31 23V18H26Z', P, 1.7) + l('M30 10.500H40M30 14H37', K, 1.4),
+      leak: () => o('M6 10H26Q36 10 36 20V25H26V22Q26 20 24 20H6Z', S) + o('M12 4H20V10H12Z', S) + o('M7 1.500H25V5H7Z', R, 1.6) + o('M3 8H8V22H3Z', D, 1.7) + o('M31 28Q26 35 31 38Q36 35 31 28Z', B, 1.6) + o('M20 41H42V46H20Z', P, 1.6) + l('M23 43.500H36', K, 1.2),
+      donation: () => `<g transform="rotate(-5 24 24)">${o('M2 12H46V37H2Z', '#dcebd6')}${o('M5 15H43V34H5Z', 'none', 1)}${l('M8 20H26M8 25H22M28 30H40', K, 1.5)}<text x="35" y="25" text-anchor="middle" font-family="Playfair Display, serif" font-weight="900" font-size="11" fill="#2d6a3f">$$</text></g>` + o('M12 31Q5 26 8 22.500Q11 20 13 24Q16 20 18.500 23Q21 27 12 31Z', R, 1.4),
+      // legacy perks
+      oldfriends: () => o('M8 26H40V31H8Z', '#a56b35') + o('M12 31H36L32 44H16Z', N) + o('M13 8H21L20 26H14Z', '#c9e2ea', 1.7) + o('M27 8H35L34 26H28Z', '#c9e2ea', 1.7) + `<path d="M14.600 17H19.900L19.300 25H15Z M28.600 17H33.900L33.300 25H29Z" fill="#c98a2b"/>` + l('M22 5L24 2L26 5M24 2V7', '#e3ae2a', 1.8),
+      network: () => o('M4 10L17 5L31 10L44 5V37L31 42L17 37L4 42Z', '#dcebd6') + l('M17 5V37M31 10V42', K, 1.2) + l('M10 31L18 20L28 29L38 15', R, 1.800) + [[10, 31], [18, 20], [28, 29]].map(([x, y]) => c(x, y, 2.800, '#e3ae2a', 1.400)).join('') + o('M38 17Q31 9 33 5Q38 0 43 5Q45 9 38 17Z', R, 1.700) + c(38, 7, 1.800, P, 1),
+      merch: () => o('M16 6Q24 12 32 6L45 13L40 24L34 21V43H14V21L8 24L3 13Z', R) + o('M17 6Q24 15 31 6', 'none', 1.600) + `<text x="24" y="33" text-anchor="middle" font-family="Permanent Marker, cursive" font-size="9" fill="#fff">BAD</text>`,
+      tenure: () => o('M14 4H34Q38 4 38 9V27H10V9Q10 4 14 4Z', '#7a3b2a') + `<g fill="#3a1a10"><circle cx="18" cy="11" r="1.200"/><circle cx="24" cy="11" r="1.200"/><circle cx="30" cy="11" r="1.200"/><circle cx="18" cy="18" r="1.200"/><circle cx="24" cy="18" r="1.200"/><circle cx="30" cy="18" r="1.200"/></g>` + o('M7 22H12V32H7ZM36 22H41V32H36Z', '#5a2a1c') + o('M9 27H39V34H9Z', '#94503a') + l('M24 34V40M12 45L24 40L36 45', K, 2.800) + c(12, 45, 1.800, D, 1) + c(36, 45, 1.800, D, 1),
+      notebook2: () => `<g transform="rotate(9 28 24)">${o('M16 7H40V43H16Z', B)}${o('M20 13H36V20H20Z', P, 1.300)}</g><g transform="rotate(-6 20 26)">${o('M8 8H33V45H8Z', R)}${o('M13 14H29V22H13Z', P, 1.300)}${l('M16 18H26', K, 1.300)}${[14, 21, 28, 35, 41].map(y => l(`M5 ${y}H11`, K, 2)).join('')}</g>`,
+      agents: () => o('M5 5H33V43H5Z', P) + l('M10 12H28M10 17H28M10 22H22M10 27H26', K, 1.300) + l('M10 37Q13 30 16 36T22 35T28 35', B, 2) + `<g transform="rotate(38 36 28)">${o('M33 8H39V33L36 39L33 33Z', D)}${o('M33 28H39', 'none', 1.600)}${o('M33 12H39V16H33Z', '#e3ae2a', 1.400)}</g>`,
+      camp: () => o('M10 21H38V27H10Z', S) + o('M4 14H11V34H4ZM37 14H44V34H37Z', D) + o('M11 10H17V38H11ZM31 10H37V38H31Z', R),
+      mentor: () => ball(14, 33, 9) + ball(33, 26, 14) + o('M20 17Q21 7 33 7Q45 7 46 17Z', N) + o('M16 17H49', 'none', 3) + o('M6 28Q7 21 14 21Q21 21 22 28Z', R, 1.700),
+      // the memo's five lessons, the ones that aren't an office action already
+      assign: () => o('M10 5H36V43H10Z', P) + o('M13 8H33V29H13Z', '#9fc4d8', 1.4) + c(23, 17, 4.600, '#d9a778', 1.4) + o('M17.500 16Q18 9.500 23 9.500Q28 9.500 28.500 16Z', R, 1.3) + o('M15 29Q16 22 23 22Q30 22 31 29Z', R, 1.4) + l('M14 34H32M14 38H26', K, 1.5) + c(37, 36, 8, '#e3ae2a') + l('M33.500 36l2.600 3l4.500 -5.500', K, 2.2),
+      call: () => o('M7 18Q7 8 24 8Q41 8 41 18V22H32V18Q24 16 16 18V22H7Z', R) + o('M16 21H32L40 42H8Z', R) + c(24, 32, 6, P) + l('M24 32V28.500M24 32L27 33.500', K, 1.6) + l('M4 6L7 9M44 6L41 9M24 1V4', R, 2.2),
+      series: () => o('M6 9H42V43H6Z', P) + o('M6 9H42V17H6Z', R) + l('M14 5V12M34 5V12', K, 3) + [12, 22, 32].map((x, i) => o(`M${x - 1} 23h7v13h-7z`, ['#dcebd6', '#dcebd6', '#fff'][i], 1.3)).join('') + l('M12.500 29.500l1.500 2l2.500 -4M22.500 29.500l1.500 2l2.500 -4', '#2d6a3f', 1.800),
+      banned: () => ball(20, 28, 12) + `<g fill="none" stroke="${K}" stroke-width="7"><circle cx="24" cy="24" r="19"/><path d="M11 37L37 11"/></g><g fill="none" stroke="${R}" stroke-width="4"><circle cx="24" cy="24" r="19"/><path d="M11 37L37 11"/></g>`
+    };
+    return `<svg class="act-art" viewBox="0 0 48 48" width="${size || 44}" height="${size || 44}" aria-hidden="true">${(A[id] || A.scout)()}</svg>`;
+  };
+
+  // ---------------------------------------------------------------------------
   // Exhibits: the thing on the desk that goes with each briefing. 96 × 72, ink outline, flat color, table at y 62.
   // ---------------------------------------------------------------------------
   ART.exhibit = (type, ctx) => {

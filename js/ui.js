@@ -451,7 +451,7 @@
                 const all = Object.entries(UW.ACTIONS), firstSeason = (S.season || 1) === 1 && !S.scenario && !S.daily;
                 const shown = firstSeason && S.day === 0 ? 3 : firstSeason && S.day === 1 ? 6 : all.length;
                 return all.slice(0, shown).map(([id, a]) => `<button class="action" data-act="action" data-id="${id}" ${S.actions <= 0 || !a.can(S) ? 'disabled' : ''}>
-                <b>${a.dyn ? '⭐ ' + a.dyn(S).name : a.name}</b><span>${a.dyn ? a.dyn(S).desc : a.desc}</span></button>`).join('') + (shown < all.length ? `<div class="small muted">${all.length - shown} more office actions open up over this first series.</div>` : '');
+                ${UW.ART.actionArt(a.dyn ? S.dailyOp : id)}<b>${a.dyn ? '⭐ ' + a.dyn(S).name : a.name}</b><span>${a.dyn ? a.dyn(S).desc : a.desc}</span></button>`).join('') + (shown < all.length ? `<div class="small muted">${all.length - shown} more office actions open up over this first series.</div>` : '');
               })()}
             </div>
           </div>
@@ -780,10 +780,10 @@
   function achievementsHTML() {
     const got = UW.achievements();
     const list = Object.entries(UW.ACHIEVEMENTS), n = list.filter(([id]) => got[id]).length;
-    // the trophy case: earned trophies shine, the rest are dusty outlines with their plaque
+    // the trophy case: earned trophies shine under a lamp, the rest are unlit shapes to wonder about
     return `<h2>The trophy case <span class="muted small">${n} of ${list.length}</span></h2>
       <div class="trophycase">${list.map(([id, a]) => `<div class="plaque ${got[id] ? 'got' : ''}">
-        <div class="cup">${got[id] ? UW.ART.trophy(54) : '<svg viewBox="0 0 120 150" width="54" height="68" aria-hidden="true"><path d="M34 20H86V52Q86 86 60 90Q34 86 34 52Z M34 30H18Q16 58 38 62 M86 30H102Q104 58 82 62" fill="none" stroke="#8a7f6d" stroke-width="5" stroke-dasharray="6 5"/><rect x="46" y="96" width="28" height="16" fill="none" stroke="#8a7f6d" stroke-width="5" stroke-dasharray="6 5"/></svg>'}</div>
+        <div class="cup">${UW.ART.award(id, !!got[id])}</div>
         <div class="pl-name">${a.name}</div><div class="small">${a.desc}</div>
         ${a.unlocks ? `<div class="small pen">Unlocks: ${UW.ARCHETYPES[a.unlocks].name}</div>` : ''}
         ${got[id] ? `<div class="small muted">${esc(got[id].date)} · ${esc(got[id].team)}</div>` : ''}</div>`).join('')}</div>
@@ -881,7 +881,7 @@
           <div class="card mt" id="fld"></div>
           <div class="card mt" id="sig"></div>
         </div>
-        <div>
+        <div class="gamemain">
           <div class="ctl" id="ctl"></div>
           <div id="flash" class="flash" aria-live="polite"></div><div id="malpop" class="malpop"></div>
           <div id="dec"></div>
@@ -953,7 +953,10 @@
         ${g.provoke > 0 ? '<span class="out">PROVOKED</span>' : ''}
         ${g.cool > 0 ? '<span class="chip">cooled</span>' : ''}
         ${g.O.counter ? `<span class="chip" title="${esc(UW.COUNTERS[g.O.counter])}">countering ${UW.TAGS[g.O.counter].split(' (')[0].toLowerCase()}</span>` : ''}
-      </div>`;
+      </div>
+      <div class="ourarm"><div class="muted small">Your pitcher</div>
+        <div class="flexrow" style="flex-wrap:nowrap">${UW.ART.moodFace(g.ourP.src || g.ourP, 0, g.ourP.comp, 46)}<div class="small"><b>${esc(g.ourP.name)}</b><br><span class="muted">${g.ourP.starter ? `Batters faced ${g.ourP.bf}/${g.ourP.stamina}` : 'In relief'}</span></div></div>
+        ${meter('Composure', g.ourP.comp, 'comp', g.ourP.comp < g.ourP.base - 8 ? 'rattled' : '')}</div>`;
 
     const callOpen = Object.keys(UW.PLAYS).some(id => UW.Game.canCall(g, id)), callsLeft = Object.keys(UW.PLAYS).filter(id => !(g.playsUsed || {})[id]).length;
     document.getElementById('sig').innerHTML = `<h3>Your call <span class="muted small">top of your half-inning, once each</span></h3>
@@ -971,7 +974,7 @@
       : g.done && !g.pending
       ? `<button class="big red" data-act="postgame">Postgame report →</button>`
       : `<button data-act="pause" class="${paused ? 'on' : ''}">${paused ? '▶ Resume' : '❚❚ Pause'}</button>
-         ${Object.keys(SPEEDS).map(s => `<button class="ghost ${speed === s ? 'on' : ''}" data-act="speed" data-s="${s}">${s}</button>`).join('')}
+         <span class="seg" role="group" aria-label="Speed">${Object.keys(SPEEDS).map(s => `<button class="ghost ${speed === s ? 'on' : ''}" data-act="speed" data-s="${s}">${s}</button>`).join('')}</span>
          <button class="ghost" data-act="step">Step</button>
          <label class="small auto"><input type="checkbox" data-act="auto" ${autoDecide ? 'checked' : ''}> auto-decide</label>
          <button class="ghost tiny" data-act="sound">${UW.FX.soundOn ? '🔊' : '🔈'}</button>
@@ -1031,7 +1034,7 @@
       if (G._fxReady) UW.FX.onLog(e, document.getElementById('fieldsvg'));
     }
     G._fxReady = true;
-    UW.FX.field(document.getElementById('fieldsvg'), g);
+    UW.FX.field(document.getElementById('fieldsvg'), g, g.home ? S.teamName.split(' ').pop() : g.T.name);
     const gameEl2 = app.querySelector('.game');
     if (gameEl2 && gameEl2.classList) { gameEl2.classList.toggle('view-broadcast', view === 'broadcast'); gameEl2.classList.toggle('view-manager', view !== 'broadcast'); gameEl2.classList.toggle('focus', focusOn()); }
     if (view === 'broadcast') {
@@ -1363,18 +1366,26 @@
   }
 
   function introHTML() {
+    // the first page anyone reads: a letter on team paper, with the coach's photo clipped to it
+    const step = (art, html) => `<li>${UW.ART.actionArt(art, 42)}<div>${html}</div></li>`;
     return `<div class="folder-tab">PERSONNEL · CONFIDENTIAL</div><h2>MEMO — From the desk of your new Head Coach</h2>
-      <div class="paper-clip" style="font-family:var(--f-type);font-size:14.5px;line-height:1.6">
-      GM —<br><br>
-      We are not a good baseball team. Our hitters are average. Our pitchers are worse. Everyone else in this league is trying to play baseball.<br><br>
-      <b>That's their weakness.</b><br><br>
-      Baseball runs on a code nobody wrote down. Break it and people get <i>upset</i>. Upset pitchers lose composure. Pitchers without composure walk people and hang sliders. I call the runs we get that way <b>malice runs</b>, and I want a lot of them.<br><br>
-      1. <b>Scout</b> their starter. Every pitcher has triggers.<br>
-      2. <b>Assign</b> rules to the right guys. Dutch is a Showboat; let him admire his home runs.<br>
-      3. In games, <b>make the calls</b>: when to push a pitcher over the edge, when to hit back, when to back off.<br>
-      4. We play <b>three-game series</b>. What you do on Monday, they remember on Tuesday.<br>
-      5. They'll <b>adapt</b>. Use a trick too much and they stop reacting. Then the whole league copies it. Then the Commissioner bans it.<br><br>
-      Let's go make some enemies.<br>— Coach</div>
+      <div class="memo">
+        <div class="memo-photo">${UW.ART.portrait('coach', 'smug', undefined, 92)}</div>
+        <div class="memo-head">${UW.ART.crest({ id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' }, 44)}<div><b>${esc(S.teamName)}</b><br><span>Office of the Head Coach</span></div></div>
+        <p>GM —</p>
+        <p>We are not a good baseball team. Our hitters are average. Our pitchers are worse. Everyone else in this league is trying to play baseball.</p>
+        <p class="memo-key"><mark>That's their weakness.</mark></p>
+        <p>Baseball runs on a code nobody wrote down. Break it and people get <i>upset</i>. Upset pitchers lose composure. Pitchers without composure walk people and hang sliders. I call the runs we get that way <b>malice runs</b>, and I want a lot of them.</p>
+        <ol>
+          ${step('scout', '<b>Scout</b> their starter. Every pitcher has triggers.')}
+          ${step('assign', '<b>Assign</b> rules to the right guys. Dutch is a Showboat; let him admire his home runs.')}
+          ${step('call', 'In games, <b>make the calls</b>: when to push a pitcher over the edge, when to hit back, when to back off.')}
+          ${step('series', 'We play <b>three-game series</b>. What you do on Monday, they remember on Tuesday.')}
+          ${step('banned', "They'll <b>adapt</b>. Use a trick too much and they stop reacting. Then the whole league copies it. Then the Commissioner bans it.")}
+        </ol>
+        <p>Let's go make some enemies.</p>
+        <p class="memo-sign">Coach</p>
+      </div>
       <div class="mt"><button class="big" data-act="closeModal">Let's get to work →</button></div>`;
   }
 

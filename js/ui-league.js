@@ -131,37 +131,46 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     UW.TEAMS.forEach(t => S.opps[t.id].starters.forEach(sp => { if (sp.nemesis || sp.hist.faced) nemeses.push({ sp, t }); }));
     nemeses.sort((a, b) => UW.nemesisScore(b.sp) - UW.nemesisScore(a.sp));
     const lr = Object.entries(S.leagueResist).filter(e => e[1] >= 0.03).sort((a, b) => b[1] - a[1]);
-    return `<div class="grid g2">
+    const top = rows[0], back = r => { const gb = ((top.w - r.w) + (r.l - top.l)) / 2; return gb <= 0 ? '–' : gb % 1 ? `${Math.floor(gb) || ''}½` : String(gb); };
+    const crestOf = (id, name, size) => UW.ART.crest(id !== 'us' ? UW.teamById(id) : { id: 'us', name: name.split(' ').pop(), city: name, color: '#b8241b' }, size);
+    // one line of the schedule: who, where, and a tile for each of the three games
+    const series = (x, i) => {
+      const res = S.results.filter(q => !q.playoff && Math.floor(q.day / 3) === i), T = UW.teamById(x.opp), w = res.filter(q => q.win).length, l = res.length - w;
+      const now = i === S.sIdx && S.phase === 'office', over = res.length >= 3;
+      const verdict = over ? (w === 3 ? 'Swept them' : l === 3 ? 'Swept' : w > l ? `Won ${w}–${l}` : `Lost ${w}–${l}`) : now ? (res.length ? `${w}–${l}, playing now` : 'Up next') : '';
+      return `<li class="${now ? 'now' : over ? 'over' : ''}"><span class="n">${i + 1}</span>${UW.ART.crest(T, 32)}<span class="who"><b>${x.home ? 'vs' : 'at'} ${esc(T.name)}</b><small>${x.home ? 'Home' : esc(T.city)}</small></span>
+        <span class="games">${[0, 1, 2].map(k => { const q = res[k]; return q ? `<span class="gm ${q.win ? 'w' : 'l'}"><b>${q.win ? 'W' : 'L'}</b> ${q.us}–${q.them}${q.malice >= 1 ? `<em title="Malice runs">${q.malice.toFixed(1)} malice</em>` : ''}</span>` : '<span class="gm"></span>'; }).join('')}</span>
+        <span class="vd ${over ? (w > l ? 'good' : 'bad') : ''}">${verdict}</span></li>`;
+    };
+    return `<div class="grid g2 leaguepage">
+      <div>
       <div class="card"><h3>Standings <button class="ghost tiny" data-act="editor">League editor</button></h3>
-        <table><tr><th></th><th>Team</th><th>W</th><th>L</th><th title="Your last 10 games; for other teams, their games against you">Form</th></tr>
+        <table class="stand"><tr><th></th><th>Team</th><th class="num">W</th><th class="num">L</th><th class="num" title="Games behind first place">GB</th><th title="Your last 10 games; for other teams, their games against you">Form</th></tr>
         ${rows.map((r, i) => {
           const form = r.id === 'us' ? S.results.slice(-10) : S.results.filter(x => x.opp === r.id).slice(-6).map(x => ({ win: !x.win, us: x.them, them: x.us }));
-          return `<tr class="${r.id === 'us' ? 'us' : ''}"><td class="num">${i + 1}</td><td>${UW.ART.crest(r.id !== 'us' ? UW.teamById(r.id) : { id: 'us', name: r.name.split(' ').pop(), city: r.name, color: '#b8241b' }, 18)} ${esc(r.name)}${i === 3 ? ' <span class="small muted">— playoff line (top 4)</span>' : ''}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td>${UW.ART.form(form)}</td></tr>`;
+          return `<tr class="${r.id === 'us' ? 'us' : ''}"><td class="num">${i + 1}</td><td><span class="tm">${crestOf(r.id, r.name, 28)}<span>${esc(r.name)}</span></span></td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num">${back(r)}</td><td>${UW.ART.form(form)}</td></tr>${i === 3 ? '<tr class="cut"><td colspan="6"><span>Playoff line: the top four go through</span></td></tr>' : ''}`;
         }).join('')}
         </table>
         <div class="small muted">Form: your last 10 games. For other teams, how they've done against you.</div>
-        <h3 class="mt">Schedule</h3>
-        <table><tr><th>#</th><th>Series</th><th>Results</th></tr>${S.series.map((s, i) => {
-          const res = S.results.filter(x => !x.playoff && Math.floor(x.day / 3) === i);
-          const T = UW.teamById(s.opp);
-          return `<tr${i === S.sIdx && S.phase === 'office' ? ' class="us"' : ''}><td class="num">${i + 1}</td><td>${s.home ? 'vs' : 'at'} ${esc(T.name)}</td>
-            <td>${res.map(r => `<span class="${r.win ? 'wl-w' : 'wl-l'}">${r.win ? 'W' : 'L'}</span> ${r.us}-${r.them}${r.malice >= 1 ? ` <span class="small pen">${r.malice.toFixed(1)}m</span>` : ''}`).join(' · ')}</td></tr>`;
-        }).join('')}</table>
+      </div>
+      <div class="card mt"><h3>Schedule <span class="muted small">three games a series</span></h3>
+        <ol class="sched${S.series.length > 14 ? ' tight' : ''}">${S.series.map(series).join('')}</ol>
+      </div>
+        <div class="card mt"><h3>League-wide adaptation</h3>
+          ${lr.length ? `<div class="small">Every team has watched your film. These draw less ire everywhere:</div><div class="adapt">${lr.map(([t, v]) => `<span>${UW.TAGS[t].split(' (')[0]}</span><i><u style="width:${Math.min(100, v * 200).toFixed(0)}%"></u></i><b>−${pct(v)}</b>`).join('')}</div>` : '<div class="small muted">The league hasn\'t caught on yet.</div>'}
+          ${Object.keys(S.copied).length ? `<div class="small mt out">Copycats: ${Object.keys(S.copied).map(id => esc(R(id).name)).join(', ')}</div>` : ''}
+        </div>
       </div>
       <div>
         <div class="card mapcard"><h3>The league map <span class="muted small">rivalry lines glow as feuds grow</span></h3>${UW.ART.leagueMap(S)}</div>
         <div class="card mt"><h3>Rivalries</h3>
-          ${UW.TEAMS.map(t => meter(`${t.city} ${t.name}`, S.opps[t.id].rivalry, 'tilt', S.opps[t.id].rivalry >= 40 ? 'grudge' : '')).join('')}
+          ${UW.TEAMS.slice().sort((p, q) => S.opps[q.id].rivalry - S.opps[p.id].rivalry).map(t => `<div class="rivrow">${UW.ART.crest(t, 30)}${meter(`${t.city} ${t.name}`, S.opps[t.id].rivalry, 'tilt', S.opps[t.id].rivalry >= 40 ? 'grudge' : '')}</div>`).join('')}
           <div class="small muted">High rivalry: opponents start games tilted. With Rivalry Engineering, your ire against them is +25%.</div>
         </div>
         <div class="card mt"><h3>Pitchers who know you</h3>
-          ${nemeses.length ? `<table>${nemeses.slice(0, 8).map(({ sp, t }) => `<tr><td>${esc(sp.name)}${sp.nemesis ? ' <span class="pen">☠ nemesis</span>' : ''}</td><td class="small">${esc(t.name)}</td>
-            <td class="small">${[sp.hist.ejected && 'ejected ' + sp.hist.ejected, sp.hist.chased && 'chased ' + sp.hist.chased, sp.hist.beaned && 'HBP ' + sp.hist.beaned].filter(Boolean).join(' · ')}</td></tr>`).join('')}</table>`
+          ${nemeses.length ? `<ul class="knows">${nemeses.slice(0, 8).map(({ sp, t }) => `<li>${UW.ART.moodFace(sp, Math.min(95, UW.nemesisScore(sp) * 14 + sp.hist.ejected * 30), 60, 38)}<span><b>${esc(sp.name)}</b>${sp.nemesis ? ' <span class="pen">nemesis</span>' : ''}<small>${esc(t.name)}</small></span>
+            <span class="marks">${[[sp.hist.ejected, 'ejected', 'bad'], [sp.hist.chased, 'chased', ''], [sp.hist.beaned, 'hit your guys', 'hbp']].filter(x => x[0]).map(([n, w, k]) => `<i class="${k}">${w}${n > 1 ? ` ×${n}` : ''}</i>`).join('') || '<i class="none">faced you</i>'}</span></li>`).join('')}</ul>`
             : '<div class="small muted">Nobody yet. Give it time.</div>'}
-        </div>
-        <div class="card mt"><h3>League-wide adaptation</h3>
-          ${lr.length ? `<div class="small">Every team has watched your film: ${lr.map(([t, v]) => `${UW.TAGS[t].split(' (')[0]} −${pct(v)}`).join(', ')}.</div>` : '<div class="small muted">The league hasn\'t caught on yet.</div>'}
-          ${Object.keys(S.copied).length ? `<div class="small mt out">Copycats: ${Object.keys(S.copied).map(id => esc(R(id).name)).join(', ')}</div>` : ''}
         </div>
       </div>
     </div>`;
@@ -279,8 +288,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     const o = S.offseason;
     const all = UW.allPlayers(S);
     const exp = all.filter(p => o.expiring.includes(p.id));
-    return `<div class="calflip" aria-hidden="true"><div class="pg new"><b>SEASON</b><span>${S.season + 1}</span></div><div class="pg old"><b>SEASON</b><span>${S.season}</span></div></div>
-      <div class="hdr"><div class="team">${esc(S.teamName)} — Offseason<small>Heading into Season ${S.season + 1} · Budget ${U.money(S.money)} · Payroll ${U.money(UW.payroll(S))} · ${S.rp} RP</small></div></div>
+    return `<div class="hdr offhdr"><div class="calflip" aria-hidden="true"><div class="pg new"><b>SEASON</b><span>${S.season + 1}</span></div><div class="pg old"><b>SEASON</b><span>${S.season}</span></div></div><div class="team">${esc(S.teamName)} — Offseason<small>Heading into Season ${S.season + 1} · Budget ${U.money(S.money)} · Payroll ${U.money(UW.payroll(S))} · ${S.rp} RP</small></div></div>
       <div class="officewall-wrap mt winter">${UW.ART.officeWall(S)}</div>
       <div class="grid g2 mt">
         <div>
@@ -292,7 +300,18 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
                 <div class="ct-sign"><span>signed: ________________</span><span class="ct-btns"><button class="tiny" data-act="resign" data-id="${esc(p.id)}">Re-sign</button> <button class="tiny ghost" data-act="release" data-id="${esc(p.id)}">Let go</button></span></div></div>`).join('')}</div>
               <div class="small muted">Anyone unresolved walks when the season starts. Famous (high-ire) players and unhappy ones ask for more.</div>` : '<div class="small muted">Nobody\'s contract is up.</div>'}
           </div>
-          <div class="card mt"><h3>The draft board <span class="muted small">rookies</span></h3>
+          <div class="card mt withart">${UW.ART.actionArt('mentor', 46)}<div><h3>Mentorship ${o.mentored ? '<span class="muted small">(done)</span>' : ''}</h3>
+            <div class="small">A Veteran spends the winter turning one Ballplayer into something useful.</div>
+            ${o.mentored ? '' : `<div class="mt">${all.filter(p => p.arch === 'none').map(p => `<button class="tiny ghost" data-act="mentor" data-id="${esc(p.id)}">${UW.FX.playerFace(p, 22)} ${esc(p.name)}</button>`).join(' ') || '<span class="small muted">No Ballplayers.</span>'}</div>`}
+          </div></div>
+          <div class="card mt withart">${UW.ART.actionArt('camp', 46)}<div><h3>Training camp <span class="muted small">${2 - o.trained} left · 4 RP each</span></h3>
+            <select id="trainP">${all.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+            <select id="trainS"><option value="contact">Contact</option><option value="power">Power</option><option value="speed">Speed</option><option value="stuff">Stuff (P)</option><option value="control">Control (P)</option></select>
+            <button class="tiny" data-act="train" ${o.trained >= 2 || S.rp < 4 ? 'disabled' : ''}>Train (+3)</button>
+          </div></div>
+        </div>
+        <div>
+          <div class="card"><h3>The draft board <span class="muted small">rookies</span></h3>
             ${o.rookies.length ? `<div class="draftboard">${o.rookies.map((r, n) => `<div class="draftcard" style="--r:${((n * 29) % 5) - 2}deg">
                 <div class="dc-pin"></div>${UW.FX.playerFace(r, 44)}<div class="dc-name">${esc(r.name)}</div><div class="small">${r.kind === 'bat' ? 'Hitter' : 'Pitcher'} · age ${r.age}</div>
                 <div class="dc-rate">${r.kind === 'bat' ? `${rt(r.contact)}/${rt(r.power)}/${rt(r.speed)}` : `${rt(r.stuff)}/${rt(r.control)}`}</div><div>${archHTML(r.arch)}</div>
@@ -300,19 +319,8 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
                 <button class="tiny" data-act="rookie" data-id="${esc(r.id)}">Sign</button></div>`).join('')}</div>
               <div class="small muted">Young players improve every year. Veterans past 30 decline. Everyone retires by 37.</div>` : '<div class="small muted">No rookies left.</div>'}
           </div>
-        </div>
-        <div>
-          <div class="card"><h3>Mentorship ${o.mentored ? '<span class="muted small">(done)</span>' : ''}</h3>
-            <div class="small">A Veteran spends the winter turning one Ballplayer into something useful.</div>
-            ${o.mentored ? '' : `<div class="mt">${all.filter(p => p.arch === 'none').map(p => `<button class="tiny ghost" data-act="mentor" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join(' ') || '<span class="small muted">No Ballplayers.</span>'}</div>`}
-          </div>
-          <div class="card mt"><h3>Training camp <span class="muted small">${2 - o.trained} left · 4 RP each</span></h3>
-            <select id="trainP">${all.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
-            <select id="trainS"><option value="contact">Contact</option><option value="power">Power</option><option value="speed">Speed</option><option value="stuff">Stuff (P)</option><option value="control">Control (P)</option></select>
-            <button class="tiny" data-act="train" ${o.trained >= 2 || S.rp < 4 ? 'disabled' : ''}>Train (+3)</button>
-          </div>
           <div class="card mt"><h3>Legacy perks <span class="muted small">${S.legacyPts} to spend</span></h3>
-            ${Object.entries(UW.LEGACY).map(([id, l]) => `<div class="small" style="margin:5px 0">${S.legacy[id] ? '✅' : `<button class="tiny" data-act="legacy" data-id="${id}" ${S.legacyPts <= 0 ? 'disabled' : ''}>Buy</button>`} <b>${l.name}</b> — ${l.desc}</div>`).join('')}
+            <div class="perks">${Object.entries(UW.LEGACY).map(([id, l]) => `<div class="perk${S.legacy[id] ? ' own' : ''}">${UW.ART.actionArt(id, 46)}<b>${l.name}</b><span class="small">${l.desc}</span>${S.legacy[id] ? '<span class="has">Yours</span>' : `<button class="tiny" data-act="legacy" data-id="${id}" aria-label="Buy ${l.name}" ${S.legacyPts <= 0 ? 'disabled' : ''}>Buy</button>`}</div>`).join('')}</div>
           </div>
           <div class="mt"><button class="ghost" data-act="assistoff">Let the assistant handle contracts</button> <button class="big red" data-act="nextseason">Begin Season ${S.season + 1} →</button></div>
         </div>

@@ -2,6 +2,21 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v21: the Manager view, the trophy case and the offseason
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Manager view, field** | A whole ballpark from above: stands in the home team's colors, dugouts, light towers, a parking lot. Players are figures with their positions marked instead of dots. Runners face the way they're going and carry their name, the nearest fielder goes after the ball, and home runs land in the seats. |
+| **Manager view, layout** | The field is nearly twice as wide, the other sheets sit beside each other under it, and the play log fills the rest. Your own pitcher has a portrait and a composure bar. On phones the decision comes straight after the field. |
+| **Broadcast view, layout** | The play log runs as far down as the column beside it, and the controls fit on one row. |
+| **Trophy case** | Twenty different trophies on real shelves, lit when you've earned them and a dark outline when you haven't. |
+| **Front Office** | Every action and daily opportunity has a picture. |
+| **Opening memo** | A letter on team paper with the coach's photo clipped to it and a picture for each of the five lessons. |
+| **Standings** | A playoff line, games behind, and larger crests. The schedule is a board with a tile for every game and a verdict for every series. Rivals have crests, pitchers who know you have faces, and league adaptation is a set of bars. |
+| **Offseason** | Legacy perks are illustrated cards, the draft board sits beside the contracts, and the season calendar is part of the heading. Contracts, draft cards and the calendar are readable at night. |
+
 ## v20: the main camera, the charts and the rulebook
 
 No rules, balance or save changes.
