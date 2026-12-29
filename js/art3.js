@@ -203,7 +203,6 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   // The yearbook: a scrapbook of the season, signed by people who hate you
   // ---------------------------------------------------------------------------
-  const CROP = ['0 0 240 150', '46 28 176 110', '10 34 158 99', '84 20 150 94'];
   ART.yearbook = S => {
     const season = S.season || 1;
     const shames = (S.shame || []).filter(x => x.season === season).slice(-6);
@@ -224,7 +223,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     return `<div class="yearbook" role="region" aria-label="Season ${season} yearbook">
       <div class="yb-page yb-left"><div class="yb-head">${esc(S.teamName)} · Season ${season} yearbook</div>
         ${(S.roster || []).length ? `<figure class="yb-team">${ART.teamPhoto(S)}<figcaption>${esc(pickH(['Picture day. Nobody blinked. Nobody smiled either.', 'Taken moments before the brawl.', 'The photographer asked for "friendly." This was take nine.', 'Everyone pictured has apologized to someone.'], S.teamName + season))}</figcaption></figure>` : ''}
-        <div class="yb-photos">${shames.length ? shames.map((x, i) => `<figure class="yb-ph" style="--r:${(hash(x.head) % 8) - 4}deg"><div class="photo">${ART.newsPhoto(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate').replace('viewBox="0 0 240 150"', `viewBox="${CROP[shames.slice(0, i).filter(y => y.photo === x.photo).length % 4]}"`)}</div><figcaption>G${x.day}: ${esc(String(x.head).slice(0, 70))}</figcaption></figure>`).join('')
+        <div class="yb-photos">${shames.length ? shames.map((x, i) => `<figure class="yb-ph" style="--r:${(hash(x.head) % 8) - 4}deg"><div class="photo">${ART.photoCrop(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate', shames.slice(0, i).filter(y => y.photo === x.photo).length)}</div><figcaption>G${x.day}: ${esc(String(x.head).slice(0, 70))}</figcaption></figure>`).join('')
           : '<div class="yb-none pen">No front pages this year. The yearbook committee is disappointed.</div>'}</div></div>
       <div class="yb-page yb-right"><div class="yb-head">Superlatives</div>
         ${supers.map(([k, v]) => `<div class="yb-super"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}
@@ -877,6 +876,69 @@ var UW = globalThis.UW = globalThis.UW || {};
     };
     return A[id] ? `<svg class="act-art arch-art" viewBox="0 0 48 48" width="${size || 44}" height="${size || 44}" aria-hidden="true">${A[id]()}</svg>` : '';
   };
+
+  // The title screen's drawer (v23): team styles, ways to play, the ladder's rungs, scenarios and coaches.
+  // 48 × 48, same hand as actionArt: one object, ink outline, flat color.
+  ART.playArt = (id, size) => {
+    const K = '#1f1b16', P = '#f8f1df', R = '#b8241b', B = '#2f62a8', G = '#e3ae2a', N = '#8a5a2e', S = '#a3abb3', D = '#3a3f45', V = '#3f7a4a', T = '#dcb67c';
+    const o = (d, f, w) => `<path d="${d}" fill="${f || 'none'}" stroke="${K}" stroke-width="${w || 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const c = (x, y, r, f, w) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f || 'none'}" stroke="${K}" stroke-width="${w || 2}"/>`;
+    const l = (d, k, w) => `<path d="${d}" fill="none" stroke="${k || K}" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const t = (x, y, s, f, w) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="IBM Plex Sans Condensed, sans-serif" font-weight="800" font-size="${s}" fill="${f || K}">${w}</text>`;
+    const ball = (x, y, r) => c(x, y, r, P, 1.8) + l(`M${x - r * .5} ${y - r * .75}q${r * .55} ${r * .75} 0 ${r * 1.5}M${x + r * .5} ${y - r * .75}q${-r * .55} ${r * .75} 0 ${r * 1.5}`, R, 1.2);
+    const bat = (x, y, a) => `<g transform="rotate(${a} ${x} ${y})">${o(`M${x - 2} ${y + 21}H${x + 2}L${x + 2.4} ${y + 6}Q${x + 5} ${y - 2} ${x + 4.5} ${y - 16}Q${x + 4} ${y - 21} ${x} ${y - 21}Q${x - 4} ${y - 21} ${x - 4.5} ${y - 16}Q${x - 5} ${y - 2} ${x - 2.4} ${y + 6}Z`, T, 1.8)}${o(`M${x - 3.5} ${y + 20}H${x + 3.5}V${y + 23}H${x - 3.5}Z`, N, 1.5)}</g>`;
+    // coaches: shoulders, a head, and the one thing you'd recognize them by
+    const bust = (skin, shirt, extra) => o('M5 47Q6 35 17 33L24 36L31 33Q42 35 43 47Z', shirt) + o('M20 28H28V34Q24 37.500 20 34Z', skin, 1.6) + o('M14 16Q13 31 24 32Q35 31 34 16Q34 7 24 7Q14 7 14 16Z', skin) + extra;
+    const eyes = l('M19.500 19V20.500M28.500 19V20.500', K, 2.4);
+    const A = {
+      analyst: () => o('M9 4H35V44H9Z', D) + o('M13 8H31V17H13Z', '#bcd8b6', 1.5) + l('M15 15L20 12L24 14L29 10', V, 1.8) + [0, 1, 2].map(r => [0, 1, 2].map(q => o(`M${13 + q * 6.5} ${21 + r * 7}h5v5h-5z`, r === 2 && q === 2 ? R : P, 1.2)).join('')).join('') + `<g transform="rotate(38 38 32)">${o('M36 16H40V38L38 43L36 38Z', G, 1.6)}${l('M36 20H40', K, 1.2)}</g>`,
+      mach: () => o('M15 41H33L30 24H18Z', D) + o('M11 41H37V46H11Z', D) + o('M15 24H33L36 13L29 17L24 10L19 17L12 13Z', D) + c(24, 7, 2.6, G, 1.5) + c(12, 12, 2, G, 1.3) + c(36, 12, 2, G, 1.3) + l('M17 28H31M16.500 36H31.500', G, 2),
+      story: () => o('M3 11Q13 6 24 12Q35 6 45 11V40Q35 35 24 41Q13 35 3 40Z', R) + o('M6 9Q15 5 24 11Q33 5 42 9V36Q33 32 24 38Q15 32 6 36Z', P) + l('M24 11V38', K, 1.6) + ball(15, 19, 6) + l('M28 17Q33 14 38 16M28 22Q33 19 38 21M28 27Q33 24 38 26M10 30Q15 28 20 30', K, 1.4),
+      exhibition: () => bat(24, 24, 45) + bat(24, 24, -45) + ball(24, 21, 9),
+      daily: () => o('M7 9H41V44H7Z', P) + o('M7 9H41V19H7Z', R) + l('M15 5V12M33 5V12', K, 3) + o('M24 22l2.900 6 6.600.7-4.900 4.500 1.400 6.500-6-3.300-6 3.300 1.400-6.500-4.900-4.500 6.600-.7z', G, 1.6),
+      import: () => o('M6 6H36L43 13V43H6Z', B) + o('M14 6H33V18H14Z', S, 1.6) + o('M25 8H30V16H25Z', D, 1.2) + o('M12 25H37V43H12Z', P, 1.6) + l('M24.500 28V38M20 34L24.500 38.500L29 34', R, 2.6),
+      // the ladder
+      l1: () => o('M20 47V30Q12 30 12 23Q12 19 16 19Q13 17 15 13Q17 10 21 12L22 4Q23 1 26 2Q29 3 28 8L27 13L34 15Q38 17 36 21Q39 23 36 27Q37 31 33 32V47Z', '#e0ac82') + o('M17 37H36V47H17Z', D) + l('M8 8L12 12M40 7L36 11M5 18H9M43 18H39', R, 2.4),
+      l2: () => o('M13 14Q8 9 10 3Q14 8 20 10ZM35 14Q40 9 38 3Q34 8 28 10Z', R) + ball(24, 25, 15) + l('M17 21L22 23.500M31 21L26 23.500', K, 2.4) + l('M18 31Q24 36 30 31', K, 2),
+      l3: () => o('M24 5Q38 5 38 24Q38 43 24 43Q10 43 10 24Q10 5 24 5ZM24 14Q18 14 18 24Q18 34 24 34Q30 34 30 24Q30 14 24 14Z', '#cfd4d6') + o('M25 2L20 14L27 20L21 28L27 36L22 47L31 47L33 36L27 28L33 20L26 13L31 2Z', P, 1.6) + `<g transform="translate(8 9) scale(.68)">${bat(24, 24, 78)}</g>`,
+      l4: () => o('M9 38H39V45H9Z', N) + `<g transform="rotate(-32 24 20)">${o('M14 10H34V24H14Z', N)}${o('M11 8H16V26H11ZM32 8H37V26H32Z', G)}${o('M22 24H26V46H22Z', T)}</g>`,
+      l5: () => o('M6 14L24 19L42 14V39L24 44L6 39Z', P) + l('M24 19V44', K, 1.8) + l('M11 24L19 26M11 29L19 31M29 26L37 24M29 31L37 29', S, 1.6) + l('M20 13V4L30 2V11', K, 2.2) + c(17.500, 13, 3, K, 1) + c(27.500, 11, 3, K, 1),
+      l6: () => c(24, 25, 19, P) + c(24, 25, 13.500, R, 1.8) + c(24, 25, 8, P, 1.8) + c(24, 25, 3.200, R, 1.5) + [[13, 9, 23, 23, B], [40, 12, 27, 23, V], [41, 38, 27, 28, G], [9, 39, 21, 28, '#d77aa4']].map(q => l(`M${q[0]} ${q[1]}L${q[2]} ${q[3]}`, K, 2.4) + o(`M${q[0] - 3.5} ${q[1] - 3.5}h7v7h-7z`, q[4], 1.5)).join(''),
+      l7: () => `<path d="M34 3A17 17 0 1 0 45 28A14 14 0 0 1 34 3Z" fill="#f3e3a8" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>` + o('M11 14H31V22Q30 32 23 34V39H28V44H14V39H19V34Q12 32 11 22Z', G) + l('M11 17H6Q5 26 13 28M31 17H36Q37 26 29 28', K, 2.2) + l('M17 21L20 23M25 21L22 23M17 28Q21 25 25 28', K, 1.8),
+      l8: () => o('M2 44L17 17L23 26L31 9L46 44Z', '#7f8b98') + o('M17 17L12.500 25L17 23L20 27L22.500 25.500ZM31 9L25.500 21L30 19L33 23L36.500 21Z', '#fff', 1.6) + l('M31 9V1', K, 2) + o('M31 1L41 3.500L31 6.500Z', R, 1.5) + l('M8 40Q15 35 19 38T29 33T31 25', G, 1.8),
+      // scenarios
+      cleanhands: () => o('M6 30H42V40Q42 44 38 44H10Q6 44 6 40Z', '#8fc3d6') + o('M9 26Q9 17 24 17Q39 17 39 26V32H9Z', '#f0c6d2') + t(24, 29, 9, '#9c5168', 'SOAP') + [[11, 11, 4.500], [21, 7, 3], [30, 11, 5.500], [40, 8, 3]].map(q => c(q[0], q[1], q[2], '#e6f4f8', 1.5)).join(''),
+      rulemaker: () => o('M9 7Q9 3 13 3H38V37H13V43Q9 43 9 39Z', P) + o('M13 37H42Q42 44 37 44H13Q9 44 9 40Q9 37 13 37Z', T) + l('M16 11H32M16 17H32M16 23H26', K, 1.6) + `<g transform="rotate(24 34 24)">${o('M31 5Q39 9 36 25L34 34L32 25Q28 12 31 5Z', '#fff', 1.6)}${l('M33.500 11L34 34', K, 1.3)}</g>` + l('M17 30H25', R, 2.4),
+      worst: () => o('M3 44V37H13V29H23V21H33V13H45V44Z', S) + l('M7 28L30 7', R, 4) + o('M23 5L35 2L32 14Z', R, 1.6) + t(8, 43, 8, K, '6') + t(39, 24, 10, K, '1'),
+      enemy: () => o('M8 4H40V45H8Z', '#e3cc98') + t(24, 13, 7, R, 'WANTED') + o('M14 16H34V35H14Z', P, 1.6) + o('M17 35Q17 29 24 29Q31 29 31 35Z', D, 1.5) + c(24, 24, 4.800, '#e0ac82', 1.6) + o('M18 20H30L27.500 14.500H20.500Z', K, 1) + l('M13 40H35', K, 2.4) + c(24, 5, 1.800, R, 1.2),
+      longcon: () => `<g transform="rotate(-12 20 18)">${o('M10 3H29V30H10Z', P)}${t(14.500, 12, 9, R, 'A')}${`<path d="M19.500 23Q13 18 15.500 14Q18 12.500 19.500 15.500Q21 12.500 23.500 14Q26 18 19.500 23Z" fill="${R}"/>`}</g>` + o('M4 47Q4 27 16 24L38 21L44 47Z', D) + o('M14 24.500L39 20.500L40.500 28L15.500 31Z', P, 1.8) + c(35, 25, 1.800, G, 1.2),
+      choirboys: () => `<ellipse cx="24" cy="7" rx="13" ry="4" fill="none" stroke="${K}" stroke-width="5.500"/><ellipse cx="24" cy="7" rx="13" ry="4" fill="none" stroke="${G}" stroke-width="2.600"/>` + ball(24, 29, 15) + l('M18 27Q20 25 22 27M26 27Q28 25 30 27', K, 2) + l('M20 34Q24 37 28 34', K, 1.8),
+      vendetta: () => o('M4 12H18L21 16H44V43H4Z', T) + o('M9 8H34V36H9Z', P, 1.6) + l('M13 13H29M13 18H25', K, 1.5) + o('M4 21H44V43H4Z', '#cfa25c') + `<g transform="rotate(-9 24 32)">${o('M10 27H38V38H10Z', 'none', 2)}<path d="M10 27H38V38H10Z" fill="${P}" stroke="${R}" stroke-width="2"/>${t(24, 35.500, 7.500, R, 'GRUDGE')}</g>` + c(39, 9, 4, R, 1.6) + l('M39 13V19', K, 1.6),
+      inherited: () => o('M5 23H43V45H5Z', '#c79a5b') + o('M5 23L11 16H37L43 23Z', '#a97d44') + o('M13 21L16 6L25 8L22 21Z', P, 1.6) + bat(31, 25, 16) + o('M5 23H43V45H5Z', '#c79a5b') + o('M12 28H36V40H12Z', '#1f3a2b', 1.6) + t(24, 38, 11, '#f7f2df', '4-11'),
+      // coaches
+      ray: () => bust('#e0ac82', R, eyes + o('M12 15Q12 4 24 4Q36 4 36 15L40 17Q30 13 12 15Z', R) + o('M16 26Q20 22 24 25Q28 22 32 26Q28 28 24 27Q20 28 16 26Z', '#d8d2c4', 1.4) + l('M18 34L24 42L30 34', K, 1.5) + c(24, 43, 2.600, S, 1.4)),
+      exump: () => bust('#c68b5f', '#26314a', eyes + o('M12 14Q12 3 24 3Q36 3 36 14Q24 10 12 14Z', D) + l('M14 9Q24 5 34 9M17 4V12M24 3V11M31 4V12', S, 1.8) + l('M20 26H28', K, 2) + o('M9 40H17V45H9Z', P, 1.3)),
+      nerd: () => bust('#9c6b43', '#e8eef0', o('M13 18Q11 4 24 4Q37 4 35 18Q32 10 24 11Q16 10 13 18Z', '#231a14') + c(24, 3.500, 3.600, '#231a14', 1.4) + c(19, 20, 4.200, '#dff0f6', 1.7) + c(29, 20, 4.200, '#dff0f6', 1.7) + l('M23.200 20H24.800', K, 1.6) + `<circle cx="19" cy="20" r="1.300" fill="${K}"/><circle cx="29" cy="20" r="1.300" fill="${K}"/>` + l('M21 27.500Q24 29 27 27.500', K, 1.6) + l('M34 39V45', B, 2.4)),
+      mascot: () => o('M5 47Q4 36 14 33H34Q44 36 43 47Z', '#6b4527') + c(12, 10, 5, '#6b4527') + c(36, 10, 5, '#6b4527') + o('M8 22Q8 7 24 7Q40 7 40 22Q40 36 24 36Q8 36 8 22Z', '#7d5230') + o('M11 15Q12 3 24 3Q36 3 37 15Q24 11 11 15Z', R) + t(24, 12, 8, P, 'D') + c(18, 21, 3.800, '#fff', 1.6) + c(30, 21, 3.800, '#fff', 1.6) + `<circle cx="18.800" cy="21.500" r="1.600" fill="${K}"/><circle cx="29.200" cy="21.500" r="1.600" fill="${K}"/>` + o('M15 28Q24 35 33 28Q24 30 15 28Z', '#fff', 1.5),
+      knuckles: () => bust('#f1c9a5', '#5b6470', eyes + o('M14 15Q13 6 24 6Q35 6 34 15Q30 10 24 11Q18 10 14 15Z', '#8a5a2b') + l('M17 17L22 18M31 17L26 18', K, 2) + o('M22.500 20L27 22L25 25.500H21.500Z', '#e5a67f', 1.4) + l('M19 29H29', K, 2) + `<g transform="rotate(-24 31 25)">${o('M27.500 23.500H34.500V26.500H27.500Z', '#f3dfb8', 1.2)}</g>` + o('M4 37Q4 32 9 32Q14 32 14 37V44H4Z', R, 1.8))
+    };
+    return A[id] ? `<svg class="act-art play-art" viewBox="0 0 48 48" width="${size || 44}" height="${size || 44}" aria-hidden="true">${A[id]()}</svg>` : id === 'villain' ? ART.archArt('villain', size) : '';
+  };
+
+  // How it works, in three panels: write the rule, he loses it, you score (v23)
+  ART.howPanel = n => {
+    const K = '#1f1b16', R = '#b8241b', G = '#e3ae2a';
+    const body = [
+      () => `<rect width="150" height="100" fill="#e9dcc0"/><path d="M0 74H150V100H0Z" fill="#a9794a"/><path d="M0 74H150" stroke="${K}" stroke-width="2"/><g transform="translate(34 14) rotate(-5 40 34)"><rect x="4" y="5" width="82" height="68" fill="#000" opacity=".2"/><rect width="82" height="68" fill="#fffaf0" stroke="${K}" stroke-width="2.600"/><rect width="13" height="68" fill="#2f62a8" stroke="${K}" stroke-width="2.200"/>${[12, 26, 40, 54].map(y => `<circle cx="6.500" cy="${y}" r="1.800" fill="#fffaf0"/>`).join('')}<path d="M21 17H70M21 30H66" stroke="${K}" stroke-width="2.400"/><path d="M21 43H52" stroke="${R}" stroke-width="3"/><path d="M21 54H40" stroke="#bcae90" stroke-width="2"/></g><g transform="translate(88 54) rotate(38)"><path d="M-3 0 L0 9 L3 0 V-46 H-3Z" fill="${G}" stroke="${K}" stroke-width="2" stroke-linejoin="round"/><path d="M-3 0 L0 9 L3 0Z" fill="#f3dfb8" stroke="${K}" stroke-width="1.600"/><rect x="-3" y="-52" width="6" height="7" fill="#e79aa4" stroke="${K}" stroke-width="1.600"/></g>`,
+      () => `<rect width="150" height="100" fill="#c93a2d"/>${Array.from({ length: 14 }, (_, i) => { const a = i * Math.PI / 7; return `<path d="M75 56 L${(75 + Math.cos(a) * 130).toFixed(0)} ${(56 + Math.sin(a) * 130).toFixed(0)} L${(75 + Math.cos(a + .22) * 130).toFixed(0)} ${(56 + Math.sin(a + .22) * 130).toFixed(0)}Z" fill="#e2664f"/>`; }).join('')}<path d="M28 104 Q30 78 56 74 H94 Q120 78 122 104Z" fill="#7f8b98" stroke="${K}" stroke-width="2.800"/>${UW.FX.playerFace({ id: 'howto7', name: 'x', arch: 'hothead', mood: 5, age: 27 }, 74, '#23508e').replace('<svg ', '<svg x="38" y="10" ')}${[-1, 1].map(d => `<path d="M${75 + d * 40} 44 q${d * 12} -10 ${d * 8} -20 q${d * 16} -2 ${d * 14} 12 q${d * 12} 4 ${d * 2} 14 q${-d * 6} 8 ${-d * 24} -6Z" fill="#fff" stroke="${K}" stroke-width="2.200" stroke-linejoin="round"/>`).join('')}`,
+      () => `<rect width="150" height="100" fill="#8fc0da"/><path d="M0 60H150V100H0Z" fill="#5f9d5c"/><path d="M0 60H150" stroke="${K}" stroke-width="2"/><g transform="translate(14 10)"><rect width="76" height="42" fill="#0f2419" stroke="${K}" stroke-width="2.800"/><g font-family="IBM Plex Sans Condensed, sans-serif" font-weight="800" font-size="14" fill="#f7f2df"><text x="8" y="18">THEM</text><text x="66" y="18" text-anchor="end">0</text><text x="8" y="35" fill="#ffd36b">YOU</text><text x="66" y="35" text-anchor="end" fill="#ffd36b">1</text></g><path d="M14 42V52M62 42V52" stroke="${K}" stroke-width="4"/></g><path d="M56 100 L75 74 H112 L131 100Z" fill="#c1946a"/><path d="M84 78H104V85L94 92L84 85Z" fill="#fff" stroke="${K}" stroke-width="2.200" stroke-linejoin="round"/><path d="M92 72 Q104 44 126 30" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/><circle cx="130" cy="25" r="9" fill="#fff" stroke="${K}" stroke-width="2.200"/><path d="M125.500 19 q4.500 6 0 12 M134.500 19 q-4.500 6 0 12" fill="none" stroke="${R}" stroke-width="1.500"/>`
+    ][n];
+    return `<svg class="howpanel" viewBox="0 0 150 100" aria-hidden="true">${body()}</svg>`;
+  };
+
+  // The same kind of front page never prints the same picture twice in a row: the nth one is cropped its own way (v23)
+  const CROP = ['0 0 240 150', '46 28 176 110', '10 34 158 99', '84 20 150 94'];
+  ART.photoCrop = (kind, n) => ART.newsPhoto(kind).replace('viewBox="0 0 240 150"', `viewBox="${CROP[(n || 0) % 4]}"`);
 
   // The nine where they actually stand: faces on a diamond, for the side of the Game Plan (v22).
   ART.alignment = S => {

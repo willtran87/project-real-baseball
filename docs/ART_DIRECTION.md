@@ -133,6 +133,13 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **Player types** (`ART.archArt`) follow the same rules as `ART.actionArt`: one 48 × 48 object, ink outline, flat color. They also run at 20 px in the batting order, so keep the outline simple. A new player type needs one.
 - **The team photo** (`ART.teamPhoto`) and the fielding diagram (`ART.alignment`) use `UW.FX.playerFace`, so a player looks the same everywhere.
 
+## Ways to play, and tables that fit (v23)
+
+- **Every choice on the title screen has a picture** (`ART.playArt`): team styles, modes, coaches, ladder rungs and scenarios. Same rules as `ART.actionArt`. A new scenario, rung or coach needs one, keyed by its id. Coaches also show as plain silhouettes until they are earned, so give each a distinct outline.
+- **How it works** (`ART.howPanel`) is three comic panels, 150 × 100: write the rule, he loses it, you score.
+- **Wide tables sit in a `.fit` wrapper** and fold by the width of their card, not the window (`@container` rules in css/style.css). Give each number cell a `data-l` label, because the header row disappears when the table folds.
+- **Text on the notebook cover** is light on dark in every mode, high contrast included.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).
