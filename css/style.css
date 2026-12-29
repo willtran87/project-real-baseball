@@ -1079,13 +1079,20 @@ body.paper-stained #app { background: var(--grain), radial-gradient(circle at 78
 /* High contrast: for low vision. Plain surfaces, black ink, strong edges, no texture */
 body.hc { --paper: #ffffff; --paper-2: #f0f0f0; --card: #ffffff; --news: #ffffff; --line: transparent; --margin: transparent; --ink: #000000; --ink-2: #1a1a1a; --ink-3: #333333; --edge: #000000; --red: #a00000; --blue: #003c96; --green: #005a1e; --gold: #6b4e00; --hi: #ffe94d; --grain: none; }
 body.hc #app { background: #fff; box-shadow: none; outline: 3px solid #000; }
-body.hc #app::before, body.hc #app::after, body.hc .sketchy { display: none; }
+body.hc #app::before, body.hc #app::after { display: none; }
+body.hc .sketchy { filter: none; } /* the pictures stay: they are already black on white */
 body.hc .card, body.hc .rule, body.hc .node, body.hc .action, body.hc .printout, body.hc .tile { border: 2px solid #000; box-shadow: none; background: #fff; color: #000; }
 body.hc .muted, body.hc .small.muted { color: #1a1a1a; }
 body.hc button { border-width: 2px; }
 body.hc button.ghost { color: #000; border-color: #000; }
 body.hc .chip { border: 1.5px solid #000; color: #000; background: #fff; }
 body.hc .pen { color: #a00000; }
+/* dark objects keep light writing */
+body.hc .title-moment .pen, body.hc .title-moment button.ghost { color: #fff; }
+body.hc .title-moment button { border-color: #fff; }
+body.hc .trophycase { background: #1a0f08; border-color: #000; }
+body.hc .trophycase .plaque, body.hc .trophycase .plaque .small, body.hc .trophycase .pl-name { color: #fff; opacity: 1; }
+body.hc .trophycase .plaque .pen { color: #ffd36b; }
 body.hc .modal { background: #fff; color: #000; border: 3px solid #000; }
 body.hc .modal.news { background: #fff; }
 body.hc .clips li .d, body.hc .book .entry .d { color: #1a1a1a; }

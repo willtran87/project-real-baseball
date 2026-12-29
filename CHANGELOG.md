@@ -21,6 +21,7 @@ No rules, balance or save changes.
 | **Dugout, blimp, tarp, mascots** | CAM 5 shows a furnished dugout behind a padded rail. The blimp looks down on the whole park and the town around it. In a rain delay the field clears and the crew rolls the tarp out over the infield. The eight mascots are proper costumes (the Pilgrims' is now a turkey in a buckle hat, the Senators' an owl in a powdered wig). |
 | **Endings** | A new parade, a new cleared-out office and a new trophy. The trophy screen now fills the window: a style rule had squeezed it into the page, with its buttons hidden behind the parade. The termination notice no longer lands on the word FIRED, and the line under the headline shows at night. |
 | **Windows** | Exhibition shows the matchup, settings line up in even cards, stat headers sit over their numbers, and the empty Hall of GMs and League notices have something to look at. |
+| **High contrast** | Newspaper pictures show again (the mode was hiding them and leaving empty frames), and the trophy screen and trophy case have light writing on their dark backgrounds. |
 | **Small things** | Settings switches keep their shape on phones, "RUNNERS-UP." fits a phone screen, neighboring buttons have a gap. Even-height figures in headlines, postgame scores that never split across lines, and a season title card that waits for the morning paper. |
 
 ## v18: from the second review
