@@ -404,35 +404,58 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const SKIN = ['#f1c9a5', '#e0ac82', '#c68b5f', '#9c6b43', '#6e4a2f'];
+  const CREASE = ['#b9805a', '#a9704a', '#8a5633', '#6a4426', '#452c1a']; // each skin tone's own darker shade, for noses, ears and lines
   const HAIR = ['#2b1d12', '#5a3a1e', '#a0662e', '#d8b26a', '#1a1a1a', '#7a7a7a'];
+  const HAIR_DARK = ['#1a1a1a', '#2b1d12', '#231a14', '#3a2618', '#1a1a1a', '#6e6a66'];
+  // A head and a real cap (crown, seams, patch, brim), front on. Everything follows the jaw width j,
+  // so the cap, hair, beard and shading always fit the head they are on. Same person, same face.
   FX.playerFace = (p, size, cap) => {
-    size = size || 30;
-    const h = hash(p.id || p.name || 'x');
-    const skin = SKIN[h % SKIN.length], hair = HAIR[(h >>> 3) % HAIR.length];
-    const mood = p.mood === undefined ? 60 : p.mood;
-    const mouth = mood >= 65 ? 'M38 70 Q50 80 62 70' : mood >= 35 ? 'M40 72 L60 72' : 'M38 76 Q50 66 62 76';
-    const brow = mood < 35 ? 'M32 44 L44 48 M68 44 L56 48' : 'M32 46 L44 45 M56 45 L68 46';
-    const a = p.arch;
-    const jaw = [30, 28, 32, 27][(h >>> 5) % 4], nose = (h >>> 7) % 3, facial = (h >>> 9) % 5, eyeblack = (h >>> 11) % 4 === 0;
-    const variety =
-      (nose === 0 ? '<path d="M50 56 q-3 7 2 9" stroke="#23201b" stroke-width="2" fill="none"/>' : nose === 1 ? '<path d="M48 58 h5" stroke="#23201b" stroke-width="2"/>' : '<circle cx="50" cy="61" r="2.5" fill="none" stroke="#23201b" stroke-width="1.6"/>') +
-      (facial === 1 ? `<path d="M30 66 Q50 92 70 66" stroke="${hair}" stroke-width="5" fill="none" stroke-dasharray="1.5 2.5"/>` : facial === 2 ? `<path d="M44 82 q6 5 12 0" stroke="${hair}" stroke-width="5" fill="none"/>` : '') +
-      (eyeblack ? '<rect x="34" y="59" width="11" height="3" fill="#23201b"/><rect x="55" y="59" width="11" height="3" fill="#23201b"/>' : '');
-    const extras = variety +
-      (a === 'showboat' || a === 'diva' ? '<rect x="30" y="49" width="40" height="9" rx="4" fill="#111"/>' : '') +
-      (a === 'villain' ? '<path d="M36 66 Q50 60 64 66 Q58 70 50 67 Q42 70 36 66Z" fill="' + hair + '"/>' : '') +
-      (a === 'veteran' ? '<path d="M34 64 Q50 92 66 64 Q62 80 50 82 Q38 80 34 64Z" fill="#9a9a9a" opacity=".85"/>' : '') +
-      (a === 'hothead' ? '<path d="M24 36 l4 -6 M76 36 l-4 -6" stroke="#c2281d" stroke-width="3"/>' : '') +
-      (a === 'iceman' ? '<circle cx="80" cy="30" r="4" fill="#9ad0f5"/><circle cx="22" cy="40" r="3" fill="#9ad0f5"/>' : '');
+    size = size || 30; cap = cap || '#c2281d';
+    const INK = '#23201b', key = String(p.id || p.name || 'x'), h = hash(key), v = hash(key + '/v3'), a = p.arch;
+    const sk = h % SKIN.length, skin = SKIN[sk], crease = CREASE[sk];
+    const old = (p.age || 0) >= 32 || a === 'veteran';
+    const hair = a === 'veteran' || (old && v % 3 === 0) ? '#9a958c' : (sk >= 3 ? HAIR_DARK : HAIR)[(h >>> 3) % 6];
+    const j = [30, 28, 31, 27][(h >>> 5) % 4], L = 50 - j, R = 50 + j, chin = [.62, .72, .54][(v >>> 14) % 3];
+    const mood = p.mood === undefined ? 60 : p.mood, style = v % 5, beard = a === 'villain' ? 2 : a === 'veteran' ? 3 : (v >>> 4) % 8;
+    const shades = a === 'showboat' || a === 'diva', angry = mood < 35 || a === 'hothead';
+    const back = style === 1 ? `<path d="M${L - 1} 46 C${L - 8} 70 ${L - 6} 90 ${L + 7} 95 H${R - 7} C${R + 6} 90 ${R + 8} 70 ${R + 1} 46Z" fill="${hair}" stroke="${INK}" stroke-width="2"/>`
+      : style === 2 ? `<path d="M${L - 1} 44 C${L - 10} 66 ${L - 11} 88 ${L - 4} 98 H${R + 4} C${R + 11} 88 ${R + 10} 66 ${R + 1} 44Z" fill="${hair}" stroke="${INK}" stroke-width="2"/>`
+        : style === 4 ? [[-3, 48, 7], [-5, 58, 6.5], [-1, 66, 5]].map(([dx, y, r]) => `<circle cx="${L + dx}" cy="${y}" r="${r}" fill="${hair}"/><circle cx="${R - dx}" cy="${y}" r="${r}" fill="${hair}"/>`).join('') : '';
+    const ear = x => `<ellipse cx="${x}" cy="62" rx="5" ry="7.5" fill="${skin}" stroke="${INK}" stroke-width="2"/><path d="M${x} 58 q${x < 50 ? -2 : 2} 4 0 7" stroke="${crease}" stroke-width="1.5" fill="none"/>`;
+    const jawline = `C${L} 78 ${50 - j * chin} 92 50 92 C${50 + j * chin} 92 ${R} 78 ${R}`;
+    const beardPath = `M${L} 60 ${jawline} 60 Q${R - 4} 72 61 72 Q50 68 39 72 Q${L + 4} 72 ${L} 60Z`;
+    const facial = beard === 1 ? `<path d="M42 84 Q50 80.500 58 84 Q57 93 50 93 Q43 93 42 84Z" fill="${hair}"/>`
+      : beard === 2 ? `<path d="M37 ${a === 'villain' ? 73 : 80} Q40 72 50 73 Q60 72 63 ${a === 'villain' ? 73 : 80} Q57 78 50 76.500 Q43 78 37 ${a === 'villain' ? 73 : 80}Z" fill="${hair}" stroke="${hair}" stroke-width="1.5" stroke-linejoin="round"/>`
+        : beard === 3 ? `<path d="${beardPath}" fill="${hair}"/><path d="M41 78 Q50 74.500 59 78 Q50 85 41 78Z" fill="${skin}"/>`
+          : beard === 4 ? `<path d="${beardPath}" fill="${hair}" opacity=".3"/>`
+            : beard === 5 ? `<rect x="47" y="84" width="6" height="5" rx="2" fill="${hair}"/>` : '';
+    const nose = ['M50.500 61 q-5 8 1 9.500', 'M45.500 69 q4.500 3.500 9 0', 'M49.500 61 q6 7 -1 9.500'][(h >>> 7) % 3];
+    const mouth = mood >= 65 ? 'M41 78 Q50 85 59 78' : mood >= 35 ? 'M42 79 H58' : 'M41 81 Q50 75 59 81';
+    const brow = angry ? 'M32 52 L45 56 M68 52 L55 56' : a === 'iceman' ? 'M33 55 H45 M55 55 H67' : 'M33 55 Q39 51.500 45 54 M55 54 Q61 51.500 67 55';
+    const eyes = shades
+      ? `<path d="M${L + 1} 56 L31 57 M${R - 1} 56 L69 57" stroke="#15130f" stroke-width="2.5"/><path d="M30 55 H48 Q48 66 39 66 Q30 66 30 55Z M52 55 H70 Q70 66 61 66 Q52 66 52 55Z M47 56.500 H53" fill="#15130f" stroke="#15130f" stroke-width="1.5"/><path d="M34 58 l4 0 M56 58 l4 0" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>`
+      : `<circle cx="39" cy="61" r="3.100" fill="${INK}"/><circle cx="61" cy="61" r="3.100" fill="${INK}"/><path d="${brow}" stroke="${beard === 3 && old ? hair : INK}" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+        (a === 'iceman' ? `<path d="M34.500 58.500 h9 M56.500 58.500 h9" stroke="${INK}" stroke-width="2.200" stroke-linecap="round"/>` : '');
+    const marks = ((h >>> 11) % 4 === 0 && !shades ? `<path d="M34 68 h9 M57 68 h9" stroke="${INK}" stroke-width="3" stroke-linecap="round" opacity=".85"/>` : '') +
+      (old ? `<path d="M33 66 q5 3 10 1 M67 66 q-5 3 -10 1 M37 73 q-2 3 0 6 M63 73 q2 3 0 6" stroke="${crease}" stroke-width="1.500" fill="none" stroke-linecap="round"/>` : '') +
+      (a === 'hothead' ? `<ellipse cx="36" cy="70" rx="6" ry="4" fill="#c2281d" opacity=".3"/><ellipse cx="64" cy="70" rx="6" ry="4" fill="#c2281d" opacity=".3"/>` : '') +
+      ((v >>> 8) % 6 === 0 && beard !== 3 ? `<path d="M65 70 q7 4 3 11" stroke="${crease}" stroke-width="2" fill="none" stroke-linecap="round"/>` : '') +
+      ((v >>> 11) % 5 === 0 && sk < 2 ? `<g fill="${crease}" opacity=".75">${[[33, 68], [37, 70], [35, 72.5], [67, 68], [63, 70], [65, 72.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.100"/>`).join('')}</g>` : '');
     return `<svg class="pface" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
-      <ellipse cx="50" cy="57" rx="${jaw}" ry="30" fill="${skin}" stroke="#23201b" stroke-width="2.5"/>
-      <path d="M20 44 Q50 8 80 44 L80 38 Q50 14 20 38Z" fill="${cap || '#c2281d'}" stroke="#23201b" stroke-width="2"/>
-      <path d="M18 44 h30" stroke="${cap || '#c2281d'}" stroke-width="5" stroke-linecap="round"/>
-      <path d="M22 46 q2 10 6 14 M78 46 q-2 10 -6 14" stroke="${hair}" stroke-width="5" fill="none"/>
-      <path d="${brow}" stroke="#23201b" stroke-width="3" stroke-linecap="round"/>
-      ${a === 'showboat' || a === 'diva' ? '' : '<circle cx="40" cy="54" r="3.2" fill="#23201b"/><circle cx="60" cy="54" r="3.2" fill="#23201b"/>'}
-      <path d="${mouth}" stroke="#23201b" stroke-width="3" fill="none" stroke-linecap="round"/>
-      ${extras}
+      ${back}${ear(L)}${ear(R)}
+      <path d="M${L} 52 ${jawline} 52 Q50 26 ${L} 52Z" fill="${skin}" stroke="${INK}" stroke-width="2.500"/>
+      <path d="M${R - 1.2} 54 C${R - 1} 78 ${50 + j * chin - 1} 90.800 50 90.800 C${50 + j * .5} 84 ${50 + j * .62} 70 ${50 + j * .66} 54Z" fill="#3a1500" opacity=".13"/>
+      <path d="M${L + 1} 46 V65 Q${L + 5} 62 ${L + 5.5} 50Z M${R - 1} 46 V65 Q${R - 5} 62 ${R - 5.5} 50Z" fill="${hair}"/>
+      ${facial}${marks}<path d="${nose}" stroke="${crease}" stroke-width="2.300" fill="none" stroke-linecap="round"/>
+      <path d="${mouth}" stroke="${INK}" stroke-width="2.800" fill="none" stroke-linecap="round"/>
+      <path d="M${L + 1} 50 Q50 38 ${R - 1} 50 V54.500 Q50 44 ${L + 1} 54.500Z" fill="#1d0d00" opacity=".2"/>
+      ${eyes}
+      <path d="M${L - 3} 47 C${L - 4} 19 34 9 50 9 C66 9 ${R + 4} 19 ${R + 3} 47 Q50 32 ${L - 3} 47Z" fill="${cap}" stroke="${INK}" stroke-width="2.500" stroke-linejoin="round"/>
+      <path d="M50 10 V36 M${50 - j * .55} 14.500 Q${50 - j * .78} 26 ${50 - j * .74} 39 M${50 + j * .55} 14.500 Q${50 + j * .78} 26 ${50 + j * .74} 39" stroke="#000" stroke-width="1.300" fill="none" opacity=".28"/>
+      <path d="M${R + 1.6} 45 C${R + 2} 22 66 10.500 54 10.300 C64 16 ${50 + j * .8} 28 ${50 + j * .82} 40.500Z" fill="#000" opacity=".16"/>
+      <circle cx="50" cy="26.500" r="6.500" fill="#f4ead2"/><path d="M50 22.500 l4 4 l-4 4 l-4 -4Z" fill="${cap}"/><ellipse cx="50" cy="9" rx="3.200" ry="2" fill="${cap}" stroke="${INK}" stroke-width="1.600"/>
+      <path d="M${L - 5} 48 Q50 30.500 ${R + 5} 48 Q${R + 7} 54 ${R + 1} 53.500 Q50 41 ${L - 1} 53.500 Q${L - 7} 54 ${L - 5} 48Z" fill="${cap}" stroke="${INK}" stroke-width="2.300" stroke-linejoin="round"/>
+      <path d="M${L - 4} 49.500 Q50 33.500 ${R + 4} 49.500 Q${R + 5} 53 ${R + 1} 52.500 Q50 40 ${L - 1} 52.500 Q${L - 5} 53 ${L - 4} 49.500Z" fill="#000" opacity=".26"/>
     </svg>`;
   };
   FX.logo = (t, size) => {

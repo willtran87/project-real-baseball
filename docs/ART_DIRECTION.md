@@ -39,7 +39,8 @@ Type scale: 11 · 12.5 · 14.5 · 17 · 22 · 30 · 48 · 92 px.
 - **Stamps** (BANNED, CHASED!, CLOSED) are the only elements allowed to be loud, and they animate in once.
 - **Illustrations are two-tone halftone** (ink plus paper), never full color. Team colors appear only in crests, uniforms and scoreboard accents.
 - **Motion** has a physical cause: things slam, slide, flip or turn like paper. Everything has a reduced-motion fallback (fade, or nothing).
-- **Night mode** is a stadium at night, not inverted paper: chalkboard surfaces, light ink, and the field glows.
+- **Night mode** is a stadium at night, not inverted paper: chalkboard surfaces, light ink, and the field glows. Paper that has to stay paper (newsprint, printouts) keeps its day inks but dims to lamplight; the research board becomes a dark drafting sheet.
+- **The sketch filter** (`.sketchy`) is only for newspaper pictures. On hard-edged art the wobble tears the outlines.
 
 ## Motion tokens
 
@@ -90,6 +91,7 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 ## Characters and cameras (v11)
 
 - **Players** are built from jointed limbs with consistent proportions: thigh 14, shin 13, upper arm 12, forearm 11 (scene units). Light comes from the sun at upper right (one shadow down-left, shading on the right of the torso) or from two light towers at night (two shadows, a warm rim light).
+- **Newspaper photos** put every person on one jointed figure (`pl` and `POSE` in `js/art2.js`): add a pose there rather than drawing a new body. Halftone fills need paper underneath, or they turn to mud on a dark background.
 - **Portraits** are busts on their own colored card, each with a silhouette you can read at thumbnail size: the commissioner tall and narrow with a bow tie, the owner wide in a three-piece suit, the coach in a red windbreaker, the rival in a turtleneck and shades, the beat writer in a fedora, the umpire in his chest protector.
 - **Cameras**: CAM 1 center field (default), CAM 3 high home (balls in play), the blimp (series openers), CAM 5 dugout (your bench, on big ire spikes). Cuts are hard, with a small camera label; replays hide the score bugs.
 - **Parks** have a color grade each, applied over the whole frame at 8–12% strength. Never more: the kits still have to read.
@@ -100,7 +102,10 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 
 - **Broadcast figures (since v16.1):** clean sports illustration rather than halftone: about 6½ heads tall, each part outlined in a darker shade of its own color, one soft shadow side matching the light. Never flat gray shading. The newspaper illustrations keep the two-tone halftone look.
 - **Who's on the field from CAM 1:** pitcher, catcher, umpire (masked), batter, on-deck hitter, the four infielders, two base coaches, runners, and sometimes the bullpen and the mascot. Outfielders only appear in CAM 3.
-- **Mascots** are original critters in the home team's color; they hold a sign, never speak.
+- **CAM 3's ballpark** (`highStadium` in js/broadcast.js) never moves, so it is drawn once per park, light, season and crowd size, then reused every frame. The crowd is dimmed on purpose: the players have to stand out from it.
+- **Player faces** (`UW.FX.playerFace`): everything is measured from the jaw width, so the cap, hair, beard and shading fit any head. The same player always gets the same face.
+- **Mascots** are original critters in the home team's color, drawn as plush costumes with inked outlines; they hold a sign, never speak.
+- **Still sets** (the dugout, the view from the blimp, CAM 3's park) are drawn once into an offscreen layer with `still()` or a cache like it; only what moves is drawn each frame.
 - **Type:** the condensed sans (`--f-cond`) is for numbers and labels in tight spaces (scoreboards, the tabloid, stat labels). It never sets body text.
 - **High contrast** drops texture, props and the sketch filter, and draws every edge in black. Anything new must stay legible there (`node tools/contrast.js` checks it).
 

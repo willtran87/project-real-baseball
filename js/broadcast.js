@@ -352,10 +352,12 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // Ads on the backstop wall: your sponsors at home, local businesses on the road
   const LOCAL = { pilgrims: ['GRANITE QUARRY CO.', 'PLAIN FOODS', 'TEMPERANCE HALL'], lumberjacks: ['TIMBERLINE SAWS', 'FLAPJACK HUT', 'BIG PINE LUMBER'], senators: ['CARTHAGE LAW LLP', 'THE CAPITOL CLUB', 'ORDER & SONS'], crabs: ['OLD BAY BAIT', 'DELMARVA FERRY', 'SHELL GAS'], mirage: ['OASIS CASINO', 'SUN VALLEY SPA', 'DRY HEAT HVAC'], gators: ['BAYOU AIRBOATS', 'SWAMP POP', 'GUMBO KING'], monks: ['MESA ABBEY ALE', 'QUIET TIME MATTRESS', 'VOW LAW'] };
+  const adsFor = g => {
+    const sp = g.S.sponsors || {}, up = g.S.stadium || {};
+    return g.home ? Object.keys(sp).filter(k => sp[k] && UW.SPONSORS && UW.SPONSORS[k]).map(k => UW.SPONSORS[k].name.toUpperCase()).concat(['DIRTBAG DOGS', 'PORT HOLLIS DOCKS'], up.legal ? ['LEGAL DEFENSE FUND: WE OBJECT'] : [], up.clubhouse ? ['VISITORS: NO HOT WATER'] : []) : (LOCAL[g.T.id] || ['LOCAL BUSINESS']);
+  };
   function adBand(c, g) {
-    const sp = g.S.sponsors || {};
-    const up = g.S.stadium || {};
-    const ads = g.home ? Object.keys(sp).filter(k => sp[k] && UW.SPONSORS && UW.SPONSORS[k]).map(k => UW.SPONSORS[k].name.toUpperCase()).concat(['DIRTBAG DOGS', 'PORT HOLLIS DOCKS'], up.legal ? ['LEGAL DEFENSE FUND: WE OBJECT'] : [], up.clubhouse ? ['VISITORS: NO HOT WATER'] : []) : (LOCAL[g.T.id] || ['LOCAL BUSINESS']);
+    const ads = adsFor(g);
     rect(c, 0, 138, W, 14, '#173a26');
     c.font = '700 9px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif';
     let x = 8, i = 0;
@@ -386,44 +388,156 @@ var UW = globalThis.UW = globalThis.UW || {};
     st.wasRally = !!g.rally;
     const show = t - st.mascotT < 4200;
     if (!show) return;
-    const id = g.home ? 'us' : g.T.id, col = g.home ? '#b8241b' : (g.T.color || '#555');
-    const k = Math.min(1, (t - st.mascotT) / 500), x = lerp(-40, 120, ease(isFinite(k) ? k : 1)), y = 332, bob = rm() ? 0 : Math.abs(Math.sin(secs * 6)) * 6;
-    c.save(); c.translate(x, y - bob); c.scale(1.2, 1.2);
-    ellipse(c, 0, 4 + bob / 1.2, 22, 6, 'rgba(0,0,0,.25)');
-    line(c, -8, -10, -12 + Math.sin(secs * 6) * 4, 4, '#1f1b16', 7); line(c, 8, -10, 12 - Math.sin(secs * 6) * 4, 4, '#1f1b16', 7);
-    ellipse(c, 0, -26, 17, 20, '#1f1b16'); ellipse(c, 0, -26, 15.5, 18.5, col);
-    const arm = Math.sin(secs * 7) * .9;
-    line(c, -13, -32, -28, -50 + arm * 10, '#1f1b16', 7); line(c, 13, -32, 28, -50 - arm * 10, '#1f1b16', 7);
-    // the head: each team's critter
-    const HEAD = { us: '#7a5636', crabs: '#e85a2a', gators: '#2c7a3a', monks: '#6a4ce2', lumberjacks: '#6b4a2e', pilgrims: '#f1c9a5', senators: '#f1c9a5', mirage: '#ffcf4a' }[id] || '#f1c9a5';
-    ellipse(c, 0, -62, 21, 20, '#1f1b16'); ellipse(c, 0, -62, 19.5, 18.5, HEAD);
-    if (id === 'gators') { ellipse(c, 16, -58, 16, 7, '#1f1b16'); ellipse(c, 16, -58, 14.5, 5.6, '#2c7a3a'); }
-    if (id === 'crabs') { [-1, 1].forEach(sd => { ellipse(c, sd * 34, -54 - arm * 10 * sd, 9, 7, '#1f1b16'); ellipse(c, sd * 34, -54 - arm * 10 * sd, 7.5, 5.5, '#e85a2a'); }); }
-    if (id === 'monks') { c.fillStyle = '#3a2a6a'; c.beginPath(); c.ellipse(0, -66, 22, 20, 0, Math.PI, 0); c.fill(); }
-    if (id === 'pilgrims') { rect(c, -12, -98, 24, 18, '#1f1b16'); rect(c, -17, -82, 34, 4, '#1f1b16'); rect(c, -4, -88, 8, 5, '#e3ae2a'); }
-    if (id === 'senators') { [-14, -6, 6, 14].forEach(dx => ellipse(c, dx, -76, 6, 6, '#f4f2ec')); }
-    if (id === 'mirage') { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; line(c, Math.cos(a) * 20, -62 + Math.sin(a) * 20, Math.cos(a) * 27, -62 + Math.sin(a) * 27, '#ffcf4a', 3); } rect(c, -12, -66, 24, 6, '#1f1b16'); }
-    if (id === 'lumberjacks') { ellipse(c, -13, -78, 6, 6, '#6b4a2e'); ellipse(c, 13, -78, 6, 6, '#6b4a2e'); }
-    if (id === 'us') { ellipse(c, -5, -78, 13, 6, '#b8241b'); rect(c, 2, -80, 14, 3, '#b8241b'); for (let i = 0; i < 5; i++) ellipse(c, -12 + i * 6, -50 + (i % 2) * 3, 2, 2, '#5a3a20'); }
-    if (id !== 'mirage') { ellipse(c, -6, -64, 4.5, 5, '#fff'); ellipse(c, 6, -64, 4.5, 5, '#fff'); ellipse(c, -5 + Math.sin(secs * 3), -63, 2, 2.2, '#1f1b16'); ellipse(c, 7 + Math.sin(secs * 3), -63, 2, 2.2, '#1f1b16'); }
-    c.beginPath(); c.arc(0, -54, 7, .2, Math.PI - .2); c.strokeStyle = '#1f1b16'; c.lineWidth = 2; c.stroke();
-    // the sign it holds depends on whose park this is, and how much malice is in the air
+    const id = g.home ? 'us' : g.T.id, col = g.home ? '#b8241b' : (g.T.color || '#555'), INK = '#1f1b16';
+    const k = Math.min(1, (t - st.mascotT) / 500), x = lerp(-40, 120, ease(isFinite(k) ? k : 1)), y = 332, live = !rm();
+    const beat = live ? secs * 6 : .6, bob = live ? Math.abs(Math.sin(beat)) * 6 : 0, sway = Math.sin(beat), arm = Math.sin(live ? secs * 7 : .6) * .9;
+    // a plush costume: every part is an inked shape with a soft highlight
+    const fur = { us: '#7a5636', crabs: '#e2592b', gators: '#3c8a48', monks: '#d9a77e', lumberjacks: '#7d5633', pilgrims: '#8a5a36', senators: '#a07a52', mirage: '#ffc83d' }[id] || '#d9a77e';
+    const E = (px, py, rx, ry, f, w) => { ellipse(c, px, py, rx + (w || 1.6), ry + (w || 1.6), INK); ellipse(c, px, py, rx, ry, f); };
+    const limb = (x1, y1, x2, y2, f, w) => { line(c, x1, y1, x2, y2, INK, w + 3.2); line(c, x1, y1, x2, y2, f, w); };
+    const shape = (pts, f) => { poly(c, pts, f); c.strokeStyle = INK; c.lineWidth = 1.7; c.lineJoin = 'round'; c.stroke(); };
+    const glow = (px, py, rx, ry) => ellipse(c, px, py, rx, ry, 'rgba(255,255,255,.2)');
+    const look = live ? Math.sin(secs * 3) * 1.4 : 1;
+    const eyes = (ey, gap, r) => [-1, 1].forEach(s => { E(s * gap, ey, r, r * 1.16, '#fff', 1.2); ellipse(c, s * gap + look, ey + .6, r * .52, r * .62, INK); ellipse(c, s * gap + look - r * .18, ey - r * .26, r * .2, r * .2, '#fff'); });
+    const grin = (gy, w, teeth) => { c.beginPath(); c.moveTo(-w, gy); c.quadraticCurveTo(0, gy + w * 1.3, w, gy); c.quadraticCurveTo(0, gy + w * .32, -w, gy); c.closePath(); c.fillStyle = teeth || '#5a1712'; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.7; c.lineJoin = 'round'; c.stroke(); };
+    c.save(); c.translate(x, y); c.scale(1.2, 1.2);
+    ellipse(c, 0, 5, 27, 5.5, 'rgba(0,0,0,.28)'); c.translate(0, -bob); c.rotate(live ? sway * .035 : 0);
+    // behind the body: a tail, or a turkey's fan
+    if (id === 'gators') shape([[8, -12], [28, -4], [44, -13 + sway * 3], [30, -15], [22, -22], [12, -27]], fur);
+    if (id === 'pilgrims') for (let i = 0; i < 7; i++) { const a = -Math.PI * (.1 + i * .8 / 6), fx = Math.cos(a) * 34, fy = -30 + Math.sin(a) * 34; limb(0, -28, fx, fy, i % 2 ? '#a8442a' : '#c98f3c', 11); ellipse(c, fx, fy, 3.4, 3.4, '#f1e3c0'); }
+    // legs and big shoes
+    [-1, 1].forEach(s => { const lift = Math.max(0, s * sway) * 5 * (live ? 1 : 0); limb(s * 8, -12, s * 11, -2 - lift, id === 'monks' ? '#5b4a86' : fur, 9); E(s * 14, 1 - lift, 9.5, 4.6, id === 'crabs' ? '#b83f18' : id === 'pilgrims' ? '#e3a52a' : '#2a2622'); });
+    const hand = [32, -54 - arm * 9], wave = [-31, -50 + arm * 12];
+    // the sign goes up before the arm that holds it
     const sign = g.home ? (g.malice >= 1 ? 'MALICE!' : 'GO DIRTBAGS') : (g.ireTotal >= 40 ? 'SHAME!' : `GO ${String(g.T.name).toUpperCase()}`);
-    c.font = '700 9px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; const sw = c.measureText(sign).width + 10;
-    rect(c, 26, -70 - arm * 10, sw, 14, '#f4f2ec'); c.strokeStyle = '#1f1b16'; c.lineWidth = 1; c.strokeRect(26, -70 - arm * 10, sw, 14);
-    c.fillStyle = g.home ? '#b8241b' : '#1f1b16'; c.fillText(sign, 31, -60 - arm * 10);
-    c.restore();
+    c.font = '800 11px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; const sw = c.measureText(sign).width + 14, sy = hand[1] - 58;
+    limb(hand[0], hand[1] + 6, hand[0], sy + 14, '#c9a066', 2.6);
+    c.save(); c.translate(hand[0], sy); c.rotate(live ? sway * .05 : -.03); rect(c, -9.6, -1.6, sw + 3.2, 21.2, INK); rect(c, -8, 0, sw, 18, '#f7f3e6'); rect(c, -8, 15, sw, 3, 'rgba(0,0,0,.08)'); c.fillStyle = g.home ? '#b8241b' : INK; c.fillText(sign, -1, 13); c.restore();
+    // the body in the home team's colors
+    [[-15, wave], [15, hand]].forEach(([sx, h]) => limb(sx, -34, h[0], h[1], id === 'monks' ? '#6a57a0' : col, 9));
+    E(0, -26, 18.5, 20, id === 'monks' ? '#6a57a0' : col);
+    if (id === 'monks') { line(c, -17, -21, 17, -21, '#e6d9b0', 3.4); line(c, 6, -21, 9, -9, '#e6d9b0', 2.6); }
+    else { ellipse(c, 0, -20, 11.5, 12.5, 'rgba(255,255,255,.9)'); c.fillStyle = col; c.font = '900 15px "Playfair Display", Georgia, serif'; c.textAlign = 'center'; c.fillText(g.home ? 'D' : String(g.T.name)[0], 0, -15); c.textAlign = 'left'; }
+    glow(-9, -37, 5, 5);
+    // hands: mitts, or a crab's claws
+    [wave, hand].forEach((h, i) => { if (id !== 'crabs') { E(h[0], h[1], 6.2, 5.8, id === 'pilgrims' ? '#a8442a' : fur); return; } const s = i ? 1 : -1; E(h[0], h[1], 9.5, 8, fur); shape([[h[0] - s * 1, h[1] - 3], [h[0] + s * 5, h[1] - 14], [h[0] + s * 8, h[1] - 3]], '#f7f3e6'); });
+    // the head: each team's critter
+    c.save(); c.translate(0, -62); c.rotate(live ? Math.sin(secs * 3.1) * .07 : 0);
+    if (id === 'crabs') {
+      [-1, 1].forEach(s => { limb(s * 9, -12, s * 11, -25, fur, 3.6); E(s * 11, -28, 6.4, 6.8, '#fff', 1.5); ellipse(c, s * 11 + look, -27.5, 3, 3.6, INK); ellipse(c, s * 11 + look - 1, -29, 1.2, 1.2, '#fff'); });
+      E(0, 0, 29, 16, fur); [[-17, -5, 3], [-8, -9, 2.2], [12, -8, 2.8], [20, -2, 2]].forEach(([dx, dy, r]) => ellipse(c, dx, dy, r, r * .8, '#b83f18')); glow(-13, -8, 9, 4); grin(3, 11);
+    } else if (id === 'gators') {
+      [-1, 1].forEach(s => E(s * 10, -15, 7.5, 7.5, fur)); E(0, -4, 21, 15, fur);
+      E(0, 8, 24, 11, '#4a9a55'); [-1, 1].forEach(s => ellipse(c, s * 7, 1.5, 2.2, 1.6, INK)); line(c, -21, 10, 21, 10, INK, 1.8);
+      for (let i = 0; i < 7; i++) shape([[-18 + i * 5.4, 10], [-13.6 + i * 5.4, 10], [-15.8 + i * 5.4, 15]], '#fff'); eyes(-16, 10, 5); glow(-12, 3, 6, 2.6);
+    } else if (id === 'monks') {
+      shape([[-26, 21], [-26, -4], [-18, -21], [0, -33], [18, -21], [26, -4], [26, 21], [0, 27]], '#6a57a0'); E(0, 2, 17.5, 18, '#2a2140'); ellipse(c, 0, 5, 14.5, 14.5, fur); eyes(1, 6, 4.2); grin(9, 6); glow(-15, -14, 4, 9);
+    } else if (id === 'mirage') {
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + (live ? secs * .5 : 0); shape([[Math.cos(a - .17) * 20, Math.sin(a - .17) * 20], [Math.cos(a) * 33, Math.sin(a) * 33], [Math.cos(a + .17) * 20, Math.sin(a + .17) * 20]], i % 2 ? '#ff9d2e' : '#ffd75e'); }
+      E(0, 0, 21, 21, fur); glow(-8, -11, 7, 5); poly(c, [[-18, -7], [18, -7], [16, 3], [4, 4], [1, -2], [-1, -2], [-4, 4], [-16, 3]], INK); line(c, -13, -3.5, -8, -4.5, 'rgba(255,255,255,.7)', 1.8); line(c, 6, -3.5, 11, -4.5, 'rgba(255,255,255,.7)', 1.8); grin(8, 9, '#fff');
+    } else if (id === 'lumberjacks') {
+      [-1, 1].forEach(s => { E(s * 17, -15, 7, 7, fur); ellipse(c, s * 17, -14, 3.8, 3.8, '#c99a6b'); }); E(0, 0, 23, 20, fur); glow(-10, -9, 7, 5);
+      shape([[-19, -12], [-15, -25], [0, -30], [15, -25], [19, -12]], col); limb(-18, -12, 18, -12, '#f4f2ec', 4.5); E(0, -31, 4.2, 4.2, '#f4f2ec'); // a wool cap
+      E(0, 8, 11.5, 8.5, '#d9b48a'); ellipse(c, 0, 4, 4.2, 3, INK); eyes(-3, 9, 4.2); grin(9.5, 5);
+    } else if (id === 'pilgrims') {
+      E(0, 0, 19, 20, fur); glow(-8, -8, 5, 6); eyes(-3, 8, 5.2); shape([[-6, 4], [6, 4], [0, 14]], '#f0b23a'); E(6, 14, 3.2, 6.5, '#c8322a', 1.3); // beak and wattle
+      rect(c, -15, -38, 30, 22, INK); rect(c, -24, -18, 48, 5.5, INK); rect(c, -15, -24, 30, 6, '#f4f2ec'); rect(c, -5.5, -26.5, 11, 10.5, '#e3ae2a'); rect(c, -2.5, -23.5, 5, 4.5, INK);
+    } else if (id === 'senators') {
+      E(0, 0, 21, 21, fur); [-1, 1].forEach(s => ellipse(c, s * 8.5, 0, 10, 11, '#ead9b8')); eyes(-1, 8.5, 5.8); shape([[-4, 5], [4, 5], [0, 13]], '#e3a52a'); // an owl in a powdered wig
+      [-1, 1].forEach(s => { E(s * 22, -3, 6, 5, '#f7f5ee'); E(s * 23, 7, 6, 5, '#f7f5ee'); }); [[-15, -15, 8], [15, -15, 8], [-6, -20, 8.5], [6, -20, 8.5]].forEach(([dx, dy, r]) => E(dx, dy, r, r * .8, '#f7f5ee')); ellipse(c, 0, -15, 13, 5, '#f7f5ee'); line(c, -4, -22, 3, -23, '#c9c3b4', 1.5);
+    } else {
+      // ours: a ball of infield dirt that learned to walk
+      const clod = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = 21.5 + Math.sin(i * 2.3) * 1.3 + (i % 3 ? 0 : 2); clod.push([Math.cos(a) * r * 1.08, Math.sin(a) * r]); }
+      shape(clod, fur); [[-14, 8, 3.4, 2.4], [13, 11, 2.8, 2], [16, -2, 2.2, 1.8], [-17, -3, 2, 2], [3, 17, 3, 1.6]].forEach(([dx, dy, a, b]) => ellipse(c, dx, dy, a, b, '#5a3c22')); [[-8, 14, 1.6], [9, 4, 1.2], [-13, 1, 1.2]].forEach(([dx, dy, r]) => ellipse(c, dx, dy, r, r, '#a97f55')); glow(-11, -4, 5, 4);
+      eyes(-1, 8, 5.6); line(c, -14, -8.5, -4, -5.5, INK, 2.4); line(c, 14, -8.5, 4, -5.5, INK, 2.4); grin(8, 10); rect(c, -3, 9.5, 4, 3.6, '#fff');
+      shape([[-20, -10], [-18, -22], [-7, -29], [7, -29], [18, -22], [20, -10]], '#b8241b'); shape([[-4, -13], [20, -12], [32, -8], [31, -5], [4, -7.5], [-4, -8]], '#8e1a13'); c.fillStyle = '#f4f2ec'; c.font = '900 12px "Playfair Display", Georgia, serif'; c.textAlign = 'center'; c.fillText('D', -2, -15.5); c.textAlign = 'left'; ellipse(c, 0, -29, 2.4, 1.6, '#8e1a13');
+    }
+    c.restore(); c.restore();
   }
-  // CAM 3: each park's outfield wall (height, color, ivy, ads) and its foul poles
-  const WALLS = { home: ['#1d4a2c', 20, false], pilgrims: ['#2f5a3a', 12, true], lumberjacks: ['#5a3a20', 10, false], senators: ['#cfc6b2', 8, false], crabs: ['#1f4f5a', 10, false], mirage: ['#7a3a52', 16, false], gators: ['#2c4a2a', 10, true], monks: ['#3a3050', 12, false] };
-  function parkWall(c, g) {
-    const [col, h, ivy] = WALLS[g.home ? 'home' : g.T.id] || WALLS.home;
-    c.strokeStyle = '#1f1b16'; c.lineWidth = h + 3; c.beginPath(); c.moveTo(-60, 150); c.quadraticCurveTo(480, 40, 1020, 150); c.stroke();
-    c.strokeStyle = col; c.lineWidth = h; c.beginPath(); c.moveTo(-60, 150); c.quadraticCurveTo(480, 40, 1020, 150); c.stroke();
-    const pt = q => { const a = 1 - q; return [a * a * -60 + 2 * a * q * 480 + q * q * 1020, a * a * 150 + 2 * a * q * 40 + q * q * 150]; };
-    if (ivy) for (let i = 0; i < 160; i++) { const p = pt(i / 160); ellipse(c, p[0], p[1] + ((i * 7) % 5) - 2, 3, 2.4, i % 3 ? '#3f7d3a' : '#2f6a2c'); }
-    else for (let i = 1; i < 6; i++) { const p = pt(i / 6); rect(c, p[0] - 20, p[1] - h / 2 + 1, 40, Math.max(4, h - 2), i % 2 ? '#f4f2ec' : '#e3ae2a'); }
-    [[-2, 140], [962, 140]].forEach(([x, y]) => { line(c, x + 20, y, x + 20, y - 92, '#f2c34e', 3); });
+  // CAM 3: each park's outfield wall (color, height, ivy), then everything that never moves up here
+  // (stands, crowd, wall, track, mowing, infield, side walls and dugouts), drawn once per park.
+  const WALLS = { home: ['#1d4a2c', 20, false], pilgrims: ['#2f5a3a', 15, true], lumberjacks: ['#5a3a20', 14, false], senators: ['#3b4a5c', 14, false], crabs: ['#1f4f5a', 14, false], mirage: ['#7a3a52', 16, false], gators: ['#2c4a2a', 14, true], monks: ['#3a3050', 14, false] };
+  const wallAt = q => { const a = 1 - q; return [a * a * -60 + 2 * a * q * 480 + q * q * 1020, a * a * 150 + 2 * a * q * 40 + q * q * 150, Math.atan2(2 * a * (40 - 150) + 2 * q * (150 - 40), 2 * a * 540 + 2 * q * 540)]; };
+  const POLE = [.139, .861]; // where the foul lines meet the wall
+  function wallPath(c, dy, q0, q1) { c.beginPath(); for (let i = 0; i <= 48; i++) { const p = wallAt(lerp(q0 || 0, q1 === undefined ? 1 : q1, i / 48)); i ? c.lineTo(p[0], p[1] + dy) : c.moveTo(p[0], p[1] + dy); } }
+  // the front of the seats down each line, from the foul pole to beside the plate (feet from the plate)
+  const SIDE = [[-248, 246], [-205, 170], [-150, 95], [-104, 30], [-74, -22], [-66, -40]];
+  const HIGH = {};
+  function highStadium(g, night) {
+    const phase = UW.ART && UW.ART.seasonPhase ? UW.ART.seasonPhase(g.S) : 'summer', park = g.home ? 'home' : g.T.id;
+    const fans = ((g.S.fans || {}).faithful || 10) + ((g.S.fans || {}).trad || 50), occ = Math.round(clamp(.5 + fans / 170, .45, .96) * 10) / 10;
+    const key = [park, night ? 1 : 0, phase, occ, g.T.color, LAYER_DPR()].join('|');
+    if (HIGH[key]) return HIGH[key];
+    const Ld = LAYER_DPR(), cv = document.createElement('canvas'); cv.width = W * Ld; cv.height = H * Ld;
+    const c = cv.getContext('2d'); c.scale(Ld, Ld);
+    const [col, h, ivy] = WALLS[park] || WALLS.home, cam = CAMS.high, tint = g.home ? '#b8241b' : UW.cleanColor(g.T.color, '#25508f');
+    const SHIRT = [tint, tint, '#e9dcc0', '#c9b48c', '#7c6c8f', '#f4f2ec', '#8a94a6', '#e3ae2a'], G = { spring: ['#35804a', '#2a6b3d'], september: ['#5a7440', '#475f33'], offseason: ['#3f6648', '#335540'] }[phase] || ['#30774a', '#265f39'];
+    const seatDark = night ? '#1d1828' : '#4c4048', stand = night ? '#2b2436' : '#64555a';
+    rect(c, 0, 0, W, H, seatDark);
+    // a fan: shoulders and a head, a little dimmer at night
+    const fan = (x, y, s, i) => {
+      const r = (Math.imul(i + 11, 2654435761) >>> 0), empty = (r % 1000) / 1000 > occ;
+      if (empty) { rect(c, x - 1.7 * s, y, 3.4 * s, 1.8 * s, night ? '#3a3148' : '#7b6a6e'); return; }
+      rect(c, x - 2 * s, y, 4 * s, 2.8 * s, SHIRT[(r >>> 10) % SHIRT.length]); ellipse(c, x, y - .9 * s, 1.25 * s, 1.4 * s, SKIN[(r >>> 16) % SKIN.length]);
+    };
+    // outfield seats: an upper deck, its facade, then the bleachers down to the wall
+    for (let r = 13; r >= 0; r--) {
+      if (r === 7) { // the facade between the decks, with its ribbon board
+        wallPath(c, -h / 2 - 9 - r * 6.4 + 1); c.strokeStyle = '#120e1a'; c.lineWidth = 9; c.stroke();
+        wallPath(c, -h / 2 - 9 - r * 6.4); c.strokeStyle = night ? '#e3ae2a' : '#b98f2e'; c.lineWidth = 1.4; c.setLineDash([26, 9, 10, 9]); c.stroke(); c.setLineDash([]); continue;
+      }
+      const dy = -h / 2 - 9 - r * 6.4; wallPath(c, dy + 2.4); c.strokeStyle = r % 2 ? stand : seatDark; c.lineWidth = 6.6; c.stroke();
+      for (let i = 0; i < 190; i++) { if (i % 24 === 0) continue; const p = wallAt((i + (r % 2) / 2) / 190); fan(p[0], p[1] + dy, 1, r * 331 + i); }
+    }
+    const hush = night ? 'rgba(20,14,32,.42)' : 'rgba(84,68,72,.34)'; // the crowd sits back so the players stand out
+    rect(c, 0, 0, W, H, hush);
+    // everything inside the wall: grass, the warning track, mowing in a diamond cross-hatch
+    c.save(); wallPath(c, 0); c.lineTo(1020, H + 20); c.lineTo(-60, H + 20); c.closePath(); c.clip();
+    const grass = c.createLinearGradient(0, 100, 0, H); grass.addColorStop(0, G[0]); grass.addColorStop(1, G[1]); rect(c, 0, 0, W, H, grass);
+    for (let k = -14; k < 28; k += 2) {
+      const a = k * 26, b = a + 26; // bands along each foul line, in feet
+      polyW(c, cam, [[a, 0], [b, 0], [b + 420, 420], [a + 420, 420]]); c.fillStyle = 'rgba(255,255,255,.05)'; c.fill();
+      polyW(c, cam, [[-a, 0], [-b, 0], [-b - 420, 420], [-a - 420, 420]]); c.fillStyle = 'rgba(0,20,8,.07)'; c.fill();
+    }
+    wallPath(c, h / 2 + 5); c.strokeStyle = '#a5754a'; c.lineWidth = 11; c.stroke(); wallPath(c, h / 2 + 10.5); c.strokeStyle = 'rgba(70,40,16,.35)'; c.lineWidth = 1; c.stroke();
+    drawGround(c, cam, G[0], false);
+    c.restore();
+    // the wall itself: padding, a yellow home-run line, and either ivy or painted signs that follow the curve
+    wallPath(c, 0); c.strokeStyle = '#100d14'; c.lineWidth = h + 3; c.stroke(); wallPath(c, 0); c.strokeStyle = col; c.lineWidth = h; c.stroke();
+    if (ivy) for (let i = 0; i < 420; i++) { const p = wallAt(i / 420); ellipse(c, p[0], p[1] + ((i * 7) % (h - 4)) - h / 2 + 3, 3.2, 2.5, ['#3f7d3a', '#2f6a2c', '#4f8f45'][i % 3]); }
+    else {
+      const ads = adsFor(g); c.textAlign = 'center'; c.textBaseline = 'middle';
+      [.21, .33, .44, .56, .67, .79].forEach((q, i) => {
+        const txt = ads[i % ads.length], p = wallAt(q); c.font = `700 ${Math.min(9, h - 6)}px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif`;
+        const w = Math.min(108, c.measureText(txt).width + 12); c.save(); c.translate(p[0], p[1] + .5); c.rotate(p[2]);
+        rect(c, -w / 2, -h / 2 + 2, w, h - 4, i % 2 ? '#e3ae2a' : '#f4f2ec'); c.fillStyle = i % 2 ? '#1f1b16' : '#9c1f17'; c.fillText(txt, 0, .5, w - 6); c.restore();
+      });
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    }
+    wallPath(c, -h / 2, POLE[0], POLE[1]); c.strokeStyle = '#f2c34e'; c.lineWidth = 1.8; c.stroke();
+    // the seats down both lines, behind a low wall, with a dugout on each side
+    [1, -1].forEach(sg => {
+      const front = SIDE.map(([u, v]) => proj(cam, u * sg, v)), out = i => [front[i][0] - sg * 420, front[i][1]];
+      c.save(); c.beginPath(); c.moveTo(front[0][0], front[0][1]); front.forEach(p => c.lineTo(p[0], p[1])); c.lineTo(out(5)[0], H + 60); c.lineTo(out(0)[0], front[0][1] - 26); c.closePath(); c.fillStyle = seatDark; c.fill(); c.clip();
+      for (let r = 0; r < 34; r++) for (let i = 0; i < 74; i++) {
+        const q = i / 74 * 5, k = Math.min(4, Math.floor(q)), a = front[k], b = front[k + 1], s = 1 + i / 74 * .75, off = 8 + r * 8.2 * s;
+        if (i % 15 === 7) continue; const x = lerp(a[0], b[0], q - k) - sg * off, y = lerp(a[1], b[1], q - k) - off * .1 - 2; if (x > -6 && x < W + 6 && y < H + 6) fan(x, y, s, 9000 + r * 83 + i + (sg > 0 ? 0 : 4000));
+      }
+      rect(c, -500, 0, W + 1000, H, hush);
+      c.restore();
+      const trace = dx => { c.beginPath(); front.forEach((p, i) => (i ? c.lineTo(p[0] - sg * dx, p[1]) : c.moveTo(p[0] - sg * dx, p[1]))); };
+      trace(1.5); c.strokeStyle = '#100d14'; c.lineWidth = 7; c.stroke(); trace(1.5); c.strokeStyle = col; c.lineWidth = 4.6; c.stroke();
+      const d0 = proj(cam, -138 * sg, 78), d1 = proj(cam, -103 * sg, 28); // the dugout: a roof, and the dark bench under it
+      c.beginPath(); c.moveTo(d0[0], d0[1] - 4); c.lineTo(d1[0], d1[1] - 6); c.lineTo(d1[0] - sg * 34, d1[1] - 12); c.lineTo(d0[0] - sg * 28, d0[1] - 9); c.closePath(); c.fillStyle = sg > 0 === g.home ? '#7d1a13' : '#2f3b4c'; c.fill(); c.strokeStyle = '#100d14'; c.lineWidth = 1.5; c.stroke();
+      c.beginPath(); c.moveTo(d0[0], d0[1] - 4); c.lineTo(d1[0], d1[1] - 6); c.lineTo(d1[0] + sg * 4, d1[1] + 7); c.lineTo(d0[0] + sg * 3, d0[1] + 6); c.closePath(); c.fillStyle = '#0c0a10'; c.fill();
+    });
+    // the foul poles stand where the chalk meets the wall
+    POLE.forEach((q, i) => { const p = wallAt(q); line(c, p[0], p[1] + h / 2, p[0], p[1] - 62, '#1a1508', 4.5); line(c, p[0], p[1] + h / 2, p[0], p[1] - 62, '#f2c34e', 3); c.fillStyle = 'rgba(242,195,78,.4)'; c.fillRect(i ? p[0] - 9 : p[0] + 1.5, p[1] - 60, 7.5, 42); });
+    // the light: pooled on the infield at night, a low sun by day; the corners fall away
+    const L = c.createRadialGradient(480, 250, 40, 480, 250, 560); L.addColorStop(0, night ? 'rgba(255,246,208,.13)' : 'rgba(255,240,200,.08)'); L.addColorStop(.45, 'rgba(0,0,0,0)'); L.addColorStop(1, night ? 'rgba(4,4,16,.5)' : 'rgba(20,12,4,.22)');
+    c.fillStyle = L; c.fillRect(0, 0, W, H);
+    const keys = Object.keys(HIGH); if (keys.length > 3) delete HIGH[keys[0]]; // two parks a night is plenty
+    return (HIGH[key] = cv);
   }
 
   // The ground for either camera: mowing stripes, the infield skin (the dirt arc behind the bases),
@@ -464,15 +578,6 @@ var UW = globalThis.UW = globalThis.UW || {};
   }
   function plateW(c, cam) { polyW(c, cam, [[-1.1, .3], [1.1, .3], [1.1, -.8], [0, -1.8], [-1.1, -.8]]); c.fillStyle = '#f6f1e2'; c.fill(); }
 
-  // CAM 3's infield never changes either: drawn once
-  let HIGH_LAYER = null;
-  function highGround() {
-    const Ld = LAYER_DPR();
-    if (HIGH_LAYER && HIGH_LAYER.d === Ld) return HIGH_LAYER.cv;
-    const cv = document.createElement('canvas'); cv.width = W * Ld; cv.height = H * Ld;
-    const c = cv.getContext('2d'); c.scale(Ld, Ld); drawGround(c, CAMS.high, '#2f7040', false);
-    HIGH_LAYER = { cv, d: Ld }; return cv;
-  }
   // The grass, dirt and chalk never change within a game, so they are drawn once
   // (per season look: spring is greener, September browner) and reused every frame.
   const LAYERS = {};
@@ -496,7 +601,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   const HF = { P: [480, 303], '1B': [592, 276], '2B': [548, 240], SS: [412, 240], '3B': [368, 276], LF: [255, 176], CF: [480, 146], RF: [705, 176], C: [480, 404] };
   const SPOT = { P: [474, 304, 'P'], C: [458, 372, 'C'], FOUL: [650, 372, '1B'], '1B': [600, 286, '1B'], '2B': [540, 252, '2B'], SS: [418, 252, 'SS'], '3B': [362, 288, '3B'],
     LF: [262, 190, 'LF'], CF: [480, 160, 'CF'], RF: [698, 190, 'RF'], LFs: [312, 214, 'LF'], CFs: [480, 200, 'CF'], RFs: [648, 214, 'RF'],
-    LL: [176, 214, 'LF'], RL: [784, 214, 'RF'], LCg: [360, 150, 'CF'], RCg: [600, 150, 'CF'], LW: [236, 132, 'LF'], CW: [480, 120, 'CF'], RW: [724, 132, 'RF'],
+    LL: [216, 200, 'LF'], RL: [744, 200, 'RF'], LCg: [360, 150, 'CF'], RCg: [600, 150, 'CF'], LW: [236, 132, 'LF'], CW: [480, 120, 'CF'], RW: [724, 132, 'RF'],
     HOLE: [326, 226, 'LF'], EYE: [640, 230, 'RF'] };
   const INFIELD = new Set(['P', 'C', 'FOUL', '1B', '2B', 'SS', '3B']);
   // Read a play-by-play line: what kind of ball in play, and where it went
@@ -561,14 +666,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const ms = (cam.offset || 0) + (t - cam.t) * (cam.slow || 1), secs = t / 1000 * (cam.slow || 1), rmH = rm();
     const night = g.weather !== 'sun';
     rect(c, -300, 0, W + 600, H + 200, '#2a6239'); // foul ground under everything (a zoomed replay sees past the fair lines)
-    rect(c, 0, 0, W, 70, night ? '#141a2c' : '#86b9e0');
-    c.fillStyle = night ? '#2b2433' : '#5b4c44'; c.beginPath(); c.moveTo(0, 150); c.quadraticCurveTo(480, 30, W, 150); c.lineTo(W, 60); c.quadraticCurveTo(480, -40, 0, 60); c.fill();
-    for (let i = 0; i < 520; i++) { const q = i / 520, xx = q * W, yy = 60 + Math.pow((q - .5) * 2, 2) * 80 - 4 + (i % 7) * 9 - (1 - Math.pow((q - .5) * 2, 2)) * 70; c.fillStyle = ['#e9dcc0', '#b8241b', '#e3ae2a', '#7c6c8f'][i % 4]; c.fillRect(xx, yy + 30, 2.4, 2.4); }
-    c.fillStyle = '#2c6b3e'; c.beginPath(); c.moveTo(480, 470); c.lineTo(-60, 150); c.quadraticCurveTo(480, 40, 1020, 150); c.closePath(); c.fill();
-    parkWall(c, g);
-    c.globalAlpha = .07; for (let i = 0; i < 10; i++) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(480, 470); c.lineTo(-60 + i * 108, 150); c.lineTo(-6 + i * 108, 150); c.fill(); } c.globalAlpha = 1;
-    // the infield, in true perspective from up here
-    c.drawImage(highGround(), 0, 0, W, H);
+    c.drawImage(highStadium(g, night), 0, 0, W, H);
     [WB.first, WB.second, WB.third].forEach(([u, v]) => bag(c, CAMS.high, u, v, false)); plateW(c, CAMS.high);
     const play = cam.play || { kind: '1B', at: 'CF', bases: [0, 0, 0] };
     const spot = SPOT[play.at] || SPOT.CF, who = spot[2], kind = play.kind;
@@ -654,33 +752,238 @@ var UW = globalThis.UW = globalThis.UW || {};
       c.fillStyle = '#f6f1de'; c.fillText(two ? 'TWO!' : 'OUT', callAt[0] + 24, callAt[1] - 51);
     }
   }
-  // the blimp: straight down on the whole ballpark, turning slowly
-  function drawBlimp(c, g, t) {
-    const secs = t / 1000, night = g.weather !== 'sun', rmB = rm();
-    rect(c, 0, 0, W, H, night ? '#0b0f1a' : '#55714a');
-    for (let i = 0; i < 160; i++) { const x = (i * 131) % W, y = (i * 71) % H; rect(c, x, y, 10 + (i % 4) * 6, 8 + (i % 3) * 5, night ? (i % 5 ? '#1c2233' : '#e9d98a') : (i % 3 ? '#7d8e9c' : '#a7b4a0')); }
-    c.save(); c.translate(W / 2, H / 2); c.rotate(rmB ? .3 : secs * .06);
-    ellipse(c, 0, 0, 190, 170, '#3a3236');
-    for (let i = 0; i < 300; i++) { const a = i / 300 * Math.PI * 2, r = 150 + (i % 5) * 7; ellipse(c, Math.cos(a) * r, Math.sin(a) * r * .9, 2, 2, ['#e9dcc0', '#b8241b', '#e3ae2a', '#7c6c8f'][i % 4]); }
-    ellipse(c, 0, 0, 140, 125, '#2c6b3e');
-    c.rotate(Math.PI / 4); rect(c, -42, -42, 84, 84, '#b07a4a'); rect(c, -32, -32, 64, 64, '#2c6b3e');
-    [[-42, -42], [42, -42], [42, 42], [-42, 42]].forEach(([x, y]) => rect(c, x - 3, y - 3, 6, 6, '#f3ecd9'));
-    ellipse(c, 0, 0, 8, 8, '#b07a4a');
-    c.restore();
-    if (night) { const gl = c.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 260); gl.addColorStop(0, 'rgba(255,246,208,.18)'); gl.addColorStop(1, 'rgba(255,246,208,0)'); c.fillStyle = gl; c.fillRect(0, 0, W, H); }
+  // Shots that never change within a game are drawn once, and again only when their key does
+  const STILLS = {};
+  function still(name, key, w, h, paint) {
+    const Ld = LAYER_DPR(), k = key + '|' + Ld;
+    if (STILLS[name] && STILLS[name].key === k) return STILLS[name].cv;
+    const cv = document.createElement('canvas'); cv.width = w * Ld; cv.height = h * Ld;
+    const c = cv.getContext('2d'); c.scale(Ld, Ld); paint(c);
+    STILLS[name] = { key: k, cv };
+    return cv;
   }
-  // CAM 5: your dugout, enjoying itself
-  function drawDugout(c, g, t, K) {
-    const secs = t / 1000;
-    rect(c, 0, 0, W, H, '#3d3a36');
-    for (let i = 0; i < 12; i++) rect(c, 0, i * 30, W, 1, 'rgba(0,0,0,.25)');
-    for (let i = 0; i < 9; i++) { rect(c, 70 + i * 92, 60, 70, 60, '#2a2724'); ellipse(c, 105 + i * 92, 108, 20, 12, i % 3 ? K.bat.cap : '#1f1b16'); }
-    rect(c, 0, 300, W, 100, '#57493c'); rect(c, 0, 292, W, 12, '#6e5a46');
-    ['cheer', 'argue', 'cheer', 'stand', 'cheer', 'argue'].forEach((p, i) => player(c, 130 + i * 140, 300, 1.35, K.bat.jersey, p, secs * 1.2 + i, { cap: K.bat.cap, trim: K.bat.trim, stripes: K.bat.stripes, shadows: [0] }));
-    rect(c, 0, 330, W, 70, '#2a2420');
-    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, 40); c.lineTo(0, 70); c.fill();
+  const hash2 = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); };
+  function poly(c, pts, f) { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } }
+
+  // The ballpark and the town around it from straight above, 1060 units square with the park in the middle
+  const SKYHIGH = 530;
+  function aerial(c, g, night) {
+    const col = g.home ? '#b8241b' : g.T.color || '#b8241b', id = g.home ? 'home' : g.T.id, R = SKYHIGH;
+    const pick = (list, h) => list[Math.floor(h * list.length) % list.length];
+    c.translate(R, R);
+    rect(c, -R, -R, 2 * R, 2 * R, night ? '#1d212c' : '#878a87');
+    // the street grid: blocks of roofs with shadows, a green square here and there
+    const ROOF = night ? ['#2c3140', '#343848', '#272b38', '#3a3a46', '#2f3646'] : ['#a99386', '#8f9ba4', '#b9ae9b', '#9b7c6c', '#7f8b90', '#c5bcab', '#a5a8a2'];
+    for (let bx = -5; bx <= 5; bx++) for (let by = -6; by <= 6; by++) {
+      const x0 = bx * 108 - 46, y0 = by * 84 - 34, h = hash2(bx, by);
+      rect(c, x0 - 2, y0 - 2, 96, 72, night ? '#2a2e39' : '#a9aba4');
+      if (h < .16) { // a park
+        rect(c, x0, y0, 92, 68, night ? '#1b3226' : '#5f8a54');
+        line(c, x0, y0 + 68, x0 + 92, y0, night ? '#2f3a34' : '#c9bb98', 4);
+        for (let i = 0; i < 16; i++) { const tx = x0 + 6 + hash2(i, bx * 7 + by) * 80, ty = y0 + 6 + hash2(by * 5 + i, bx) * 56; ellipse(c, tx + 2, ty + 3, 6, 6, 'rgba(0,0,0,.22)'); ellipse(c, tx, ty, 6, 6, night ? '#223f2f' : i % 3 ? '#3f6b3d' : '#4d7c48'); }
+        continue;
+      }
+      const n = 2 + Math.floor(h * 10) % 3, w = 92 / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) {
+        const q = hash2(bx * 13 + i, by * 17 + j), x = x0 + i * w + 2, y = y0 + j * 34 + 2, bw = w - 4 - q * 5, bh = 30 - q * 6, tall = 2 + q * 7;
+        if (!night) poly(c, [[x + bw, y], [x + bw + tall, y + tall], [x + bw + tall, y + bh + tall], [x + tall, y + bh + tall], [x, y + bh], [x + bw, y + bh]], 'rgba(20,24,34,.36)');
+        rect(c, x, y, bw, bh, pick(ROOF, hash2(q * 91, i + j)));
+        rect(c, x, y, bw, 1.4, night ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.4)'); rect(c, x, y, 1.4, bh, night ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.28)');
+        rect(c, x + 4 + q * 6, y + 5 + q * 8, 6, 5, night ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.3)'); rect(c, x + bw - 9, y + bh - 9, 4, 4, 'rgba(0,0,0,.22)');
+        if (night) for (let k = 0; k < 4; k++) if (hash2(k + q * 50, i + by) > .45) rect(c, x + 2 + k * (bw - 4) / 4, y + bh, 2.4, 1.8, '#f0c96a');
+      }
+    }
+    // traffic: cars by day, headlights and tail lights by night
+    for (let bx = -5; bx <= 6; bx++) for (let i = 0; i < 26; i++) { const x = bx * 108 - 54 + (i % 2 ? 2 : -3), y = -R + hash2(i, bx + 40) * 2 * R; if (night) { rect(c, x, y, 1.6, 2.6, i % 2 ? '#fff0c0' : '#e0483a'); } else rect(c, x - 1, y, 3, 6, pick(['#f4f2ec', '#b8241b', '#2d4f7c', '#1f1b16', '#d8d2c4'], hash2(bx, i))); }
+    for (let by = -6; by <= 7; by++) for (let i = 0; i < 26; i++) { const y = by * 84 - 41 + (i % 2 ? 2 : -3), x = -R + hash2(by + 60, i) * 2 * R; if (night) { rect(c, x, y, 2.6, 1.6, i % 2 ? '#fff0c0' : '#e0483a'); } else rect(c, x, y - 1, 6, 3, pick(['#f4f2ec', '#e3ae2a', '#2d4f7c', '#1f1b16', '#d8d2c4'], hash2(i, by))); }
+    if (night) for (let bx = -5; bx <= 6; bx++) for (let by = -6; by <= 7; by++) { const x = bx * 108 - 54, y = by * 84 - 41; ellipse(c, x, y, 17, 17, 'rgba(255,205,120,.1)'); ellipse(c, x, y, 8, 8, 'rgba(255,215,140,.16)'); ellipse(c, x, y, 1.6, 1.6, '#ffe9b0'); }
+    if (['home', 'crabs', 'gators', 'pilgrims'].includes(id)) { // the harbor
+      const shore = y => 372 + Math.sin(y * .011) * 26 + Math.sin(y * .037) * 7, edge = [];
+      for (let y = -R; y <= R; y += 12) edge.push([shore(y), y]);
+      poly(c, edge.map(p => [p[0] - 7, p[1]]).concat([[R, R], [R, -R]]), night ? '#343a46' : '#c4b897');
+      poly(c, edge.concat([[R, R], [R, -R]]), night ? '#111a2a' : id === 'gators' ? '#5b7a5c' : '#4a7f98');
+      for (let i = 0; i < 70; i++) { const y = -R + hash2(i, 3) * 2 * R, x = shore(y) + 14 + hash2(4, i) * 130; rect(c, x, y, 9 + hash2(i, 9) * 12, 1.2, night ? 'rgba(160,190,230,.16)' : 'rgba(255,255,255,.3)'); }
+      [-300, -150, 60, 240].forEach((y, i) => { rect(c, shore(y) - 8, y, 62, 9, night ? '#4a4038' : '#a08660'); rect(c, shore(y) + 20, y + 13, 24, 8, i % 2 ? '#f4f2ec' : '#b8241b'); rect(c, shore(y) + 25, y + 15, 9, 4, '#2d4f7c'); });
+    }
+    // the parking lots
+    rect(c, -268, -242, 536, 484, night ? '#272b35' : '#6d716f');
+    for (let row = 0; row < 27; row++) for (let i = 0; i < 64; i++) {
+      const x = -262 + i * 8.3, y = -236 + row * 17.6; if (Math.hypot(x, y * 1.08) < 214) continue;
+      if (row % 3 === 2) continue; // the lanes
+      rect(c, x - 1, y, .6, 12, night ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.34)');
+      if (hash2(row, i) > .16) { rect(c, x + 1.4, y + 2.6, 5, 9, 'rgba(0,0,0,.28)'); rect(c, x + .6, y + 1.4, 5, 9, pick(night ? ['#3d4454', '#565a66', '#4a3434', '#2b3140'] : ['#e9e5da', '#b8241b', '#35557f', '#2a2825', '#9ea4a6', '#d8b04a', '#f4f2ec'], hash2(i, row * 3))); rect(c, x + 1.2, y + 4, 3.8, 2, 'rgba(15,22,32,.6)'); }
+    }
+    // ---- the park itself, laid out in feet: home plate low in the frame, center field up
+    const K = .56, F = (u, v) => [u * K, 92 - v * K], rad = th => 330 + 70 * Math.cos(2 * th);
+    const wall = []; for (let i = 0; i <= 60; i++) { const th = (i / 60 - .5) * Math.PI / 2; wall.push(F(Math.sin(th) * rad(th), Math.cos(th) * rad(th))); }
+    const off = (d, o, s) => [s * (d + o) * .7071, (d - o) * .7071];
+    const ctl = [off(330, 5, -1), off(255, 14, -1), off(170, 34, -1), off(90, 50, -1), off(20, 56, -1), [0, -62], off(20, 56, 1), off(90, 50, 1), off(170, 34, 1), off(255, 14, 1), off(330, 5, 1)];
+    const bowl = []; // a smooth line through those points, with the outward direction at each step
+    for (let i = 0; i < ctl.length - 1; i++) for (let s = 0; s < 14; s++) {
+      const q = s / 14, a = ctl[Math.max(0, i - 1)], b = ctl[i], d = ctl[i + 1], e = ctl[Math.min(ctl.length - 1, i + 2)];
+      bowl.push(F(...[0, 1].map(j => .5 * (2 * b[j] + (d[j] - a[j]) * q + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * q * q + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * q * q * q))));
+    }
+    bowl.push(F(...ctl[ctl.length - 1]));
+    const norm = (L, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / m, -(b[0] - a[0]) / m]; };
+    const out = (L, i, o, sgn) => { const n = norm(L, i); return [L[i][0] + n[0] * o * sgn, L[i][1] + n[1] * o * sgn]; };
+    const ring = (L, o1, o2, f, sgn, a, b) => { const p = [], z = []; for (let i = a || 0; i <= (b === undefined ? L.length - 1 : b); i++) { p.push(out(L, i, o1, sgn)); z.push(out(L, i, o2, sgn)); } poly(c, p.concat(z.reverse()), f); };
+    const SG = -1, OF = 1; // which side of each line is away from the field
+    c.save(); c.translate(11, 13); ring(bowl, 0, 64, night ? 'rgba(0,0,0,.4)' : 'rgba(18,22,32,.38)', SG); ring(wall, 0, 34, night ? 'rgba(0,0,0,.4)' : 'rgba(18,22,32,.38)', OF); c.restore();
+    const seat = night ? '#3b3342' : '#5d4c4a', aisle = night ? '#6d6470' : '#b3a897';
+    ring(bowl, 0, 64, night ? '#524a58' : '#cfc6b4', SG); ring(bowl, 36, 60, seat, SG); ring(bowl, 31, 36, aisle, SG); ring(bowl, 3, 31, seat, SG);
+    ring(wall, 0, 34, night ? '#524a58' : '#cfc6b4', OF, 2, 58); ring(wall, 5, 30, seat, OF, 3, 23); ring(wall, 5, 30, seat, OF, 37, 57);
+    const SHIRT = ['#e9dcc0', col, '#e3ae2a', '#7c6c8f', '#f4f2ec', '#c98f6a', col];
+    const fans = (L, o1, o2, sgn, a, b) => { for (let i = a; i < b; i++) for (let o = o1; o < o2; o += 3.6) for (let s = 0; s < 2; s++) {
+      const h = hash2(i * 3 + s, o + sgn * 9); if (h < .2) continue;
+      const p = out(L, i, o, sgn), q = L[Math.min(L.length - 1, i + 1)], r = L[i]; rect(c, p[0] + (q[0] - r[0]) * s / 2 - .9, p[1] + (q[1] - r[1]) * s / 2 - .9, 1.9, 1.9, pick(SHIRT, h * 5 % 1)); } };
+    fans(bowl, 5, 30, SG, 0, bowl.length - 1); fans(bowl, 38, 59, SG, 0, bowl.length - 1); fans(wall, 7, 29, OF, 3, 23); fans(wall, 7, 29, OF, 37, 57);
+    for (let i = 7; i < bowl.length - 4; i += 11) { const a = out(bowl, i, 3, SG), b = out(bowl, i, 60, SG); line(c, a[0], a[1], b[0], b[1], aisle, 1.5); } // the stairs
+    ring(bowl, 60, 64, night ? '#77707e' : '#efe8d8', SG);
+    rect(c, -44, -143 - 26, 88, 25, '#17352a'); rect(c, -38, -143 - 44, 76, 17, '#14161c'); rect(c, -34, -143 - 41, 68, 11, col); rect(c, -30, -143 - 37, 40, 3, '#ffd36b'); // batter's eye, and the board above it
+    // the field
+    c.save(); poly(c, wall.concat(bowl.slice().reverse())); c.clip();
+    rect(c, -R, -R, 2 * R, 2 * R, night ? '#2f7a45' : '#3f8a4a');
+    c.save(); c.translate(0, 92); c.rotate(-Math.PI / 4);
+    for (let i = -8; i < 16; i++) { rect(c, i * 36, -420, 18, 640, 'rgba(255,255,255,.075)'); rect(c, -260, -i * 36, 680, 18, 'rgba(255,255,255,.075)'); }
+    c.restore();
+    c.lineJoin = 'round'; c.strokeStyle = '#b98556'; c.lineWidth = 17; poly(c, wall.concat(bowl.slice().reverse())); c.stroke();
+    c.strokeStyle = night ? '#17442c' : '#1d4a2c'; c.lineWidth = 3.4; c.stroke();
+    const dirt = '#bd8453', mound = F(0, 60.5), grass = night ? '#348049' : '#46904f';
+    c.save(); poly(c, [F(0, -16), F(300, 284), F(-300, 284)]); c.clip(); ellipse(c, mound[0], mound[1], 95 * K, 95 * K, dirt); c.restore();
+    poly(c, [F(0, 9), F(54.5, 63.6), F(0, 118), F(-54.5, 63.6)], grass);
+    [[0, 0, 13], [63.6, 63.6, 10], [0, 127.3, 11], [-63.6, 63.6, 10]].forEach(([u, v, r]) => ellipse(c, ...F(u, v), r * K, r * K, dirt));
+    ellipse(c, mound[0], mound[1], 9 * K, 9 * K, dirt); rect(c, mound[0] - 1.6, mound[1] - .6, 3.2, 1.2, '#f6f1e2');
+    [1, -1].forEach(s => { const a = F(0, 0), b = F(s * 233, 233); line(c, a[0], a[1], b[0], b[1], '#f6f1e2', 1.3); });
+    [[63.6, 63.6], [0, 127.3], [-63.6, 63.6], [0, 0]].forEach(([u, v]) => { const p = F(u, v); c.save(); c.translate(p[0], p[1]); c.rotate(Math.PI / 4); rect(c, -1.8, -1.8, 3.6, 3.6, '#fffaf0'); c.restore(); });
+    [1, -1].forEach(s => { const p = F(...off(78, 47, s)); c.save(); c.translate(p[0], p[1]); c.rotate(-s * Math.PI / 4); rect(c, -19, -4, 38, 8, '#22201e'); rect(c, -19, -4, 38, 1.8, s > 0 ? col : '#d8d2c4'); c.restore(); }); // the dugouts
+    // nine men and an umpire, with their shadows
+    [[0, 60.5], [0, -6], [60, 84], [32, 128], [-32, 128], [-60, 84], [-155, 232], [0, 296], [155, 232]].concat([[0, -12], [3, 1]]).forEach(([u, v], i) => {
+      const p = F(u, v); line(c, p[0], p[1], p[0] + (night ? 3 : 5), p[1] + (night ? 3 : 6), 'rgba(10,20,14,.4)', 2.4);
+      ellipse(c, p[0], p[1], 2.5, 2.5, i === 9 ? '#22262b' : i === 10 ? '#d8d2c4' : '#f4f2ec'); ellipse(c, p[0], p[1] - .2, 1.5, 1.5, i === 9 ? '#0f1114' : i === 10 ? '#2d4f7c' : col);
+    });
+    c.restore();
+    // light towers on the roof
+    [10, 38, 66, 74, 102, 130].forEach(i => {
+      const p = out(bowl, i, 67, SG), n = norm(bowl, i);
+      if (!night) line(c, p[0], p[1], p[0] + 24, p[1] + 28, 'rgba(18,22,32,.34)', 3);
+      c.save(); c.translate(p[0], p[1]); c.rotate(Math.atan2(n[1], n[0])); rect(c, -3.5, -10, 7, 20, '#2a2a30'); for (let j = 0; j < 4; j++) rect(c, -2, -8.6 + j * 4.6, 4, 3.4, night ? '#fff6d0' : '#cfd6da'); c.restore();
+      if (night) { const gl = c.createRadialGradient(p[0], p[1], 2, p[0], p[1], 58); gl.addColorStop(0, 'rgba(255,246,208,.5)'); gl.addColorStop(1, 'rgba(255,246,208,0)'); c.fillStyle = gl; c.fillRect(p[0] - 58, p[1] - 58, 116, 116); }
+    });
+    if (night) { const gl = c.createRadialGradient(0, 0, 60, 0, 0, 250); gl.addColorStop(0, 'rgba(255,246,208,.16)'); gl.addColorStop(1, 'rgba(255,246,208,0)'); c.fillStyle = gl; c.fillRect(-250, -250, 500, 500); }
+  }
+  // the blimp: straight down on the whole ballpark, swinging slowly over it
+  function drawBlimp(c, g, t) {
+    const secs = t / 1000, night = g.weather !== 'sun', still0 = rm(), R = SKYHIGH;
+    const L = still('blimp', [g.home ? 'home' : g.T.id, night ? 1 : 0].join('|'), 2 * R, 2 * R, k => aerial(k, g, night));
+    c.save(); c.translate(W / 2, H / 2 + 4); c.rotate(still0 ? -.16 : Math.sin(secs * .16) * .3 - .1); c.drawImage(L, -R, -R, 2 * R, 2 * R); c.restore();
+    // the blimp's own shadow, and wisps of cloud sliding by underneath
+    const drift = still0 ? 0 : secs * 26;
+    if (!night) { ellipse(c, 300 + Math.sin(secs * .16) * 60, 300, 44, 15, 'rgba(18,22,32,.24)'); poly(c, [[262 + Math.sin(secs * .16) * 60, 300], [246 + Math.sin(secs * .16) * 60, 289], [246 + Math.sin(secs * .16) * 60, 311]], 'rgba(18,22,32,.24)'); }
+    for (let i = 0; i < 3; i++) { const x = (drift + i * 470) % (W + 520) - 260, y = [70, 330, 190][i]; c.save(); c.translate(x, y); c.scale(1, .36); const gl = c.createRadialGradient(0, 0, 10, 0, 0, 210); gl.addColorStop(0, `rgba(255,255,255,${night ? .07 : .3})`); gl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.fillRect(-210, -210, 420, 420); c.restore(); }
   }
 
+  // CAM 5: your dugout, enjoying itself. The room and the rail are drawn once; only the players move.
+  const helmet = (c, x, y, s, col) => {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.fillStyle = '#14110e'; c.beginPath(); c.arc(0, 0, 13.4, Math.PI, 0); c.lineTo(24, 2.5); c.lineTo(23, 6); c.lineTo(9, 5); c.lineTo(8, 11); c.lineTo(-9, 11); c.lineTo(-13.4, 5); c.closePath(); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(0, 0, 11.6, Math.PI, 0); c.lineTo(21.5, 3.4); c.lineTo(7, 3.2); c.lineTo(6, 9.4); c.lineTo(-7.6, 9.4); c.lineTo(-11.6, 4); c.closePath(); c.fill();
+    ellipse(c, -1, 4.6, 2.6, 2.6, 'rgba(0,0,0,.4)'); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.8; c.beginPath(); c.arc(0, 0, 8.4, Math.PI * 1.15, Math.PI * 1.5); c.stroke(); c.restore();
+  };
+  function dugoutRoom(c, g, K, night) {
+    const team = String(g.S.teamName || 'DIRTBAGS').toUpperCase(), con = '"IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif';
+    // cinder block, painted in the team color to shoulder height
+    rect(c, 0, 0, W, H, '#6a645b');
+    for (let r = 0; r < 14; r++) { rect(c, 0, 56 + r * 17, W, 1.2, 'rgba(0,0,0,.24)'); rect(c, 0, 57.2 + r * 17, W, .8, 'rgba(255,255,255,.07)'); for (let i = 0; i < 25; i++) { rect(c, i * 40 + (r % 2) * 20, 56 + r * 17, 1.2, 17, 'rgba(0,0,0,.2)'); if (hash2(i, r) > .72) rect(c, i * 40 + (r % 2) * 20 + 1, 57 + r * 17, 39, 16, hash2(r, i) > .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'); } }
+    c.globalAlpha = .84; rect(c, 0, 150, W, 140, K.cap); c.globalAlpha = 1; rect(c, 0, 146, W, 5, '#f4f2ec'); rect(c, 0, 151, W, 139, 'rgba(12,8,6,.34)');
+    for (let r = 0; r < 8; r++) rect(c, 0, 158 + r * 17, W, 1.2, 'rgba(0,0,0,.22)');
+    // the helmet rack
+    rect(c, 236, 74, 372, 50, '#241d17'); rect(c, 232, 70, 380, 6, '#8a6a45'); rect(c, 232, 122, 380, 7, '#7a5c3b'); rect(c, 232, 129, 380, 5, 'rgba(0,0,0,.3)');
+    for (let i = 0; i <= 8; i++) rect(c, 236 + i * 46, 74, 4, 50, '#7a5c3b');
+    for (let i = 0; i < 8; i++) { if (i === 5) { rect(c, 474, 108, 24, 14, '#f4f2ec'); rect(c, 474, 113, 24, 1, '#999'); rect(c, 474, 117, 18, 1, '#999'); } else helmet(c, 257 + i * 46, 109, 1.05, K.cap); }
+    // the bat rack
+    rect(c, 48, 92, 150, 176, 'rgba(0,0,0,.28)'); rect(c, 42, 86, 150, 176, '#3a2b1e'); rect(c, 42, 86, 150, 9, '#8a6a45'); rect(c, 42, 176, 150, 9, '#8a6a45'); rect(c, 42, 250, 150, 12, '#8a6a45');
+    for (let i = 0; i < 8; i++) { const x = 58 + i * 17, wood = ['#d2a266', '#1f1b16', '#c08d52', '#d9b27a', '#8a3b22', '#d2a266', '#1f1b16', '#c9985c'][i]; line(c, x, 112 + (i % 3) * 3, x, 160, wood, 3.6); line(c, x, 160, x, 246, wood, 8.6); ellipse(c, x, 110 + (i % 3) * 3, 3.6, 2.4, wood); rect(c, x - 2.6, 176, 1.6, 66, 'rgba(255,255,255,.24)'); }
+    rect(c, 42, 176, 150, 9, '#8a6a45'); rect(c, 42, 184, 150, 2, 'rgba(0,0,0,.35)');
+    // a safety notice nobody has needed to update
+    rect(c, 640, 74, 116, 56, 'rgba(0,0,0,.3)'); rect(c, 636, 70, 116, 56, '#f4f2ec'); rect(c, 636, 70, 116, 14, '#1f6b3a');
+    c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = `700 10px ${con}`; c.fillText('SAFETY FIRST', 694, 80.5);
+    c.textAlign = 'left'; c.fillStyle = '#1f1b16'; c.font = `700 12px ${con}`; c.fillText('DAYS SINCE', 643, 101); c.fillText('LAST BRAWL', 643, 116);
+    rect(c, 716, 89, 28, 31, '#1f1b16'); c.fillStyle = '#ffd36b'; c.font = `800 24px ${con}`; c.textAlign = 'center'; c.fillText('0', 730, 113); c.textAlign = 'left';
+    // the lineup card and the bullpen phone
+    rect(c, 789, 100, 52, 68, 'rgba(0,0,0,.28)'); rect(c, 785, 96, 52, 68, '#f7f3e6'); rect(c, 801, 92, 20, 8, '#d9cfa6'); rect(c, 790, 103, 42, 6, K.cap); for (let i = 0; i < 9; i++) { rect(c, 790, 114 + i * 5.2, 4, 2, '#8a8578'); rect(c, 797, 114 + i * 5.2, 22 + hash2(i, 5) * 12, 2, '#4a453d'); }
+    rect(c, 868, 100, 40, 60, 'rgba(0,0,0,.3)'); rect(c, 864, 96, 40, 60, '#8e1a13'); rect(c, 867, 99, 34, 54, '#b8241b'); for (let i = 0; i < 9; i++) rect(c, 876 + (i % 3) * 7, 120 + Math.floor(i / 3) * 8, 5, 5, '#f4f2ec');
+    line(c, 872, 104, 896, 104, '#1f1b16', 7); ellipse(c, 871, 107, 5, 5, '#1f1b16'); ellipse(c, 897, 107, 5, 5, '#1f1b16'); c.strokeStyle = '#1f1b16'; c.lineWidth = 2; c.beginPath(); c.moveTo(866, 112); c.bezierCurveTo(846, 150, 876, 176, 858, 196); c.stroke();
+    // the bench
+    rect(c, 206, 202, 560, 15, '#8a6440'); rect(c, 206, 202, 560, 3, '#b58a5c'); rect(c, 206, 217, 560, 4, 'rgba(0,0,0,.35)');
+    for (let i = 0; i < 6; i++) rect(c, 222 + i * 104, 214, 8, 78, '#3a332c');
+    rect(c, 206, 244, 560, 13, '#a87d50'); rect(c, 206, 244, 560, 3, '#d0a573'); rect(c, 206, 257, 560, 6, '#5e4229'); rect(c, 206, 263, 560, 16, 'rgba(0,0,0,.3)');
+    // the cooler, with cups
+    rect(c, 792, 256, 96, 34, '#4a3b2c'); rect(c, 792, 252, 96, 7, '#8a6a45');
+    c.fillStyle = '#8f4510'; c.beginPath(); c.moveTo(808, 198); c.lineTo(860, 198); c.lineTo(856, 252); c.lineTo(812, 252); c.fill(); c.fillStyle = '#e0761f'; c.beginPath(); c.moveTo(811, 201); c.lineTo(850, 201); c.lineTo(847, 250); c.lineTo(815, 250); c.fill();
+    rect(c, 805, 190, 58, 10, '#f4f2ec'); rect(c, 805, 197, 58, 3, '#c9c3b4'); rect(c, 830, 238, 8, 7, '#f4f2ec'); c.fillStyle = '#fff6e6'; c.font = `800 14px ${con}`; c.textAlign = 'center'; c.fillText('SPITE', 832, 225); c.textAlign = 'left';
+    [868, 868, 868].forEach((x, i) => { c.fillStyle = '#f4f2ec'; c.beginPath(); c.moveTo(x, 238 - i * 5); c.lineTo(x + 11, 238 - i * 5); c.lineTo(x + 9, 252 - i * 5); c.lineTo(x + 2, 252 - i * 5); c.fill(); rect(c, x, 238 - i * 5, 11, 1, '#b9b3a4'); });
+    // the floor: rubber mat, paper cups and a season of sunflower seeds
+    const fl = c.createLinearGradient(0, 288, 0, H); fl.addColorStop(0, '#3e3831'); fl.addColorStop(1, '#6b6255'); rect(c, 0, 288, W, H - 288, fl); rect(c, 0, 288, W, 4, 'rgba(0,0,0,.4)');
+    for (let i = 0; i < 22; i++) line(c, 480 + (i - 10.5) * 40, 292, 480 + (i - 10.5) * 74, H, 'rgba(0,0,0,.16)', 1.4);
+    for (let i = 0; i < 150; i++) ellipse(c, hash2(i, 1) * W, 298 + hash2(2, i) * 96, 1.9, 1, i % 3 ? '#c9b48c' : '#8f7c5a');
+    [[302, 324], [570, 306], [716, 336]].forEach(([x, y], i) => { c.save(); c.translate(x, y); c.rotate(i ? 1.4 : -1.2); poly(c, [[-5, -6], [5, -6], [4, 6], [-4, 6]], '#efeadd'); rect(c, -5, -6, 10, 1.6, '#b9b3a4'); c.restore(); });
+    // the roof: its underside, two tubes, and the team's name along the front edge
+    rect(c, 0, 0, W, 58, '#2b2723'); rect(c, 0, 56, W, 4, 'rgba(0,0,0,.5)');
+    [[250, 180], [560, 180]].forEach(([x, w]) => { rect(c, x - 6, 46, w + 12, 9, '#4a453f'); rect(c, x, 48, w, 5, '#fff8dc'); const gl = c.createRadialGradient(x + w / 2, 52, 10, x + w / 2, 52, 200); gl.addColorStop(0, 'rgba(255,246,208,.26)'); gl.addColorStop(1, 'rgba(255,246,208,0)'); c.fillStyle = gl; c.fillRect(x - 120, 52, w + 240, 200); });
+    rect(c, 0, 0, W, 42, K.cap); rect(c, 0, 0, W, 42, 'rgba(12,8,6,.2)'); rect(c, 0, 0, W, 5, 'rgba(255,255,255,.22)'); rect(c, 0, 36, W, 6, 'rgba(0,0,0,.28)');
+    c.textAlign = 'center'; let fs = 24; c.font = `900 ${fs}px "Playfair Display", Georgia, serif`; while (c.measureText(team).width > 300 && fs > 12) c.font = `900 ${--fs}px "Playfair Display", Georgia, serif`;
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.fillText(team, 549.5, 30.5); c.fillStyle = B.clash(K.cap, '#f4f2ec') ? '#1f1b16' : '#f4f2ec'; c.fillText(team, 548, 29); c.textAlign = 'left'; // clear of the score graphics on a wide screen and on a phone
+    if (!night) poly(c, [[0, 288], [W, 288], [W, H], [0, H]], 'rgba(255,214,140,.1)');
+  }
+  function dugoutRail(c, K, night) {
+    // shade from the roof, then the padded rail, its net and the top step
+    const sh = c.createLinearGradient(0, 60, 0, 300); sh.addColorStop(0, 'rgba(14,10,8,.36)'); sh.addColorStop(1, 'rgba(14,10,8,0)'); rect(c, 0, 60, W, 240, sh);
+    c.strokeStyle = 'rgba(18,16,14,.42)'; c.lineWidth = 1; c.beginPath(); for (let x = -60; x < W + 60; x += 11) { c.moveTo(x, 322); c.lineTo(x + 62, 384); c.moveTo(x + 62, 322); c.lineTo(x, 384); } c.stroke();
+    for (let i = 0; i < 6; i++) { const x = 62 + i * 168; rect(c, x - 6, 312, 12, 76, '#1b1917'); rect(c, x - 4, 312, 3, 76, 'rgba(255,255,255,.2)'); }
+    rect(c, 0, 331, W, 4, 'rgba(0,0,0,.3)'); rect(c, 0, 306, W, 25, '#14110e'); rect(c, 0, 308, W, 21, K.cap); rect(c, 0, 309, W, 5, 'rgba(255,255,255,.3)'); rect(c, 0, 322, W, 7, 'rgba(0,0,0,.26)');
+    for (let i = 0; i < 12; i++) rect(c, 20 + i * 84, 308, 2, 21, 'rgba(0,0,0,.35)');
+    rect(c, 0, 382, W, 18, night ? '#2c6b3e' : '#3f8a4a'); rect(c, 0, 380, W, 4, '#c9b48c'); for (let i = 0; i < 160; i++) rect(c, i * 6 + hash2(i, 8) * 4, 384 - hash2(9, i) * 5, 1.6, 8, i % 2 ? '#357c48' : '#2f7040');
+  }
+  function drawDugout(c, g, t, K) {
+    const secs = t / 1000, k = K.bat, night = g.weather !== 'sun', key = [k.cap, night ? 1 : 0].join('|'), live = !rm();
+    c.drawImage(still('room', key + '|' + g.S.teamName, W, H, q => dugoutRoom(q, g, k, night)), 0, 0, W, H);
+    const man = (x, y, s, pose, i) => player(c, x, y - (live && pose === 'cheer' ? Math.abs(Math.sin(secs * 5.2 + i * 1.9)) * 9 : 0), s, k.jersey, pose, secs * 1.2 + i, { cap: k.cap, trim: k.trim, stripes: k.stripes, skinKey: 'bench' + i, num: k.num, shadows: [0] });
+    [[318, 'stand'], [470, 'cheer'], [640, 'argue']].forEach(([x, p], i) => man(x, 304, 1.62, p, i + 5));
+    [[228, 'cheer'], [394, 'argue'], [552, 'cheer'], [724, 'cheer'], [880, 'stand']].forEach(([x, p], i) => man(x, 366, 2.05, p, i));
+    c.drawImage(still('rail', key, W, H, q => dugoutRail(q, k, night)), 0, 0, W, H);
+  }
+
+  // Rain delay: the crew rolls the tarp out from the first-base line to the third-base line. It is laid
+  // out in feet like everything else on the field: a runs from home toward first, b from home toward third.
+  function drawTarp(c, st, t, secs) {
+    const k = rm() ? 1 : ease(clamp((t - st.tarp.t) / 3000, 0, 1)), left = st.tarp.until - t, FT = 12.3;
+    const Q = (a, b) => { const p = atCF((a - b) * 72, (a + b) * 72 - 9); return [p[0], p[1], p[2]]; };
+    const edge = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+    c.save(); if (left < 350) c.globalAlpha = Math.max(0, left / 350);
+    const near = edge(18, q => { const p = Q(1, q * k); return [p[0], p[1] + Math.sin(q * 23) * 1.4]; }), far = edge(10, q => Q(0, (1 - q) * k));
+    const body = [Q(0, 0)].concat(edge(8, q => Q(q, 0)), near, far);
+    c.save(); c.translate(0, 4); poly(c, body, 'rgba(10,20,14,.4)'); c.restore();
+    const gr = c.createLinearGradient(0, 190, 0, 400); gr.addColorStop(0, '#5f86bd'); gr.addColorStop(.45, '#335f9f'); gr.addColorStop(1, '#24477f'); poly(c, body, gr);
+    c.save(); poly(c, body); c.clip();
+    for (let i = 1; i < 9; i++) { const b = i / 9; if (b > k) break; const p = Q(0, b), q = Q(1, b); line(c, p[0], p[1], q[0], q[1], 'rgba(255,255,255,.26)', 1.6); line(c, p[0] + 3, p[1], q[0] + 5, q[1], 'rgba(8,18,40,.26)', 3); } // the seams between panels
+    for (let i = 0; i < 9; i++) { const p = Q(.08 + hash2(i, 2) * .84, hash2(3, i)); c.save(); c.translate(p[0], p[1]); c.scale(1, .2); const w = (26 + hash2(i, i) * 34) * p[2], gl = c.createRadialGradient(0, 0, 2, 0, 0, w); gl.addColorStop(0, 'rgba(214,230,246,.5)'); gl.addColorStop(.7, 'rgba(190,212,236,.26)'); gl.addColorStop(1, 'rgba(190,212,236,0)'); c.fillStyle = gl; c.fillRect(-w, -w, 2 * w, 2 * w); c.restore(); } // standing water
+    if (!rm() && !lo()) { c.strokeStyle = 'rgba(230,240,250,.6)'; c.lineWidth = 1; for (let i = 0; i < 22; i++) { const n = Math.floor(t / 260 + i * .37), q = (t / 260 + i * .37) % 1, p = Q(hash2(i, n), hash2(n, i)); c.beginPath(); c.ellipse(p[0], p[1], 2 + q * 7, .8 + q * 2, 0, 0, Math.PI * 2); c.globalAlpha = (1 - q) * Math.min(1, Math.max(0, left / 350)); c.stroke(); } }
+    c.restore();
+    // sandbags along the edges that are already down
+    [0, .2, .4, .6, .8, 1].forEach(q => { [[q, 0], [0, q * k], [1, q * k]].forEach(([a, b]) => { const p = Q(a, b); ellipse(c, p[0], p[1] + 1, 7 * p[2], 3.4 * p[2], '#2a251f'); ellipse(c, p[0], p[1] - .6, 6 * p[2], 2.6 * p[2], '#b9a57e'); }); });
+    const crew = (a, b, i, pose) => { const p = Q(a, b); player(c, p[0], p[1], p[2], '#e3ae2a', pose, secs + i * .37, Object.assign({ cap: '#c98f1c', trim: '#c98f1c', pants: '#2b3038', skinKey: 'tarp' + i }, pose === 'run' ? runFacing(1, 0) : {})); };
+    const men = [.04, .2, .36, .52, .68, .84, .98];
+    if (k < 1) {
+      // the roll itself, thinner as it pays out, with the crew leaning into it
+      const r = lerp(1.7, .8, k), a0 = Q(0, k), a1 = Q(1, k), h0 = r * 2 * FT * a0[2], h1 = r * 2 * FT * a1[2];
+      men.forEach((a, i) => crew(a, k - .07, i, 'run'));
+      poly(c, [[a0[0] - 6, a0[1] + 3], [a1[0] - 6, a1[1] + 5], [a1[0] + h1 * .9, a1[1] + 5], [a0[0] + h0 * .9, a0[1] + 3]], 'rgba(10,20,14,.32)');
+      const band = (f0, f1, col) => poly(c, [[a0[0], a0[1] - h0 * f0], [a0[0], a0[1] - h0 * f1], [a1[0], a1[1] - h1 * f1], [a1[0], a1[1] - h1 * f0]], col); // light along the top, shade underneath
+      [[0, .3, '#1c3662'], [.28, .55, '#2f5792'], [.53, .8, '#4f7cba'], [.78, .92, '#9dbbe2'], [.9, 1, '#6f97cd']].forEach(q => band(...q));
+      ellipse(c, a1[0], a1[1] - h1 / 2, h1 * .5, h1 * .5, '#1a2f55'); ellipse(c, a1[0], a1[1] - h1 / 2, h1 * .42, h1 * .42, '#5f86bd'); ellipse(c, a1[0], a1[1] - h1 / 2, h1 * .26, h1 * .26, '#335f9f'); ellipse(c, a1[0], a1[1] - h1 / 2, h1 * .12, h1 * .12, '#14110e');
+    } else men.forEach((a, i) => crew(a, 1.05, i, 'stand'));
+    c.restore();
+  }
   // Each park has its own color grade; day games warm toward golden hour
   const GRADE = { mirage: 'rgba(255,160,80,.10)', pilgrims: 'rgba(110,140,190,.12)', gators: 'rgba(90,140,50,.12)', crabs: 'rgba(70,160,170,.08)', lumberjacks: 'rgba(170,110,60,.08)', senators: 'rgba(235,225,190,.08)', monks: 'rgba(140,110,200,.09)' };
   function grade(c, g, tense, night) {
@@ -1007,10 +1310,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     const PS = atCF(0, 60.5)[2]; // how big he stands out there
     later(P.mound[1], () => player(c, P.mound[0], P.mound[1], PS, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0, skinKey: (weBat ? g.oppP.name : g.ourP.name) || 'p' }));
     QUEUE = null;
-    Q.sort((p1, p2) => p1[0] - p2[0]).forEach(q => q[1]());
+    const covered = !!(st.tarp && t < st.tarp.until); // a rain delay clears the field
+    if (!covered) Q.sort((p1, p2) => p1[0] - p2[0]).forEach(q => q[1]());
     const headY = P.mound[1] - 78 * PS; // the pitcher's head
-    if (weBat && P0.ire > 80) { c.strokeStyle = 'rgba(230,230,230,.7)'; c.lineWidth = 3; for (let s2 = 0; s2 < 2; s2++) { const sx = P.mound[0] + (s2 ? 8 : -8), sy = headY - 6; c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.sin(secs * 6 + s2) * 6, sy - 12, sx, sy - 22 - (secs * 30 % 10)); c.stroke(); } }
-    if (weBat && P0.ire > 60 && !rmNow && pk > 2 && t - st.lastSpit > 4200) { st.lastSpit = t; st.spit.push({ x: P.mound[0] + 8, y: headY + 8, vx: 2.2, vy: -1.2, life: 1 }); }
+    if (!covered && weBat && P0.ire > 80) { c.strokeStyle = 'rgba(230,230,230,.7)'; c.lineWidth = 3; for (let s2 = 0; s2 < 2; s2++) { const sx = P.mound[0] + (s2 ? 8 : -8), sy = headY - 6; c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + Math.sin(secs * 6 + s2) * 6, sy - 12, sx, sy - 22 - (secs * 30 % 10)); c.stroke(); } }
+    if (!covered && weBat && P0.ire > 60 && !rmNow && pk > 2 && t - st.lastSpit > 4200) { st.lastSpit = t; st.spit.push({ x: P.mound[0] + 8, y: headY + 8, vx: 2.2, vy: -1.2, life: 1 }); }
     mascot(c, g, st, t, secs);
     // shadow of the stands creeps across the field through a day game
     if (g.weather === 'sun') {
@@ -1088,12 +1392,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     st.caps = part(st.caps, p => { p.x += p.vx; p.y += p.vy; p.vy += .2; p.r += p.vr; if (p.y > 290) p.life -= .05; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.beginPath(); c.ellipse(0, 0, 6, 4, 0, Math.PI, 0); c.fill(); rect(c, 0, -1, 8, 2, p.c); c.restore(); });
     // weather
     if (g.weather === 'rain') { c.strokeStyle = 'rgba(200,215,230,.55)'; c.lineWidth = 1.4; st.rain.forEach(r => { if (!rmNow) { r.y += r.v; r.x -= r.v * .25; } if (r.y > H) { r.y = -10; r.x = Math.random() * W; } c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(r.x - 3, r.y + 12); c.stroke(); }); }
-    // the tarp crew pulls the tarp over the infield
-    if (st.tarp && t < st.tarp.until) {
-      const k = rmNow ? 1 : Math.min(1, (t - st.tarp.t) / 2600), tx = lerp(-200, P.second[0] + 260, ease(k));
-      c.fillStyle = '#2a4a8a'; c.beginPath(); c.moveTo(P.plate[0] - 200, P.plate[1] + 10); c.lineTo(Math.min(tx, P.plate[0] + 260), P.plate[1] + 10); c.lineTo(Math.min(tx, P.plate[0] + 280) + 40, H); c.lineTo(P.plate[0] - 300, H); c.closePath(); c.fill();
-      for (let i = 0; i < 6; i++) player(c, Math.min(tx, P.plate[0] + 270) + 10 - i * 8, P.plate[1] + 40 + i * 30, .7, '#e3ae2a', k < 1 ? 'run' : 'stand', secs + i, { cap: '#1f1b16', pants: '#1f1b16' });
-    }
+    if (covered) drawTarp(c, st, t, secs);
     if (g.weather === 'sun') {
       // the sun drops toward the stands as the innings pass
       const sk = clamp((g.inning - 1) / 9, 0, 1), sx = lerp(820, 880, sk), sy = lerp(40, 88, sk);
@@ -1293,7 +1592,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         c.textAlign = 'left'; c.restore();
         return;
       }
-      rect(c, 0, 0, GW, GH, `rgba(8,12,10,${.72 * k})`);
+      rect(c, 0, 0, GW, GH, `rgba(8,12,10,${.42 * k})`);
       const half = (side, col) => { c.fillStyle = col; c.beginPath(); const sx = side ? lerp(GW, GW / 2 - 30, ease(k)) : lerp(-GW / 2, 0, ease(k)); c.moveTo(sx, 70); c.lineTo(sx + GW / 2 + 30, 70); c.lineTo(sx + GW / 2, 300); c.lineTo(sx - 30 * (side ? 1 : 0), 300); c.fill(); return sx; };
       const shade = hx => { const n = parseInt(String(hx).slice(1), 16); if (isNaN(n)) return hx; const f = .55; return `rgb(${Math.round((n >> 16) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`; };
       const a = half(0, shade(T0.colorA || '#b8241b')), b = half(1, shade(T0.colorB || '#25508f'));
