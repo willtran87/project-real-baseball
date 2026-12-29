@@ -124,7 +124,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const sev = Math.min(3, 1 + (incidents ? 1 : 0) + (rep.ban ? 1 : 0) + (rep.ire >= 100 ? 1 : 0));
     if (!rep.win && O && O.rivalry >= 40) return { kind: 'rival', sev, name: `THE ${String(T.city).toUpperCase()} COURIER`, tag: `PROUDLY BIASED · HOME OF THE ${String(T.name).toUpperCase()}`, kicker: `${T.name} humble the league's villains`, color: T.color };
     if (incidents || rep.ban || rep.ire >= 120) return { kind: 'tabloid', sev, name: 'THE DAILY SCREAMER', tag: 'ALL THE NEWS THAT\'S FIT TO SCREAM', kicker: incidents >= 2 ? 'Exclusive! Pictures inside!' : 'Shocking scenes at the ballpark', color: '#b8241b' };
-    return { kind: 'broadsheet', sev, name: 'THE DAILY BOX SCORE', tag: rep.playoff ? 'CHAMPIONSHIP SERIES EDITION' : `SEASON ${S.season || 1} · GAME ${S.day}`, kicker: rep.win ? 'Sports' : 'Sports · Late edition', color: '#1f1b16' };
+    return { kind: 'broadsheet', sev, name: 'THE DAILY BOX SCORE', tag: rep.playoff ? 'POSTSEASON EDITION' : `SEASON ${S.season || 1} · GAME ${S.day}`, kicker: rep.win ? 'Sports' : 'Sports · Late edition', color: '#1f1b16' };
   };
   ART.dateline = (S, paper) => {
     const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
@@ -812,7 +812,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       <rect width="1200" height="120" fill="url(#rus)"/><rect y="42" width="1200" height="66" fill="#2a2d38"/><g opacity=".8">${fans}</g><rect y="104" width="1200" height="20" fill="#1e4a35"/><path d="M0 104.500 H1200" stroke="#e8c13f" stroke-width="3"/><rect y="124" width="1200" height="140" fill="url(#rug)"/>${[0, 2, 4, 6].map(i => `<path d="M${i * 170 - 40} 260 L${300 + i * 95} 124 H${395 + i * 95} L${i * 170 + 130} 260Z" fill="#fff" opacity=".05"/>`).join('')}
       <ellipse cx="600" cy="190" rx="210" ry="22" fill="#b98a5c"/><ellipse cx="600" cy="190" rx="150" ry="14" fill="#000" opacity=".2"/><ellipse cx="600" cy="110" rx="330" ry="110" fill="url(#rul)"/>
       <g transform="translate(150 36)"><rect width="190" height="76" fill="#0f2419" stroke="${K}" stroke-width="3"/><rect x="5" y="5" width="180" height="66" fill="none" stroke="#e8c13f" stroke-width="1.6"/><g font-family="IBM Plex Sans Condensed, sans-serif" font-weight="800" font-size="16" fill="#f7f2df"><text x="95" y="21" text-anchor="middle" font-size="11" letter-spacing="2" fill="#e8c13f">SERIES FINAL</text><text x="16" y="42">${esc(String(T.name).toUpperCase())}</text><text x="174" y="42" text-anchor="end" fill="#ffd36b">${l}</text><text x="16" y="62">${esc(us)}</text><text x="174" y="62" text-anchor="end">${w}</text></g></g>
-      ${pile}<g transform="translate(598 88)"><path d="M-11 -20 H11 V-10 Q9 1 3 4 V10 H8 V15 H-8 V10 H-3 V4 Q-9 1 -11 -10Z" fill="#f0c04a" stroke="${K}" stroke-width="2.200" stroke-linejoin="round"/><path d="M-11 -17 H-17 Q-18 -5 -8 -3 M11 -17 H17 Q18 -5 8 -3" fill="none" stroke="${K}" stroke-width="2"/></g>${conf}
+      ${pile}${S && UW.lostSemi(S) ? '' : `<g transform="translate(598 88)"><path d="M-11 -20 H11 V-10 Q9 1 3 4 V10 H8 V15 H-8 V10 H-3 V4 Q-9 1 -11 -10Z" fill="#f0c04a" stroke="${K}" stroke-width="2.200" stroke-linejoin="round"/><path d="M-11 -17 H-17 Q-18 -5 -8 -3 M11 -17 H17 Q18 -5 8 -3" fill="none" stroke="${K}" stroke-width="2"/></g>`}${conf}
       <path d="M0 0 H1200 V24 H0Z" fill="#1b2621"/><path d="M0 24 H1200" stroke="${K}" stroke-width="3"/><path d="M0 20 H1200" stroke="#3f5a4d" stroke-width="2"/>${[90, 400, 784, 1094].map(post).join('')}
       <rect y="196" width="1200" height="11" fill="#2f6b52" stroke="${K}" stroke-width="2.400"/><path d="M0 199 H1200" stroke="#7fb99c" stroke-width="2"/><path d="M0 236 H1200" stroke="#23322b" stroke-width="7"/><path d="${Array.from({ length: 41 }, (_, i) => `M${i * 30} 207 V260`).join('')}" stroke="#23322b" stroke-width="3"/>
       ${back(32, 1, { num: 27 })}${back(170, 0, { num: 4, lean: -4 })}${back(272, 3, { num: 31, cap: false })}${back(356, 2, { num: 8, lean: 5 })}${back(470, 4, { num: 12, lean: -3 })}${back(720, 1, { num: 19, lean: 4, hair: '#a0662e' })}${back(862, 3, { num: 45 })}${back(966, 0, { num: 7, lean: -6, cap: false, hair: '#5a3a1e' })}${back(1052, 2, { num: 22 })}${back(1164, 4, { num: 3, lean: 3 })}
@@ -915,6 +915,17 @@ var UW = globalThis.UW = globalThis.UW || {};
       choirboys: () => `<ellipse cx="24" cy="7" rx="13" ry="4" fill="none" stroke="${K}" stroke-width="5.500"/><ellipse cx="24" cy="7" rx="13" ry="4" fill="none" stroke="${G}" stroke-width="2.600"/>` + ball(24, 29, 15) + l('M18 27Q20 25 22 27M26 27Q28 25 30 27', K, 2) + l('M20 34Q24 37 28 34', K, 1.8),
       vendetta: () => o('M4 12H18L21 16H44V43H4Z', T) + o('M9 8H34V36H9Z', P, 1.6) + l('M13 13H29M13 18H25', K, 1.5) + o('M4 21H44V43H4Z', '#cfa25c') + `<g transform="rotate(-9 24 32)">${o('M10 27H38V38H10Z', 'none', 2)}<path d="M10 27H38V38H10Z" fill="${P}" stroke="${R}" stroke-width="2"/>${t(24, 35.500, 7.500, R, 'GRUDGE')}</g>` + c(39, 9, 4, R, 1.6) + l('M39 13V19', K, 1.6),
       inherited: () => o('M5 23H43V45H5Z', '#c79a5b') + o('M5 23L11 16H37L43 23Z', '#a97d44') + o('M13 21L16 6L25 8L22 21Z', P, 1.6) + bat(31, 25, 16) + o('M5 23H43V45H5Z', '#c79a5b') + o('M12 28H36V40H12Z', '#1f3a2b', 1.6) + t(24, 38, 11, '#f7f2df', '4-11'),
+      // in-game: your calls, the coach's signals and the manager's moves (v24)
+      grind: () => o('M4 8H44V38H4Z', '#1f3a2b') + o('M10 38V45M38 38V45', 'none', 3) + t(24, 30, 20, '#ffd36b', '3-2') + [11, 18, 25].map(x => `<circle cx="${x}" cy="34" r="1.900" fill="#8fd19e"/>`).join('') + [33, 38].map(x => `<circle cx="${x}" cy="34" r="1.900" fill="#ff8a7e"/>`).join(''),
+      ambush: () => bat(35, 15, 24) + o('M3 45Q0 36 7 33Q4 24 13 23Q16 15 24 19Q33 14 36 23Q45 24 42 33Q48 37 45 45Z', V) + `<circle cx="18" cy="33" r="4.200" fill="#fff" stroke="${K}" stroke-width="1.600"/><circle cx="30" cy="33" r="4.200" fill="#fff" stroke="${K}" stroke-width="1.600"/><circle cx="19.500" cy="33.500" r="1.700" fill="${K}"/><circle cx="31.500" cy="33.500" r="1.700" fill="${K}"/>` + l('M13 27L20 28.500M35 27L28 28.500', K, 2.2),
+      assault: () => o('M5 20H13L33 8V40L13 29H5Z', R) + o('M33 6Q38 24 33 42Z', '#d9574b') + o('M10 29H17L20 43H13Z', D) + l('M40 15L45 11M41 24H46M40 33L45 37', K, 2.4),
+      fuse: () => ball(21, 29, 15) + o('M27 12L34 16L31 21L24 17Z', D, 1.8) + l('M31 14Q35 5 41 9', N, 2.6) + o('M41 2L42.500 6.500L47 6L43.500 9.500L46 14L41 11.500L37 15L38 10L34 7L39 6.500Z', G, 1.5),
+      jockey: () => o('M4 6H44V33H24L14 44L15 33H4Z', P) + t(24, 27, 17, R, '#@!'),
+      cool: () => o('M18 4H30V11H18Z', D) + o('M19 11H29Q43 17 42 31Q41 45 24 45Q7 45 6 31Q5 17 19 11Z', '#7fb2de') + l('M24 20V40M15.500 25L32.500 35M32.500 25L15.500 35', '#fff', 3) + l('M21 22L24 25L27 22M21 38L24 35L27 38', '#fff', 2),
+      pinch: () => o('M9 27Q8 9 24 9Q39 9 39 24L46 27Q45 31 38 30L37 34H26Q25 27 19 28V37Q10 37 9 27Z', R) + c(29, 22, 2.500, '#8f1b13', 1.500) + l('M7 43H34M30 39.500L34 43L30 46.500', K, 2.4) + l('M15 15Q19 12 25 12.500', '#ec8278', 2),
+      hitrun: () => o('M13 14L25 12L28 20Q34 26 43 27Q47 29 45 35H11Q9 24 13 14Z', B) + o('M11 35H45V39H11Z', P, 1.8) + [16, 24, 32, 40].map(x => o(`M${x - 2} 39H${x + 2}L${x} 44Z`, D, 1.300)).join('') + l('M23 19L28 16.500M25.500 23L31 20.500', '#fff', 2.200) + l('M2 18H8M1 25H7M2 32H7', K, 2.200),
+      ibb: () => o('M14 46V34Q8 28 7 22Q7 18 11 20L15 25V8Q15 5 18 5Q21 5 21 8V20V5Q21 2 24 2Q27 2 27 5V20V7Q27 4 30 4Q33 4 33 7V22V12Q33 9 36 9Q39 9 39 12V30Q39 35 35 38V46Z', '#e0ac82') + o('M12 41H37V47H12Z', D) + l('M21 20V25M27 20V25M33 22V26', K, 1.600),
+      pull: () => o('M8 26H40L44 44H4Z', R) + o('M4 20Q3 8 24 8Q45 8 44 20V24H34V18H14V24H4Z', R) + c(24, 34, 6.500, P) + c(24, 34, 2, K, 1) + l('M17 26V21M31 26V21', K, 2.200),
       // coaches
       ray: () => bust('#e0ac82', R, eyes + o('M12 15Q12 4 24 4Q36 4 36 15L40 17Q30 13 12 15Z', R) + o('M16 26Q20 22 24 25Q28 22 32 26Q28 28 24 27Q20 28 16 26Z', '#d8d2c4', 1.4) + l('M18 34L24 42L30 34', K, 1.5) + c(24, 43, 2.600, S, 1.4)),
       exump: () => bust('#c68b5f', '#26314a', eyes + o('M12 14Q12 3 24 3Q36 3 36 14Q24 10 12 14Z', D) + l('M14 9Q24 5 34 9M17 4V12M24 3V11M31 4V12', S, 1.8) + l('M20 26H28', K, 2) + o('M9 40H17V45H9Z', P, 1.3)),
@@ -923,6 +934,14 @@ var UW = globalThis.UW = globalThis.UW || {};
       knuckles: () => bust('#f1c9a5', '#5b6470', eyes + o('M14 15Q13 6 24 6Q35 6 34 15Q30 10 24 11Q18 10 14 15Z', '#8a5a2b') + l('M17 17L22 18M31 17L26 18', K, 2) + o('M22.500 20L27 22L25 25.500H21.500Z', '#e5a67f', 1.4) + l('M19 29H29', K, 2) + `<g transform="rotate(-24 31 25)">${o('M27.500 23.500H34.500V26.500H27.500Z', '#f3dfb8', 1.2)}</g>` + o('M4 37Q4 32 9 32Q14 32 14 37V44H4Z', R, 1.8))
     };
     return A[id] ? `<svg class="act-art play-art" viewBox="0 0 48 48" width="${size || 44}" height="${size || 44}" aria-hidden="true">${A[id]()}</svg>` : id === 'villain' ? ART.archArt('villain', size) : '';
+  };
+
+  // The league's seal, at the foot of the official rulebook (v24)
+  ART.leagueSeal = size => {
+    const pts = Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24, r = i % 2 ? 54 : 58; return `${(60 + Math.cos(a) * r).toFixed(1)} ${(60 + Math.sin(a) * r).toFixed(1)}`; }).join('L');
+    return `<svg viewBox="0 0 120 120" width="${size || 92}" height="${size || 92}" aria-hidden="true"><path d="M${pts}Z" fill="#8e1a13"/><circle cx="60" cy="60" r="47" fill="none" stroke="#f4e6cf" stroke-width="1.600"/><circle cx="60" cy="60" r="33" fill="none" stroke="#f4e6cf" stroke-width="1.600"/>
+      ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<circle cx="${(60 + Math.cos(a) * 40).toFixed(1)}" cy="${(60 + Math.sin(a) * 40).toFixed(1)}" r="2.200" fill="#f4e6cf"/>`; }).join('')}
+      <path d="M40 56H80L60 42Z" fill="#f4e6cf"/><path d="M42 74H78V78H42ZM45 58H50V72H45ZM57.500 58H62.500V72H57.500ZM70 58H75V72H70Z" fill="#f4e6cf"/></svg>`;
   };
 
   // How it works, in three panels: write the rule, he loses it, you score (v23)

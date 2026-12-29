@@ -2,6 +2,18 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v24: the dugout, the Arms Race and the bracket
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **During a game** | Your calls, the coach's signals and the manager's moves each have a picture. Moves you can't make yet stay readable, with when they open written under each one. |
+| **The Arms Race** | An open book: your tricks on one page, each with its picture and how much you've used it, and the league's amendments on the other. An amendment and the trick that caused it carry the same number. A bar across the top shows how much of your notebook is still legal. |
+| **Playoffs** | The front office shows the four-team bracket, with the score of the series you're in. |
+| **Tonight's game** | The opposing starter has a photo. "Run the numbers" results are laid out as figures you can compare. |
+| **Fixed** | The semifinal was called the Championship Series on the front office, the scoreboard and the season-ending page, and losing it made you a "runner-up". A red pin covered the text of combination discoveries in the play-by-play. On phones, the Postseason badge pushed league heat onto a line of its own. |
+
 ## v23: the title screen, the Clubhouse and your career
 
 No rules, balance or save changes.

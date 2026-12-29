@@ -338,6 +338,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const P = S.playoff, better = !P.oppSeed || (P.seed || 1) < P.oppSeed;
     return (P.w + P.l) % 2 === 0 ? better : !better;
   };
+  UW.lostSemi = S => S.outcome === 'lost' && !!S.playoff && S.playoff.lostRound === 1; // out in the semifinal, so not a runner-up
   UW.roundName = S => (S.phase === 'playoffs' && S.playoff && S.playoff.round === 1 ? 'Semifinal' : 'Championship Series');
   UW.nextStarter = S => { const O = S.opps[UW.nextOpp(S)]; return O.starters[O.next % 3]; };
   UW.seriesInfo = S => {

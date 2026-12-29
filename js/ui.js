@@ -282,7 +282,7 @@
   function headerHTML() {
     const st = S.standings.us;
     let sub;
-    if (S.phase === 'playoffs') sub = `CHAMPIONSHIP SERIES vs ${esc(UW.teamById(S.playoff.opp).name)} — ${S.playoff.w}-${S.playoff.l}`;
+    if (S.phase === 'playoffs') sub = `${UW.roundName(S).toUpperCase()} vs ${esc(UW.teamById(S.playoff.opp).name)} — ${S.playoff.w}-${S.playoff.l}`;
     else {
       const si = UW.seriesInfo(S);
       sub = `Game ${S.day + 1}/${UW.totalGames(S)} · <b>${st.w}-${st.l}</b> · series game ${si.game} (${si.w}-${si.l})`;
@@ -414,7 +414,7 @@
         <div class="tn-sky" aria-hidden="true">${UW.ART.skyline(T)}</div>
         <div class="tn-grid">
           <div class="tn-who">
-            <div class="kicker">${S.phase === 'playoffs' ? `CHAMPIONSHIP SERIES — GAME ${S.playoff.w + S.playoff.l + 1} (${S.playoff.w}-${S.playoff.l})` : `TONIGHT · SERIES ${S.sIdx + 1} — GAME ${si.game} OF 3 · ${si.w}-${si.l}`}</div>
+            <div class="kicker">${S.phase === 'playoffs' ? `${UW.roundName(S).toUpperCase()} — GAME ${S.playoff.w + S.playoff.l + 1} (${S.playoff.w}-${S.playoff.l})` : `TONIGHT · SERIES ${S.sIdx + 1} — GAME ${si.game} OF 3 · ${si.w}-${si.l}`}</div>
             <h2 class="flexrow">${UW.ART.crest(T, 56)} <span>${home ? 'vs' : 'at'} ${esc(T.city)} ${esc(T.name)}</span></h2>
             <div class="small">${esc(T.blurb)}</div>
             <div class="flexrow small mt">
@@ -437,6 +437,7 @@
           </div>
         </div>
       </div>
+      ${bracketHTML()}
       <div class="office-sub mt">
         <div class="col">
           <div class="dossier card" style="background:var(--news)">${dossierHTML(sp, O)}</div>
@@ -475,6 +476,19 @@
       </div>`;
   }
 
+  // The four playoff teams, drawn as a bracket. The other semifinal stays sealed until you have won yours.
+  function bracketHTML() {
+    const P = S.playoff, seeds = S.phase === 'playoffs' && P && P.seeds;
+    if (!seeds || seeds.length < 4) return '';
+    const first = seeds[4 - P.seed], rest = seeds.filter(id => id !== 'us' && id !== first), final = P.round === 2;
+    const team = (id, wins, cls) => { const t = id === 'us' ? { id: 'us', name: S.teamName.split(' ').pop(), city: S.teamName, color: '#b8241b' } : UW.teamById(id); return `<div class="bt ${id === 'us' ? 'us' : ''} ${cls || ''}"><i>${seeds.indexOf(id) + 1}</i>${UW.ART.crest(t, 28)}<span>${esc(t.name)}</span>${wins === '' ? '' : `<b>${wins}</b>`}</div>`; };
+    return `<div class="card mt bracket"><h3>The bracket <span class="muted small">best of three</span></h3><div class="bk">
+        <div class="bk-semi"><div class="bm ${final ? '' : 'now'}"><small>Semifinal</small>${team('us', final ? '✓' : P.w)}${team(first, final ? '' : P.l, final ? 'gone' : '')}</div>
+          <div class="bm"><small>Semifinal</small>${rest.map(id => team(id, final && id === P.other ? '✓' : '', final && id !== P.other ? 'gone' : '')).join('')}</div></div>
+        <div class="bk-final"><div class="bm ${final ? 'now' : ''}"><small>Championship Series</small>${final ? team('us', P.w) + team(P.other, P.l) : '<div class="bt tbd"><span>Your semifinal</span></div><div class="bt tbd"><span>The other one</span></div>'}</div></div>
+        <div class="bk-cup" aria-hidden="true">${UW.ART.trophy(84)}</div></div></div>`;
+  }
+
   function intelHTML(O) {
     const rows = [];
     if (O.counter) rows.push(`<li><b>Counter-scouting:</b> ${UW.COUNTERS[O.counter]}</li>`);
@@ -506,13 +520,10 @@
     const showWin = S.phil === 'analyst' || S.research.composure;
     const fz = proj.fuzzy;
     const r = (x, f) => fz ? `${f(x * 0.7)}–${f(x * 1.3)}` : f(x);
-    return `<div class="proj mt"><div class="muted small">PROJECTION — ${d.n} simulated games, based on what you've scouted</div>
-      <div class="flexrow">
-        <span><b>${r(d.ire, Math.round)}</b> ire</span><span><b>${r(d.heat, x => x.toFixed(1))}</b> heat</span>
-        <span><b>${d.malice.toFixed(1)}</b> malice runs</span><span><b>${d.retal.toFixed(2)}</b> retaliations</span>
-        <span><b>${pct(d.chasedPct)}</b> starter broken</span>
-        ${showWin ? `<span><b>${pct(d.winPct)}</b> win</span>` : '<span class="muted">win odds: Analyst only</span>'}
-      </div></div>`;
+    const cells = [[r(d.ire, Math.round), 'ire'], [r(d.heat, x => x.toFixed(1)), 'league heat'], [d.malice.toFixed(1), 'malice runs'], [d.retal.toFixed(2), 'retaliations'], [pct(d.chasedPct), 'chance you break their starter']];
+    if (showWin) cells.unshift([pct(d.winPct), 'chance you win']);
+    return `<div class="proj mt"><div class="small"><b>Projection</b> from ${d.n} simulated games and what you've scouted</div>
+      <div class="projgrid">${cells.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>${showWin ? '' : '<div class="small muted">Win odds take an Analyst, or Composure Analytics.</div>'}</div>`;
   }
 
   function moodOf(ire) {
@@ -531,8 +542,9 @@
 
   function dossierHTML(sp) {
     const nem = sp.nemesis ? '<span class="stamp" style="font-size:13px;margin-left:8px">NEMESIS</span>' : '';
+    const mug = `<div class="mug">${UW.FX.playerFace(sp, 74, UW.teamById(UW.nextOpp(S)).color)}<small>Tonight's starter</small></div>`;
     if (!sp.scouted) {
-      return `<div class="nm">${esc(sp.name)} ${nem}</div>
+      return `${mug}<div class="nm">${esc(sp.name)} ${nem}</div>
         <div class="small">Temperament: <span class="redacted">VOLATILE</span> · Composure: <span class="redacted">00</span></div>
         <div class="small mt">Known triggers: <span class="redacted">celebrations, dugout chatter</span></div>
         ${historyLine(sp)}
@@ -541,7 +553,7 @@
     const notable = UW.notableTags(sp);
     const unknown = notable.filter(t => !sp.known.includes(t)).length;
     const rows = sp.known.map(t => [t, sp.triggers[t]]).sort((a, b) => b[1] - a[1]);
-    return `<div class="nm">${esc(sp.name)} <span class="nick">"${esc(sp.nick)}"</span> ${nem}</div>
+    return `${mug}<div class="nm">${esc(sp.name)} <span class="nick">"${esc(sp.nick)}"</span> ${nem}</div>
       <div class="small">Temperament: <b>${UW.TEMPERS[sp.temper].label}</b> · Composure <b>${sp.comp}</b> · Stuff ${sp.stuff} · Control ${sp.control}</div>
       <div class="mt">${rows.map(([t, m]) => `<div class="trig ${m >= 1.4 ? 'hot' : m <= 0.6 ? 'cold' : ''}">
         <span>${UW.TAGS[t]}</span><span class="bar"><i style="width:${Math.min(100, m / 2.3 * 100)}%"></i></span>
@@ -875,7 +887,7 @@
   function renderGameShell() {
     G._lastIre = G.oppP.ire; G._lastStep = -1; G._lastLi = G.li;
     app.innerHTML = `<div class="hdr"><div class="team">${esc(S.teamName)} ${G.home ? 'vs' : 'at'} ${esc(G.T.city)} ${esc(G.T.name)}
-        <small>${S.phase === 'playoffs' ? 'Championship Series' : `Game ${S.day + 1} · Series game ${UW.seriesInfo(S).game} of 3`} · Umpire ${esc(G.ump.name)}</small></div></div>
+        <small>${S.phase === 'playoffs' ? UW.roundName(S) : `Game ${S.day + 1} · Series game ${UW.seriesInfo(S).game} of 3`} · Umpire ${esc(G.ump.name)}</small></div></div>
       <div class="game mt">
         <div class="scoreboard" id="sb"></div>
         <div class="sr-only" id="bcast-say" aria-live="polite"></div>
@@ -971,12 +983,11 @@
     const callOpen = Object.keys(UW.PLAYS).some(id => UW.Game.canCall(g, id)), callsLeft = Object.keys(UW.PLAYS).filter(id => !(g.playsUsed || {})[id]).length;
     document.getElementById('sig').innerHTML = `<h3>Your call <span class="muted small">top of your half-inning, once each</span></h3>
       <div class="small ${callOpen ? 'pen' : 'muted'}" style="margin:-2px 0 6px">${g.done ? 'Game over.' : callOpen ? 'Open now: pick one before the first pitch.' : callsLeft ? `Opens at the top of your next half-inning (${callsLeft} left).` : 'All used this game.'}</div>
-      <div class="plays">${Object.entries(UW.PLAYS).map(([id, p]) => `<button class="ghost tiny ${g.halfPlay === id ? 'on' : ''}" data-act="call" data-id="${id}" title="${esc(p.desc)}" ${UW.Game.canCall(g, id) ? '' : 'disabled'}>${(g.playsUsed || {})[id] ? '✓ ' : ''}${p.name}</button>`).join('')}</div>
+      <div class="calls">${Object.entries(UW.PLAYS).map(([id, p]) => { const used = (g.playsUsed || {})[id]; return `<button class="${g.halfPlay === id ? 'on' : ''} ${used ? 'used' : ''}" data-act="call" data-id="${id}" title="${esc(p.desc)}" ${UW.Game.canCall(g, id) ? '' : 'disabled'}>${UW.ART.playArt(id, 38)}<b>${p.name}</b>${used ? `<small>${g.halfPlay === id ? 'On now' : 'Used'}</small>` : ''}</button>`; }).join('')}</div>
       <h3 class="mt">Coach's signals <span class="muted small">${g.signals} left</span></h3>
-      <div class="signals">${Object.entries(UW.SIGNALS).map(([id, s]) => `<button data-act="signal" data-id="${id}" ${g.signals <= 0 || g.done || g.isReplay ? 'disabled' : ''}>${s.name}<span>${s.desc}</span></button>`).join('')}</div>
+      <div class="signals">${Object.entries(UW.SIGNALS).map(([id, s]) => `<button data-act="signal" data-id="${id}" ${g.signals <= 0 || g.done || g.isReplay ? 'disabled' : ''}>${UW.ART.playArt(id, 36)}<b>${s.name}</b><span>${s.desc}</span></button>`).join('')}</div>
       <h3 class="mt">Manage</h3>
-      <div class="plays">${Object.entries(UW.MANAGE).map(([id, x]) => { const ok = !g.isReplay && UW.Game.canManage(g, id); return `<button class="ghost tiny" data-act="manage" data-id="${id}" title="${esc(x.desc + (x.when ? ' Available ' + x.when + '.' : ''))}" ${ok ? '' : 'disabled'}>${x.name}${ok || !x.when ? '' : `<span class="sr-only"> (available ${x.when})</span>`}</button>`; }).join('')}</div>
-      <div class="small muted">${Object.values(UW.MANAGE).filter(x => x.when).map(x => `<b>${x.name}</b>: ${x.when}`).join(' · ')}</div>
+      <div class="manage">${Object.entries(UW.MANAGE).map(([id, x]) => { const ok = !g.isReplay && UW.Game.canManage(g, id); return `<button data-act="manage" data-id="${id}" title="${esc(x.desc)}" ${ok ? '' : 'disabled'}>${UW.ART.playArt(id, 28)}<b>${x.name}</b>${x.when ? `<span>${x.when[0].toUpperCase() + x.when.slice(1)}</span>` : ''}</button>`; }).join('')}</div>
       ${g.weather && g.weather !== 'clear' ? `<div class="small muted mt">☁ ${UW.WEATHER[g.weather].label}</div>` : ''}`;
 
     document.getElementById('ctl').innerHTML = g.isReplay && g.done
@@ -1092,7 +1103,7 @@
             const them = S.standings[g.T.id] || { w: 0, l: 0 }, us = S.standings.us;
             G._tapeUntil = Date.now() + 4600;
             UW.FX.play('sting');
-            UW.BCAST.event('tape', { title: S.phase === 'playoffs' ? 'CHAMPIONSHIP SERIES · GAME 1' : 'SERIES OPENER · TALE OF THE TAPE',
+            UW.BCAST.event('tape', { title: S.phase === 'playoffs' ? `${UW.roundName(S).toUpperCase()} · GAME 1` : 'SERIES OPENER · TALE OF THE TAPE',
               nameA: S.teamName, recA: `${us.w}-${us.l}`, colorA: '#8f1d16', gmA: UW.ART.manager(UW.ART.managerLevel(S), 60), gmNameA: 'Your GM',
               gmB: UW.MANAGERS[g.T.id] ? UW.ART.managerBust(UW.MANAGERS[g.T.id].name, g.T.color, 60) : '', gmNameB: UW.MANAGERS[g.T.id] ? UW.MANAGERS[g.T.id].name : '', crestA: UW.ART.crest({ id: 'us', name: S.teamName.split(' ').pop(), city: S.teamName, color: '#b8241b' }, 96),
               nameB: `${g.T.city} ${g.T.name}`, recB: `${them.w}-${them.l}`, colorB: UW.BCAST.clash(g.T.color || '#25508f', '#b8241b') ? '#2c3445' : (g.T.color || '#25508f'), crestB: UW.ART.crest(g.T, 96), rivalry: (S.opps[g.T.id] || {}).rivalry || 0 });
@@ -1614,7 +1625,7 @@
       case 'rm': UW.FX.reducedMotion = !UW.FX.reducedMotion; try { localStorage.setItem('uw-rm', UW.FX.reducedMotion ? '1' : '0'); } catch (err) { /* ignore */ } document.body.classList.toggle('rm', UW.FX.reducedMotion); break;
       case 'share': {
         const st = S.standings.us;
-        const txt = S.daily ? UW.dailyShare(S) : `UNWRITTEN — ${esc(S.teamName)}, Season ${S.season || 1}\n${st.w}-${st.l} · ${({ champion: '🏆 Champion', lost: '🥈 Runner-up', missed: '❌ Missed playoffs' })[S.outcome] || ''}\n${S.malice.toFixed(1)} malice runs · villainy ${Math.round(S.villainy)} · ${S.written.length} rules written because of me`;
+        const txt = S.daily ? UW.dailyShare(S) : `UNWRITTEN — ${esc(S.teamName)}, Season ${S.season || 1}\n${st.w}-${st.l} · ${({ champion: '🏆 Champion', lost: UW.lostSemi(S) ? 'Semifinalist' : '🥈 Runner-up', missed: '❌ Missed playoffs' })[S.outcome] || ''}\n${S.malice.toFixed(1)} malice runs · villainy ${Math.round(S.villainy)} · ${S.written.length} rules written because of me`;
         try { navigator.clipboard.writeText(txt); toast('Copied to clipboard.'); } catch (err) { toast(txt); }
         return;
       }

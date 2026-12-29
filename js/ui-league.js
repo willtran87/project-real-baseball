@@ -240,19 +240,29 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     const combos = UW.COMBOS.filter(c => S.combos[c.id]);
     const written = S.written.slice().sort((x, y) => (x.season || 1) - (y.season || 1) || x.day - y.day);
     const repeals = S.repeals || [];
+    // every amendment has a number, and the trick that caused it carries the same one
+    const nums = id => written.map((w, i) => (w.rule === id ? i + 1 : 0)).filter(Boolean);
+    const legal = found.filter(f => UW.usable(S, f.id)).length, most = Math.max(1, ...found.map(f => f.st.total));
+    const stamp = { banned: 'Banned', closed: 'Closed', loophole: 'Loophole' };
+    const when = (season, day) => ((S.season || 1) > 1 ? `season ${season || 1}, ` : '') + `game ${day + 1}`;
     return `<h2>The Arms Race <button class="ghost tiny" data-act="exportnb">📓 Export the notebook</button></h2>
-      <p class="small muted" style="margin-top:-4px">Your notebook on the left. The official rulebook — amended because of you — on the right.</p>
-      <div class="arms">
-        <div class="book mine"><h3>📓 Your notebook <span class="muted small">${found.length} rules · ${combos.length} combos</span></h3>
-          ${found.map(f => `<div class="entry"><span class="d">S${f.season} G${f.day + 1}</span> <b>${esc(R(f.id).name)}</b>
-            ${f.st.status === 'banned' ? '<span class="chip">banned</span>' : f.st.status === 'closed' ? '<span class="chip">closed</span>' : f.st.status === 'loophole' ? '<span class="chip">loophole</span>' : ''}
-            ${f.st.how === 'opponents' ? '<span class="small pen">learned from the enemy</span>' : f.st.how === 'archives' ? '<span class="small pen">from the archives</span>' : ''}
-            <span class="small muted">used ${f.st.total}×</span></div>`).join('')}
-          ${combos.length ? `<div class="small mt"><b>Combos:</b> ${combos.map(c => c.name).join(' · ')}</div>` : ''}
+      <p class="small muted" style="margin-top:-4px">Every trick you find goes in your notebook. Use one too much and the league writes a rule against it.</p>
+      <div class="card armscore"><span class="who">${UW.ART.character('coach', legal >= found.length / 2 ? 'smug' : 'neutral', 62)}<span><b>${legal}</b> still legal</span></span>
+        <div class="tug" role="img" aria-label="${legal} of your ${found.length} tricks are still legal"><i style="width:${(legal / Math.max(1, found.length) * 100).toFixed(0)}%"></i></div>
+        <span class="who law"><span><b>${written.length}</b> written into law</span>${UW.ART.character('commissioner', written.length > 2 ? 'angry' : written.length ? 'neutral' : 'smug', 62)}</span></div>
+      <div class="arms spread">
+        <div class="book mine"><h3>📓 Your notebook <span class="muted small">${found.length} rules · ${combos.length} combination${combos.length === 1 ? '' : 's'}</span></h3>
+          ${found.map(f => `<div class="trick ${stamp[f.st.status] ? 'st-' + f.st.status : ''}"><span class="pic">${UW.ART.ruleArt(f.id, R(f.id).kind)}</span>
+            <div><b>${esc(R(f.id).name)}</b>${nums(f.id).map(n => `<span class="amno" title="Amendment ${n}">${n}</span>`).join('')}${f.st.how === 'opponents' ? ' <span class="small pen">learned from the enemy</span>' : f.st.how === 'archives' ? ' <span class="small pen">from the archives</span>' : ''}
+              <div class="use"><i style="width:${(f.st.total / most * 100).toFixed(0)}%"></i></div><div class="small muted">${f.st.total ? `Used ${f.st.total}×` : 'Not used yet'} · found in ${when(f.season, f.day)}</div></div>
+            ${stamp[f.st.status] ? `<span class="tstamp">${stamp[f.st.status]}</span>` : ''}</div>`).join('')}
+          ${combos.length ? `<h4>Combinations</h4>${combos.map(c => `<div class="small tcombo"><b>${esc(c.name)}</b> ${esc(c.desc)}</div>`).join('')}` : ''}
         </div>
-        <div class="book theirs"><h3>⚖️ The official rulebook <span class="muted small">${written.length} amendments</span></h3>
-          ${written.length ? written.map(w => `<div class="entry"><span class="d">S${w.season || 1} G${w.day + 1}</span> ${esc(w.text)} ${w.closed ? '<span class="chip">loophole closed</span>' : ''}</div>`).join('') : '<div class="small muted">Untouched. For now.</div>'}
+        <div class="book theirs"><h3>⚖️ The official rulebook <span class="muted small">${written.length} amendment${written.length === 1 ? '' : 's'}</span></h3>
+          ${written.length ? written.map((w, i) => `<div class="amend"><span class="amno">${i + 1}</span><div><q>${esc(w.text)}</q>
+            <div class="small">${UW.RULES[w.rule] ? `Because of <b>${esc(R(w.rule).name)}</b>. ` : ''}Written after ${when(w.season, w.day)}${w.closed ? '. <b>Loophole closed.</b>' : ''}</div></div></div>`).join('') : '<div class="small muted">Untouched. For now.</div>'}
           ${repeals.map(r => `<div class="entry repeal"><span class="d">S${r.season}</span> <i>Repealed:</i> ${esc(R(r.rule).name)}</div>`).join('')}
+          <div class="seal" aria-hidden="true">${UW.ART.leagueSeal(written.length ? 92 : 132)}</div>
         </div>
       </div>`;
   }
@@ -278,7 +288,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       <div>
         <div class="card"><h3>Season by season</h3>
           ${c.seasons.length ? `<table><tr><th>Season</th><th>Record</th><th>Result</th><th>Malice</th><th>Bans</th></tr>
-            ${c.seasons.map(x => `<tr><td class="num">${x.season}</td><td>${x.w}-${x.l}</td><td>${{ champion: '🏆&nbsp;Champion', lost: 'Runner-up', missed: 'Missed playoffs' }[x.outcome]}</td><td class="num">${x.malice}</td><td class="num">${x.written}</td></tr>`).join('')}</table>` : '<div class="small muted">First season in progress.</div>'}
+            ${c.seasons.map(x => `<tr><td class="num">${x.season}</td><td>${x.w}-${x.l}</td><td>${{ champion: '🏆&nbsp;Champion', lost: 'Lost in the playoffs', missed: 'Missed playoffs' }[x.outcome]}</td><td class="num">${x.malice}</td><td class="num">${x.written}</td></tr>`).join('')}</table>` : '<div class="small muted">First season in progress.</div>'}
         </div>
         <div class="card mt"><h3>Legacy perks <span class="muted small">${S.legacyPts} point${S.legacyPts === 1 ? '' : 's'} to spend</span></h3>
           ${perksHTML()}
@@ -337,16 +347,17 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
   function endHTML() {
     const st = S.standings.us;
     const totalUses = Object.values(S.rules).reduce((a, r) => a + r.total, 0);
+    const semi = UW.lostSemi(S);
     const titles = {
       champion: ['CHAMPIONS.', 'You were objectively bad at baseball. It didn\'t matter.'],
-      lost: ['RUNNERS-UP.', 'So close. The ' + (S.playoff ? esc(UW.teamById(S.playoff.opp).name) : 'league') + ' remember everything you did. So does everyone else.'],
+      lost: [semi ? 'OUT IN THE SEMIS.' : 'RUNNERS-UP.', (semi ? 'One series short of the big one.' : 'So close.') + ' The ' + (S.playoff ? esc(UW.teamById(S.playoff.opp).name) : 'league') + ' remember everything you did. So does everyone else.'],
       missed: S.career && !S.career.fired ? ['MISSED THE PLAYOFFS.', 'The owner is "evaluating." Keep the notebook close.'] : ['FIRED.', 'The owner thanks you for "an interesting season" and asks you to leave the notebook.']
     }[S.outcome];
     const best = Object.entries(S.rules).sort((a, b) => b[1].total - a[1].total)[0];
     const nems = [];
     UW.TEAMS.forEach(t => S.opps[t.id].starters.forEach(sp => sp.nemesis && nems.push(sp.name)));
     if (!S._celebrated) { S._celebrated = true; setTimeout(() => { if (S && S.outcome === 'champion') UW.ART.confetti(); else if (S && S.career && S.career.fired) UW.ART.pinkSlip(S.teamName); }, 300); }
-    const fired = S.career && S.career.fired, look = S.outcome === 'champion' ? ['parade', '#e3ae2a', S.teamName] : fired ? ['firedDesk', '#b8241b', 'Clear out your desk.'] : S.outcome === 'lost' ? ['runnersUp', '#aab4bb', 'Second place. First in the notebook.'] : ['missedOut', '#5b86b0', 'See you in spring.'];
+    const fired = S.career && S.career.fired, look = S.outcome === 'champion' ? ['parade', '#e3ae2a', S.teamName] : fired ? ['firedDesk', '#b8241b', 'Clear out your desk.'] : S.outcome === 'lost' ? ['runnersUp', '#aab4bb', semi ? 'Final four. First in the notebook.' : 'Second place. First in the notebook.'] : ['missedOut', '#5b86b0', 'See you in spring.'];
     const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     return `${S.outcome === 'champion' && !S._trophySeen ? `<div class="title-moment" role="dialog" aria-label="Champions"><div class="tm-inner">${UW.ART.trophy(170)}
         <div class="tm-head">${UW.ART.lettered('CHAMPIONS', { color: '#e3ae2a' })}</div><div class="pen">${esc(S.teamName)}</div><div class="small">Season ${S.season || 1} · ${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about you</div>
@@ -358,7 +369,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       <div class="grid g3 mt">
         <div class="card endcard"><h3>${UW.ART.crest({ id: 'us', name: S.teamName.split(' ').pop(), city: S.teamName, color: '#b8241b' }, 34)}The record</h3>
           <div class="endbig">${st.w}–${st.l}<small>regular season</small></div>
-          <dl>${S.playoff ? row('Championship Series', `${S.playoff.w}–${S.playoff.l}`) : ''}${row('Malice runs', S.malice.toFixed(1))}${row('Villainy', Math.round(S.villainy))}${row('Budget', U.money(S.money))}</dl></div>
+          <dl>${S.playoff ? row(semi ? 'Semifinal' : 'Championship Series', `${S.playoff.w}–${S.playoff.l}`) : ''}${row('Malice runs', S.malice.toFixed(1))}${row('Villainy', Math.round(S.villainy))}${row('Budget', U.money(S.money))}</dl></div>
         <div class="card endcard"><h3>${UW.ART.actionArt('notebook2', 38)}The notebook</h3>
           <div class="endbig">${totalUses}<small>rules executed</small></div>
           <dl>${row('Favorite', best && best[1].total ? esc(R(best[0]).name) : 'None yet')}${row('Combos discovered', `${UW.COMBOS.filter(c => S.combos[c.id]).length} of ${UW.COMBOS.length}`)}${row('Nemeses made', nems.length)}</dl>${nems.length ? `<div class="small muted">${nems.map(esc).join(', ')}</div>` : ''}</div>
