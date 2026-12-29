@@ -383,7 +383,7 @@ test('UI: a full season through the stubbed DOM', () => {
   const mk = id => ({ id, innerHTML: '', value: 'Test', checked: false, hidden: false, files: null, dataset: {}, childNodes: [],
     classList: { add() {}, remove() {}, toggle() {} }, handlers: {}, style: { setProperty() {} },
     addEventListener(t, f) { this.handlers[t] = f; }, appendChild(c) { this.innerHTML += c.innerHTML || ''; }, insertBefore() {}, removeChild() {},
-    querySelector() { return mk('q'); }, setAttribute() {}, getBBox() {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0 });
+    querySelector() { return mk('q'); }, querySelectorAll() { return []; }, setAttribute() {}, getBBox() {}, scrollHeight: 0, scrollTop: 0, clientHeight: 0 });
   let modalRoot = null;
   globalThis.document = { getElementById: id => (els[id] = els[id] || mk(id)), createElement: () => (modalRoot = modalRoot || mk('modal')), body: Object.assign(mk('body'), { appendChild() {} }), addEventListener() {} };
   globalThis.setTimeout = () => 1; globalThis.clearTimeout = () => {}; globalThis.setInterval = () => 1; globalThis.clearInterval = () => {}; globalThis.requestAnimationFrame = f => f(); globalThis.performance = globalThis.performance || { now: () => Date.now() };

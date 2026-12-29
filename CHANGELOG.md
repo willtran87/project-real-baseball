@@ -2,6 +2,18 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v23: the title screen, the Clubhouse and your career
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Title screen** | Every way to play has a picture: the three team styles, the game modes, all eight rungs of the Ladder and all eight scenarios. Coaches are portraits, and the ones you haven't earned are silhouettes. The difficulty and coach you pick are explained on the page, not only in a tooltip. "How it works" is a three-panel strip. On phones and tablets, a saved season comes before the new-game form. |
+| **Career** | Your achievements stand on a trophy shelf. The owner has a portrait, team leaders have faces, records are easier to read, and legacy perks use the same picture cards as the offseason. |
+| **Clubhouse and trades** | Player types show their emblems. The roster, farm and trade tables fold to two or more lines when there isn't room for one. |
+| **League and Hall of Shame** | The League page's two columns are even, with empty frames waiting for the pitchers who know you. Repeated front pages are cropped differently. |
+| **Fixed** | Choosing a difficulty, coach or team style closed "More ways to play" for new players, and erased a team name you had typed. The roster, farm and trade tables ran past the edge of their cards on phones, tablets and small laptops. In high contrast, text and buttons on the title screen's notebook were nearly invisible. Achievements you hadn't earned were too faint to read on the Career page. |
+
 ## v22: season endings, Game Plan and the yearbook
 
 No rules, balance or save changes.

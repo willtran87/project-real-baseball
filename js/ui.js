@@ -121,7 +121,14 @@
   }
   function renderNow() {
     heatRose = !!(S && lastHeat !== null && S.heat > lastHeat); lastHeat = S ? S.heat : null;
-    if (!S) app.innerHTML = titleHTML();
+    if (!S) {
+      // choosing an option redraws the title: keep the sections that were open and the name typed so far
+      const was = [...app.querySelectorAll('.title-screen details')].map(d => d.open), typed = (document.getElementById('teamName') || {}).value;
+      app.innerHTML = titleHTML();
+      const now = app.querySelectorAll('.title-screen details');
+      if (was.length === now.length) now.forEach((d, i) => { d.open = was[i]; });
+      if (typed) document.getElementById('teamName').value = typed;
+    }
     else if (G) renderGameShell();
     else if (S.phase === 'over') app.innerHTML = endHTML();
     else if (S.phase === 'offseason') app.innerHTML = offseasonHTML();
@@ -168,7 +175,14 @@
     const today = UW.dailyResults()[UW.todayStr()];
     const ach = UW.achievements();
     const scen = Object.entries(UW.SCENARIOS).filter(([, sc]) => !sc.ladder);
-    const mode = (act, ico, name, sub, extra) => `<button class="mode" data-act="${act}" ${extra || ''}><span class="ico">${UW.ART.modeIcon(ico)}</span><span><b>${name}</b><span>${sub}</span></span></button>`;
+    const mode = (act, ico, name, sub, extra) => `<button class="mode" data-act="${act}" ${extra || ''}><span class="ico">${UW.ART.playArt(ico, 46)}</span><span><b>${name}</b><span>${sub}</span></span></button>`;
+    const crestOf = (sv, size) => UW.ART.crest({ id: 'us', name: sv.teamName.split(' ').pop(), city: sv.teamName, color: '#b8241b' }, size);
+    const coachId = UW.coachUnlocked(UW.newOpts.coach || 'ray') ? UW.newOpts.coach || 'ray' : 'ray';
+    const pick = (act, id, on, name, hint) => `<button class="ghost tiny ${on ? 'on' : ''}" data-act="${act}" data-id="${id}" aria-pressed="${!!on}" title="${esc(hint || '')}">${name}</button>`;
+    // a challenge card: its picture, what it asks, and where you stand with it
+    const quest = (id, d, kicker, name, open, foot) => { const won = !!ach['scn_' + id]; return `<div class="scn ${won ? 'done' : ''} ${open ? '' : 'shut'}">${UW.ART.playArt(id, 58)}
+            <div class="qb">${kicker ? `<div class="small muted">${kicker}</div>` : ''}<b>${name}</b><div class="small">${d.desc}</div>${foot ? `<div class="small muted">${foot}</div>` : ''}
+            ${open ? `<button class="tiny mt" data-act="scenario" data-id="${id}">${won ? 'Play again' : kicker ? 'Climb' : 'Play'}</button>` : '<div class="small muted mt">🔒 Beat the rung below first</div>'}</div>${won ? '<span class="won">Beaten</span>' : ''}</div>`; };
     if (!titleSeqDone && !UW.FX.reducedMotion) setTimeout(showTitleSeq, 0);
     titleSeqDone = true;
     // v17: show what a player is ready for. A first-timer gets one button; the daily challenge and
@@ -195,24 +209,22 @@
           <div class="label">PROPERTY OF THE GM</div>
           <h2>A new notebook</h2>
           ${firstTime ? '' : '<input id="teamName" type="text" value="Port Hollis Dirtbags" maxlength="32" aria-label="Team name">'}
-          <div class="phils">${Object.entries(UW.PHILOSOPHIES).map(([id, ph]) => `<button class="phil ${newPhil === id ? 'on' : ''}" data-act="phil" data-id="${id}"><b>${ph.name}</b><i>${ph.blurb}</i><span>${ph.desc}</span></button>`).join('')}</div>
-          <div class="flexrow small"><span>Season</span>
-            <button class="ghost tiny ${newLen === 'short' ? 'on' : ''}" data-act="len" data-id="short">15 games</button>
-            <button class="ghost tiny ${newLen === 'full' ? 'on' : ''}" data-act="len" data-id="full">30 games</button>
-            <span style="margin-left:10px">Difficulty</span>
-            ${Object.entries(UW.DIFF).map(([id, d]) => `<button class="ghost tiny ${newDiff === id ? 'on' : ''}" data-act="diff" data-id="${id}" title="${esc(d.desc)}">${d.name}</button>`).join('')}</div>
-          <div class="flexrow small mt"><span>Coach</span>${Object.entries(UW.COACHES).map(([id, c]) => `<button class="ghost tiny ${(UW.newOpts.coach || 'ray') === id ? 'on' : ''}" data-act="coach" data-id="${id}" title="${esc(c.perk)}" ${UW.coachUnlocked(id) ? '' : 'disabled'}>${UW.coachUnlocked(id) ? '' : '🔒 '}${c.name.split(',')[0]}</button>`).join('')}</div>
-          <div class="flexrow small mt">
-            <label><input type="checkbox" data-act="opt" data-id="randomLeague" ${newCareerOpts.randomLeague ? 'checked' : ''}> Randomized league</label>
-            <label><input type="checkbox" data-act="opt" data-id="ironman" ${newCareerOpts.ironman ? 'checked' : ''}> Ironman</label></div>
-          <div class="slots">${saves.map(({ n, S: sv }) => `<div class="slot"><div class="small muted">SLOT ${n}</div>
-            ${sv ? `<b>${esc(sv.teamName)}</b><div class="small muted">Season ${sv.season || 1} · game ${sv.day + 1} · ${sv.standings.us.w}-${sv.standings.us.l}${sv.career && sv.career.titles ? ` · ${sv.career.titles}🏆` : ''}${sv.story ? ' · story' : sv.scenario ? ' · challenge' : sv.daily ? ' · daily' : ''}</div>
+          <div class="phils">${Object.entries(UW.PHILOSOPHIES).map(([id, ph]) => `<button class="phil ${newPhil === id ? 'on' : ''}" data-act="phil" data-id="${id}" aria-pressed="${newPhil === id}">${UW.ART.playArt(id, 52)}<b>${ph.name}</b><i>${ph.blurb}</i><span>${ph.desc}</span></button>`).join('')}</div>
+          <dl class="nbopts"><dt>Season</dt><dd class="flexrow">${pick('len', 'short', newLen === 'short', '15 games')}${pick('len', 'full', newLen === 'full', '30 games')}</dd>
+            <dt>Difficulty</dt><dd class="flexrow">${Object.entries(UW.DIFF).map(([id, d]) => pick('diff', id, newDiff === id, d.name, d.desc)).join('')}<div class="small say">${UW.DIFF[newDiff].desc}</div></dd>
+            <dt>Coach</dt><dd><div class="coaches">${Object.entries(UW.COACHES).map(([id, c]) => { const ok = UW.coachUnlocked(id), a = UW.ACHIEVEMENTS[c.unlock], nm = c.name.split(',')[0]; return `<button class="coachpick ${coachId === id ? 'on' : ''}" data-act="coach" data-id="${id}" aria-pressed="${coachId === id}" aria-label="${esc(nm)}${ok ? '' : `, locked. ${esc(a.desc)}`}" title="${esc(ok ? c.perk : `${c.perk} To unlock: ${a.desc}`)}" ${ok ? '' : 'disabled'}>${UW.ART.playArt(id, 50)}<span>${esc(nm.replace(/^Coach |^Dr\. | ".*"/g, ''))}</span></button>`; }).join('')}</div>
+              <div class="small say"><b>${esc(UW.COACHES[coachId].name)}.</b> ${esc(UW.COACHES[coachId].perk)}</div></dd>
+            <dt>Extras</dt><dd class="nbtoggles">
+              <label><input type="checkbox" data-act="opt" data-id="randomLeague" ${newCareerOpts.randomLeague ? 'checked' : ''}><span><b>Randomized league</b> New names, colors and strengths.</span></label>
+              <label><input type="checkbox" data-act="opt" data-id="ironman" ${newCareerOpts.ironman ? 'checked' : ''}><span><b>Ironman</b> Leave mid-game and your coach finishes it for you.</span></label></dd></dl>
+          <div class="slots">${saves.map(({ n, S: sv }) => `<div class="slot ${sv ? 'used' : ''}"><div class="small muted">SLOT ${n}</div>
+            ${sv ? `${crestOf(sv, 34)}<b>${esc(sv.teamName)}</b><div class="small muted">Season ${sv.season || 1} · game ${sv.day + 1} · ${sv.standings.us.w}-${sv.standings.us.l}${sv.career && sv.career.titles ? ` · ${sv.career.titles}🏆` : ''}${sv.story ? ' · story' : sv.scenario ? ' · challenge' : sv.daily ? ' · daily' : ''}</div>
               <div class="flexrow mt"><button class="tiny" data-act="continue" data-n="${n}">Continue</button><button class="tiny ghost" data-act="delslot" data-n="${n}" aria-label="Delete slot ${n}">✕</button></div>`
               : `<div class="small muted">Empty</div><button class="tiny mt" data-act="new" data-n="${n}">Start here →</button>`}</div>`).join('')}</div>
         </div>
         <div>
           ${(() => { const sv = saves.find(x => x.S); return sv ? `<div class="card resume clip"><div class="small muted">PICK UP WHERE YOU LEFT OFF</div>
-            <div class="flexrow" style="flex-wrap:nowrap">${UW.ART.crest({ id: 'us', name: sv.S.teamName.split(' ').pop(), city: sv.S.teamName, color: '#b8241b' }, 40)}<div><b>${esc(sv.S.teamName)}</b><div class="small muted">Season ${sv.S.season || 1} · game ${sv.S.day + 1} · ${sv.S.standings.us.w}-${sv.S.standings.us.l}</div></div>
+            <div class="flexrow" style="flex-wrap:nowrap">${crestOf(sv.S, 40)}<div><b>${esc(sv.S.teamName)}</b><div class="small muted">Season ${sv.S.season || 1} · game ${sv.S.day + 1} · ${sv.S.standings.us.w}-${sv.S.standings.us.l}</div></div>
             <button class="right" data-act="continue" data-n="${sv.n}">Continue →</button></div></div>` : ''; })()}
           <div class="modes">
             ${mode('story', 'story', 'Story', `The Unwritten Act${ach.scn_story ? ' ✓' : ''}`)}
@@ -231,19 +243,15 @@
             <button class="ghost tiny" data-act="report">📋 Playtest report</button>
           </div>
           <div class="theory mt" aria-label="How it works: write the rule, he loses it, you score">
-            <div>${UW.ART.ui('notebook', 34)}<span>write the rule</span></div><i>→</i>
-            <div>${UW.ART.ui('fire', 34)}<span>he loses it</span></div><i>→</i>
-            <div>${UW.ART.ui('ball', 34)}<span>you score</span></div></div>
+            ${[['write the rule', 'Research the tricks nobody banned, then hand them to the right troublemaker.'], ['he loses it', 'Every trick adds ire. Ire eats a pitcher\'s composure.'], ['you score', 'Rattled pitchers walk people and hang pitches. Those are malice runs.']].map(([x, y], i) => `<div>${UW.ART.howPanel(i)}<p><span>${x}</span>${y}</p></div>`).join('')}</div>
         </div>
       </div>
       <div style="max-width:1020px;margin:0 auto">
         ${firstTime || veteran ? '' : '<details class="drawer more"><summary>More ways to play <span class="muted small">the ladder, scenarios, rule packs</span></summary>'}
         <details class="drawer" ${veteran ? 'open' : ''}><summary>The Ladder <span class="muted small">eight escalating challenges</span></summary>
-          <div class="grid g4 mt">${UW.LADDER.map((d, i) => `<div class="scn ${ach['scn_' + d.id] ? 'done' : ''}"><div class="small muted">RUNG ${i + 1}</div><b>${d.name.replace(/^Rung \d+: /, '')}</b><div class="small">${d.desc}</div>
-            ${UW.ladderUnlocked(i) ? `<button class="tiny mt" data-act="scenario" data-id="${d.id}">${ach['scn_' + d.id] ? 'Replay' : 'Climb'}</button>` : '<div class="small muted mt">🔒 Locked</div>'}</div>`).join('')}</div></details>
+          <div class="quests four mt">${UW.LADDER.map((d, i) => quest(d.id, d, `RUNG ${i + 1}`, d.name.replace(/^Rung \d+: /, ''), UW.ladderUnlocked(i))).join('')}</div></details>
         <details class="drawer"><summary>Scenarios <span class="muted small">${scen.filter(([id]) => ach['scn_' + id]).length}/${scen.length} beaten</span></summary>
-          <div class="grid g3 mt">${scen.map(([id, sc]) => `<div class="scn ${ach['scn_' + id] ? 'done' : ''}"><b>${sc.name}</b>${ach['scn_' + id] ? ' <span class="pen">✓</span>' : ''}<div class="small">${sc.desc}</div>
-            <div class="small muted">${UW.PHILOSOPHIES[sc.phil].name} · ${sc.length === 'short' ? '15' : '30'} games</div><button class="tiny mt" data-act="scenario" data-id="${id}">Play</button></div>`).join('')}</div></details>
+          <div class="quests four mt">${scen.map(([id, sc]) => quest(id, sc, '', sc.name, true, `${UW.PHILOSOPHIES[sc.phil].name} · ${sc.length === 'short' ? '15' : '30'} games`)).join('')}</div></details>
         <details class="drawer"><summary>Rule packs &amp; extras</summary>
           <div class="flexrow small mt">
             <span>Rule packs: ${UW.listPacks().length ? UW.listPacks().map(pk => `<span class="chip">${esc(pk.name)} (${Object.keys(pk.rules).length})</span>`).join('') : '<span class="muted">none</span>'}</span>
@@ -350,7 +358,7 @@
   function shameHTML() {
     const H = (S.shame || []).slice().reverse();
     return `<h2>The Hall of Shame <button class="ghost tiny" data-act="yearbook">Open the yearbook</button></h2><p class="small muted" style="margin-top:-4px">Every front page you'd rather your mother didn't see.</p>
-      ${H.length ? `<div class="shame-wall">${H.map(x => `<div class="shame"><div class="photo">${UW.ART.newsPhoto(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate')}</div><div class="big-head">${esc(x.head)}</div><div class="small muted">Season ${x.season}, game ${x.day} · ${x.win ? 'W' : 'L'} ${x.score} vs ${esc(x.opp)}</div></div>`).join('')}${['Space reserved', 'For the next one', 'And the appeal'].slice(0, Math.max(0, 4 - H.length)).map(t => `<div class="shame-gap" aria-hidden="true"><span>${t}</span></div>`).join('')}</div>` : UW.ART.empty('shame', 'Nothing shameful yet. Disappointing.')}`;
+      ${H.length ? `<div class="shame-wall">${H.map((x, i) => `<div class="shame"><div class="photo">${UW.ART.photoCrop(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate', H.slice(0, i).filter(y => y.photo === x.photo).length)}</div><div class="big-head">${esc(x.head)}</div><div class="small muted">Season ${x.season}, game ${x.day} · ${x.win ? 'W' : 'L'} ${x.score} vs ${esc(x.opp)}</div></div>`).join('')}${['Space reserved', 'For the next one', 'And the appeal'].slice(0, Math.max(0, 4 - H.length)).map(t => `<div class="shame-gap" aria-hidden="true"><span>${t}</span></div>`).join('')}</div>` : UW.ART.empty('shame', 'Nothing shameful yet. Disappointing.')}`;
   }
 
   function notebookDoc() {
