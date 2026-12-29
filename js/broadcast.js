@@ -356,13 +356,6 @@ var UW = globalThis.UW = globalThis.UW || {};
     const sp = g.S.sponsors || {}, up = g.S.stadium || {};
     return g.home ? Object.keys(sp).filter(k => sp[k] && UW.SPONSORS && UW.SPONSORS[k]).map(k => UW.SPONSORS[k].name.toUpperCase()).concat(['DIRTBAG DOGS', 'PORT HOLLIS DOCKS'], up.legal ? ['LEGAL DEFENSE FUND: WE OBJECT'] : [], up.clubhouse ? ['VISITORS: NO HOT WATER'] : []) : (LOCAL[g.T.id] || ['LOCAL BUSINESS']);
   };
-  function adBand(c, g) {
-    const ads = adsFor(g);
-    rect(c, 0, 138, W, 14, '#173a26');
-    c.font = '700 9px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif';
-    let x = 8, i = 0;
-    while (x < W) { const txt = ads[i % ads.length], tw = c.measureText(txt).width + 18; rect(c, x, 140, tw, 10, i % 2 ? '#e3ae2a' : '#f4f2ec'); c.fillStyle = i % 2 ? '#1f1b16' : '#b8241b'; c.fillText(txt, x + 9, 148); x += tw + 6; i++; }
-  }
   // The infield, set for the hitter, breaking toward the ball on contact
   let QUEUE = null; // the center-field scene's people, drawn back to front
   function fielders(c, g, st, t, K, secs, which) {
@@ -373,7 +366,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const spots = (which === 'corners' ? [atCF(-56, 84), atCF(56, 84)] : [atCF(-30, 116), atCF(30, 116)]).map(q => [q[0] + shade, q[1], q[2]]);
     const live = st.hitT && t >= st.hitT && t - st.hitT < 1300, dir = st.hitKind === 'hr' ? -1 : 1;
     spots.forEach(([x, y, s], i) => {
-      let px = x, pose = 'stand';
+      let px = x, pose = ['knees', 'stand', 'hip', 'knees', 'hip'][((g.li || 0) + i * 2 + (which === 'middle' ? 1 : 0)) % 5];
       let face = {};
       if (live) { const k = Math.min(1, (t - st.hitT) / 900); px = x + dir * (i ? -1 : 1) * 40 * ease(k) * (which === 'middle' ? 1 : .5); pose = k < 1 ? 'run' : 'stand'; if (k < 1) face = runFacing(dir * (i ? -1 : 1), 0); }
       else if (st.pitchT && t - st.pitchT < 700) pose = 'crouch';
@@ -540,6 +533,137 @@ var UW = globalThis.UW = globalThis.UW || {};
     return (HIGH[key] = cv);
   }
 
+  const SKIN = ['#f1c9a5', '#e0ac82', '#c68b5f', '#9c6b43', '#6e4a2f'];
+  // CAM 1's ballpark, looking in from center field: a backstop behind the plate, and seats that wrap
+  // down both lines toward the camera with a dugout on each side. The wall is laid out in feet, like
+  // the field, and everything above it follows its line. Three layers, each drawn once: the seating,
+  // the fans (in three groups, so they can hop and do the wave), and the wall in front of them.
+  const RIM = [[-132, 62], [-122, 46], [-112, 30], [-98, 8], [-84, -13], [-70, -31], [-54, -45], [-36, -54], [-18, -58], [0, -59], [18, -58], [36, -54], [54, -45], [70, -31], [84, -13], [98, 8], [112, 30], [122, 46], [132, 62]].map(([u, v]) => atCF(u, v)).sort((a, b) => a[0] - b[0]);
+  const wallY = x => { let i = 1; while (i < RIM.length - 1 && RIM[i][0] < x) i++; const a = RIM[i - 1], b = RIM[i]; return lerp(a[1], b[1], clamp((x - a[0]) / (b[0] - a[0]), 0, 1)); };
+  const sizeAt = x => { let i = 1; while (i < RIM.length - 1 && RIM[i][0] < x) i++; const a = RIM[i - 1], b = RIM[i]; return lerp(a[2], b[2], clamp((x - a[0]) / (b[0] - a[0]), 0, 1)); };
+  const tiltAt = x => Math.atan2(wallY(x + 6) - wallY(x - 6), 12);
+  const RIMTOP = 60, WALLH = 13, ROWH = 7.6, BOWLH = 252, DECK = [6, 14]; // where the bowl ends, and the rows where a deck begins
+  const rowUp = r => WALLH + 5 + r * ROWH + (r >= DECK[0] ? 9 : 0) + (r >= DECK[1] ? 9 : 0);
+  const fanOut = (x, r) => 497 + (x - 497) * (1 + r * .011); // the aisles spread as they climb
+  function along(c, dy, x0, x1) { c.beginPath(); for (let x = x0 === undefined ? -8 : x0, e = x1 === undefined ? W + 8 : x1; ; x = Math.min(e, x + 8)) { const y = wallY(x) - dy * sizeAt(x); x === (x0 === undefined ? -8 : x0) ? c.moveTo(x, y) : c.lineTo(x, y); if (x >= e) break; } }
+  let SEATS = null;
+  function seats() {
+    if (SEATS) return SEATS;
+    SEATS = [];
+    for (let r = 22; r >= 0; r--) for (let k = 0; k < 104; k++) {
+      if (k % 17 === 8) continue; // the aisles
+      const x0 = -20 + (k + (r % 2) * .5) * 9.7, x = fanOut(x0, r), s = sizeAt(clamp(x, 0, W)), y = wallY(clamp(x, 0, W)) - rowUp(r) * s;
+      if (x < -10 || x > W + 10 || y < RIMTOP + 7) continue;
+      SEATS.push([x, y, s, (Math.imul(r * 211 + k + 5, 2654435761) >>> 0)]);
+    }
+    return SEATS;
+  }
+  const HUSH = night => (night ? 'rgba(22,15,36,.40)' : 'rgba(84,68,72,.26)'); // the crowd sits back so the players stand out
+  const bowlTint = g => (g.home ? '#b8241b' : UW.cleanColor(g.T.color, '#25508f'));
+  function bowlSeats(g, night) {
+    const col = bowlTint(g);
+    return still('bowl', [col, night ? 1 : 0].join('|'), W, BOWLH, c => {
+      const bay = night ? '#251e31' : '#57484c', riser = night ? '#352b45' : '#74636a', seat = UW.FIG.shadeOf(col, night ? .42 : .62), step = night ? '#4b4059' : '#9a8a88', face = night ? '#15101f' : '#3c3036';
+      c.save(); c.beginPath(); c.rect(0, RIMTOP, W, BOWLH); c.clip();
+      rect(c, 0, RIMTOP, W, BOWLH, bay);
+      for (let r = 23; r >= 0; r--) { along(c, rowUp(r) - 3.4); c.strokeStyle = riser; c.lineWidth = 1.3; c.stroke(); }
+      seats().forEach(([x, y, s]) => rect(c, x - 2.7 * s, y - .6 * s, 5.4 * s, 3.4 * s, seat)); // every seat, for the ones nobody is in
+      // stairs down each aisle, and the way out at the back of the lower deck
+      for (let k = 8; k < 104; k += 17) for (let r = 0; r < 23; r++) {
+        const x = fanOut(-20 + (k + .25) * 9.7, r); if (x < -8 || x > W + 8) continue;
+        const s = sizeAt(clamp(x, 0, W)), y = wallY(clamp(x, 0, W)) - rowUp(r) * s;
+        for (let j = 0; j < 2; j++) rect(c, x - 2.6 * s, y - 1 * s + j * 3.6 * s, 5.2 * s, 1.5 * s, step);
+        if (r === DECK[0] - 1 || r === DECK[1] - 1) { rect(c, x - 5 * s, y - 5.5 * s, 10 * s, 8 * s, '#0d0a13'); rect(c, x - 5 * s, y - 6.5 * s, 10 * s, 1.4 * s, step); }
+      }
+      // the fronts of the decks, each with a ribbon board
+      DECK.forEach(d => {
+        along(c, rowUp(d) - 9.4); c.strokeStyle = face; c.lineWidth = 9; c.stroke();
+        along(c, rowUp(d) - 9); c.strokeStyle = night ? '#e3ae2a' : '#c79a35'; c.lineWidth = 1.7; c.setLineDash([34, 8, 14, 8, 22, 8]); c.stroke(); c.setLineDash([]);
+        along(c, rowUp(d) - 4.6); c.strokeStyle = night ? '#6d617d' : '#b9aca8'; c.lineWidth = .9; c.stroke(); // the rail
+      });
+      c.fillStyle = HUSH(night); c.fillRect(0, RIMTOP, W, BOWLH);
+      // the roof line
+      rect(c, 0, RIMTOP - 1, W, 6, face); rect(c, 0, RIMTOP + 4.5, W, 1.2, night ? '#4b4059' : '#a4949a');
+      for (let x = 24; x < W; x += 48) rect(c, x, RIMTOP + 5, 2, 9, face);
+      c.restore();
+    });
+  }
+  // one of three groups of fans; `up` has their arms in the air
+  function bowlFans(g, night, occ, grpNo, up) {
+    const col = bowlTint(g);
+    return still(`fans${grpNo}${up ? 'u' : ''}`, [col, night ? 1 : 0, Math.round(occ * 20)].join('|'), W, BOWLH, c => {
+      const SHIRT = [col, col, '#e9dcc0', '#c9b48c', '#7c6c8f', '#f4f2ec', '#8a94a6', '#e3ae2a', '#5f7a68'], HAIR = ['#2a1d15', '#4a3220', '#1c1a1f', '#8a6a3c', '#9a9088'];
+      const full = Math.round(occ * 20) / 20;
+      seats().forEach(([x, y, s, h], n) => {
+        if (n % 3 !== grpNo || (h % 1000) / 1000 > full) return;
+        const shirt = SHIRT[(h >>> 10) % SHIRT.length], skin = SKIN[(h >>> 14) % SKIN.length], cap = (h >>> 17) % 3;
+        if (up && (h >>> 20) % 3) { c.strokeStyle = skin; c.lineWidth = 1.1 * s; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - 2.4 * s, y + 1.4 * s); c.lineTo(x - 3.3 * s, y - 4 * s); c.moveTo(x + 2.4 * s, y + 1.4 * s); c.lineTo(x + 3.3 * s, y - 4 * s); c.stroke(); }
+        c.fillStyle = shirt; c.beginPath(); c.moveTo(x - 3.1 * s, y + 4.6 * s); c.quadraticCurveTo(x - 3.2 * s, y + .9 * s, x, y + .8 * s); c.quadraticCurveTo(x + 3.2 * s, y + .9 * s, x + 3.1 * s, y + 4.6 * s); c.closePath(); c.fill();
+        ellipse(c, x, y - .8 * s, 1.7 * s, 2 * s, skin);
+        c.fillStyle = cap === 0 ? col : cap === 1 ? '#25304a' : HAIR[(h >>> 22) % HAIR.length]; c.beginPath(); c.ellipse(x, y - 1.2 * s, 1.85 * s, 1.8 * s, 0, Math.PI, 0); c.fill();
+      });
+      c.globalCompositeOperation = 'source-atop'; c.fillStyle = HUSH(night); c.fillRect(0, 0, W, BOWLH);
+    });
+  }
+  // the wall, its painted signs, the screen behind the plate, the press box and both dugouts
+  function bowlFront(g, night, oursK, theirsK) {
+    const ads = adsFor(g), col = (WALLS[g.home ? 'home' : g.T.id] || WALLS.home)[0];
+    return still('front', [g.home ? 1 : 0, g.T.id, night ? 1 : 0, ads.join(), oursK.jersey, theirsK.jersey].join('|'), W, BOWLH, c => {
+      // the press box, set into the front of the upper deck behind the plate
+      const px = 497, py = wallY(px) - (rowUp(DECK[0]) - 1) * sizeAt(px);
+      rect(c, px - 106, py - 5, 212, 17, '#17121f'); rect(c, px - 110, py - 7, 220, 3, night ? '#5a4f6a' : '#8f8086'); rect(c, px - 106, py + 11, 212, 1.6, '#0c0a10');
+      for (let i = 0; i < 9; i++) {
+        const x = px - 102 + i * 23; rect(c, x, py - 2.5, 20, 11.5, night ? '#e9c878' : '#a8c4d2'); if (night) rect(c, x, py - 2.5, 20, 3, '#f8e6b4'); else { c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.moveTo(x + 3, py + 9); c.lineTo(x + 9, py - 2.5); c.lineTo(x + 13, py - 2.5); c.lineTo(x + 7, py + 9); c.fill(); }
+        if (i % 3 !== 1) { const q = x + 6 + (i * 5) % 8; ellipse(c, q, py + 3, 2.2, 2.5, '#2a2230'); c.fillStyle = '#2a2230'; c.beginPath(); c.ellipse(q, py + 9.4, 4.2, 4.2, 0, Math.PI, 0); c.fill(); rect(c, q + 4, py + 6, 4, 3, '#2a2230'); }
+      }
+      // the padded wall
+      c.beginPath(); for (let x = -8; x <= W + 8; x += 8) { const y = wallY(x) - WALLH * sizeAt(x); x === -8 ? c.moveTo(x, y) : c.lineTo(x, y); }
+      for (let x = W + 8; x >= -8; x -= 8) c.lineTo(x, wallY(x) + 1.5); c.closePath(); c.fillStyle = col; c.fill();
+      along(c, WALLH + .4); c.strokeStyle = '#0f0c14'; c.lineWidth = 2.6; c.stroke(); along(c, WALLH - 1); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1; c.stroke();
+      for (let x = 6; x < W; x += 30) { const y = wallY(x), s = sizeAt(x); line(c, x, y, x, y - (WALLH - 1.5) * s, 'rgba(0,0,0,.24)', 1); }
+      along(c, .4); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 2.2; c.stroke();
+      // painted signs: three behind the plate, one beyond each dugout
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 8.6px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif';
+      [[398, 100], [506, 104], [612, 100], [54, 88], [908, 82]].forEach(([x, w], i) => {
+        const txt = ads[i % ads.length], y = wallY(x) - WALLH * sizeAt(x) / 2 + .4; c.save(); c.translate(x, y); c.rotate(tiltAt(x));
+        rect(c, -w / 2 - 1, -5.6, w + 2, 11.2, 'rgba(0,0,0,.35)'); rect(c, -w / 2, -4.9, w, 9.8, i % 2 ? '#dba92e' : '#efece2'); c.fillStyle = i % 2 ? '#1f1b16' : '#9c1f17'; c.fillText(txt, 0, .6, w - 8); c.restore();
+      });
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      // the dugouts, cut into the wall: a roof, the bench in the dark, and the team at the rail
+      [[122, 262, theirsK, 3], [724, 842, oursK, 7]].forEach(([x0, x1, K, seed]) => {
+        const edge = (dy, back) => { const o = []; for (let i = 0; i <= 10; i++) { const x = lerp(x0, x1, i / 10); o.push([x, wallY(x) - dy * sizeAt(x)]); } return back ? o.reverse() : o; };
+        poly(c, edge(23).concat(edge(1, true)), '#0c0911');
+        const lit = edge(20).concat(edge(12, true)); poly(c, lit, night ? '#4a3a2a' : '#33291f'); // the back wall, under the bench lights
+        for (let i = 0; i < 8; i++) {
+          const x = lerp(x0, x1, (i + .7 + hash2(seed, i) * .5) / 8.6), y = wallY(x), s = sizeAt(x), skin = SKIN[Math.floor(hash2(i, seed) * 5)], coat = hash2(seed + 1, i) > .72 ? '#2c3445' : K.jersey;
+          c.fillStyle = coat; c.beginPath(); c.moveTo(x - 4.4 * s, y - 3 * s); c.quadraticCurveTo(x - 4.6 * s, y - 11.6 * s, x, y - 11.8 * s); c.quadraticCurveTo(x + 4.6 * s, y - 11.6 * s, x + 4.4 * s, y - 3 * s); c.fill();
+          ellipse(c, x, y - 14 * s, 2.4 * s, 2.8 * s, skin); c.fillStyle = K.cap; c.beginPath(); c.ellipse(x, y - 14.6 * s, 2.6 * s, 2.5 * s, 0, Math.PI, 0); c.fill(); rect(c, x - 2.8 * s, y - 15 * s, 5.6 * s, 1.1 * s, UW.FIG.shadeOf(K.cap, .6));
+        }
+        poly(c, edge(20).concat(edge(2, true)), 'rgba(10,6,14,.30)');
+        poly(c, edge(6.6).concat(edge(5.2, true)), '#cfc6b4'); for (let i = 0; i <= 6; i++) { const x = lerp(x0 + 2, x1 - 2, i / 6), y = wallY(x), s = sizeAt(x); line(c, x, y, x, y - 6 * s, '#b3a995', 1.2); } // the rail
+        poly(c, edge(26).concat(edge(21.4, true)), UW.FIG.shadeOf(K.jersey, night ? .72 : .86)); poly(c, edge(26.4).concat(edge(25.2, true)), 'rgba(255,255,255,.3)'); poly(c, edge(21.8).concat(edge(20.6, true)), '#0c0911');
+        [x0, x1].forEach(x => { const y = wallY(x), s = sizeAt(x); line(c, x, y, x, y - 23 * s, '#1a1520', 3); });
+      });
+      // the screen behind the plate: posts, cables, and a net you only just notice
+      c.save(); c.beginPath(); for (let x = 330; x <= 664; x += 8) { const y = wallY(x) - WALLH * sizeAt(x); x === 330 ? c.moveTo(x, y) : c.lineTo(x, y); } c.lineTo(664, 86); c.lineTo(330, 86); c.closePath(); c.clip();
+      c.strokeStyle = 'rgba(16,12,22,.20)'; c.lineWidth = .5; c.beginPath(); for (let i = -30; i < 160; i++) { c.moveTo(330 + i * 4, 84); c.lineTo(330 + i * 4 + 64, 148); c.moveTo(330 + i * 4 + 64, 84); c.lineTo(330 + i * 4, 148); } c.stroke(); c.restore();
+      [330, 414, 580, 664].forEach(x => { const y = wallY(x) - WALLH * sizeAt(x); line(c, x, y, x, 86, '#120e18', 2); line(c, x - .5, y, x - .5, 86, 'rgba(255,255,255,.2)', .6); }); line(c, 330, 86.5, 664, 86.5, 'rgba(18,14,24,.75)', 1);
+    });
+  }
+  // the fans, sitting, swaying, waving or on their feet
+  function drawFans(c, g, night, occ, secs, mood) {
+    const live = !rm(), sway = live ? Math.sin(secs * .18) * 1.6 : 0;
+    for (let n = 0; n < 3; n++) {
+      const L = bowlFans(g, night, occ, n, mood.standing || (mood.rally && n === 0)), k = L.width / W;
+      const hop = !live ? (mood.standing ? -2 : 0) : mood.standing ? -2 - Math.abs(Math.sin(secs * 7 + n * 1.1)) * 2.4 : mood.rally && n === 0 ? -1.4 + Math.sin(secs * 8) * 1.4 : Math.sin(secs * .7 + n * 2.1) * .35;
+      if (!mood.waving || !live || lo()) { c.drawImage(L, sway * (n - 1), hop, W, BOWLH); continue; }
+      const w0 = Math.max(0, Math.floor((mood.waveX - 60) / 12) * 12), w1 = Math.min(W, w0 + 120); // the wave: a band of narrow strips, lifted
+      if (w0 > 0) c.drawImage(L, 0, 0, w0 * k, BOWLH * k, 0, hop, w0, BOWLH);
+      for (let x = w0; x < w1; x += 12) c.drawImage(L, x * k, 0, 12 * k, BOWLH * k, x, hop - 6 * Math.max(0, Math.cos((x + 6 - mood.waveX) / 60 * Math.PI / 2)), 12, BOWLH);
+      if (w1 < W) c.drawImage(L, w1 * k, 0, (W - w1) * k, BOWLH * k, w1, hop, W - w1, BOWLH);
+    }
+  }
+
   // The ground for either camera: mowing stripes, the infield skin (the dirt arc behind the bases),
   // the grass infield, base paths, the dirt circles at the plate and mound, the chalk.
   const DIRT = '#b5814f', DIRT_EDGE = 'rgba(70,40,16,.28)';
@@ -561,6 +685,9 @@ var UW = globalThis.UW = globalThis.UW || {};
     polyW(c, cam, circleW(0, 0, 13)); c.fillStyle = DIRT; c.fill(); c.strokeStyle = DIRT_EDGE; c.stroke();
     polyW(c, cam, circleW(0, 59, 9)); c.fillStyle = '#ba8655'; c.fill(); c.stroke();
     polyW(c, cam, [[-1, 60.3], [1, 60.3], [1, 60.8], [-1, 60.8]]); c.fillStyle = '#f3ecd9'; c.fill(); // the rubber
+    // the on-deck circles, and the coaches' boxes
+    [1, -1].forEach(sg => { polyW(c, cam, circleW(sg * 38, -25, 4.6, 28)); c.fillStyle = '#ba8655'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; c.stroke(); });
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.2; [1, -1].forEach(sg => { c.beginPath(); [[70, 62], [80, 52], [68, 40], [58, 50]].forEach(([u, v], i) => { const q = proj(cam, sg * u, v - 4); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke(); });
     // chalk: foul lines, batter's boxes
     c.strokeStyle = 'rgba(255,255,255,.88)'; c.lineWidth = 2;
     [1, -1].forEach(sg => { const a0 = proj(cam, 0, 0), a1 = proj(cam, sg * vmax, vmax); c.beginPath(); c.moveTo(a0[0], a0[1]); c.lineTo(a1[0], a1[1]); c.stroke(); });
@@ -588,8 +715,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     const c = cv.getContext('2d'); c.scale(Ld, Ld);
     const G = { spring: ['#35804a', '#235f36'], september: ['#4f6b37', '#3a5428'], offseason: ['#3f6648', '#2c4a35'] }[look.replace(/\d+$/, '')] || ['#2c6b3e', '#1e5530'];
     const grass = c.createLinearGradient(0, 150, 0, H); grass.addColorStop(0, G[0]); grass.addColorStop(1, G[1]);
-    rect(c, 0, 152, W, H - 152, grass);
+    c.beginPath(); for (let x = -8; x <= W + 8; x += 8) { const y = wallY(x) + 1.5; x === -8 ? c.moveTo(x, y) : c.lineTo(x, y); } c.lineTo(W + 8, H); c.lineTo(-8, H); c.closePath(); c.clip();
+    rect(c, 0, 130, W, H - 130, grass);
     drawGround(c, CAMS.cf, grass, true);
+    along(c, -5); c.strokeStyle = DIRT; c.lineWidth = 9; c.stroke(); along(c, -9.6); c.strokeStyle = DIRT_EDGE; c.lineWidth = 1; c.stroke(); // the track along the wall
+    const under = c.createLinearGradient(0, 140, 0, 250); under.addColorStop(0, 'rgba(0,16,8,.24)'); under.addColorStop(1, 'rgba(0,16,8,0)'); c.fillStyle = under; c.fillRect(0, 130, W, 120); // it is darker under the stands
     return (LAYERS[look] = cv);
   }
 
@@ -1023,35 +1153,6 @@ var UW = globalThis.UW = globalThis.UW || {};
     BOXES = null;
   }
 
-  // The crowd: ten rows of seats, fans with heads and shoulders, caps, empty seats
-  const SKIN = ['#f1c9a5', '#e0ac82', '#c68b5f', '#9c6b43', '#6e4a2f'];
-  function crowd(c, occ, SHIRT, night, teamColor, sway, dyOf, standing) {
-    for (let r = 0; r < 10; r++) {
-      const y = 70 + r * 8, sc = .8 + r * .045, step = 10.5 * sc;
-      rect(c, 0, y + 5 * sc, W, 1.5, night ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.18)');
-      for (let x = (r % 2) * step / 2; x < W; x += step) {
-        const i = r * 200 + Math.round(x / step), h = (i * 2654435761) >>> 0;
-        const fx = (x + sway + W) % W;
-        if ((h % 1000) / 1000 > occ) { rect(c, fx - 2 * sc, y + 1 * sc, 4 * sc, 3 * sc, night ? '#3b3046' : '#6b5a50'); continue; }
-        const dy = dyOf ? dyOf(x, i) : 0, shirt = SHIRT[h % SHIRT.length];
-        rect(c, fx - 2.8 * sc, y + dy + 1.5 * sc, 5.6 * sc, 3.6 * sc, shirt);
-        ellipse(c, fx, y + dy, 1.9 * sc, 2.1 * sc, SKIN[(h >>> 8) % SKIN.length]);
-        if ((h >>> 12) % 4 === 0) { c.fillStyle = (h >>> 14) % 2 ? '#b8241b' : (teamColor || '#25508f'); c.fillRect(fx - 2 * sc, y + dy - 2.2 * sc, 4 * sc, 1.4 * sc); }
-        if (standing && h % 2 === 0) { c.fillStyle = shirt; c.fillRect(fx - 3.4 * sc, y + dy - 3 * sc, 1, 4 * sc); c.fillRect(fx + 2.6 * sc, y + dy - 3 * sc, 1, 4 * sc); }
-      }
-    }
-  }
-  const CROWDS = {};
-  function crowdLayer(occ, SHIRT, night, teamColor) {
-    const key = `${Math.round(occ * 20)}|${night ? 1 : 0}|${teamColor}|${LAYER_DPR()}`;
-    if (CROWDS[key]) return CROWDS[key];
-    const Lc = LAYER_DPR(), cv = document.createElement('canvas'); cv.width = W * Lc; cv.height = 160 * Lc;
-    const cx = cv.getContext('2d'); cx.scale(Lc, Lc);
-    crowd(cx, Math.round(occ * 20) / 20, SHIRT, night, teamColor, 0, null, false);
-    const keys = Object.keys(CROWDS); if (keys.length > 8) delete CROWDS[keys[0]];
-    return (CROWDS[key] = cv);
-  }
-
   function clouds(c, secs, night, tense) {
     const col = tense ? 'rgba(60,40,48,.55)' : night ? 'rgba(80,90,120,.25)' : 'rgba(255,255,255,.55)';
     for (let i = 0; i < 5; i++) {
@@ -1173,9 +1274,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       c.fillStyle = 'rgba(255,246,208,.05)'; c.beginPath(); c.moveTo(x - 20, y + 10); c.lineTo(x + 20, y + 10); c.lineTo(480 + (x < 480 ? -60 : 60), 300); c.lineTo(480 + (x < 480 ? -260 : 260), 300); c.fill();
       for (let m = 0; m < 6; m++) ellipse(c, x + Math.sin(secs * 3 + m * 2) * 18, y + 8 + Math.cos(secs * 4 + m) * 10, 1.2, 1.2, 'rgba(255,255,230,.8)');
     });
-    // stands + crowd
-    rect(c, 0, 60, W, 92, night ? '#2b2433' : '#5b4c44');
-    rect(c, 0, 146, W, 8, '#1d4a2c');
+    c.drawImage(bowlSeats(g, night), 0, 0, W, BOWLH);
     // fill the house from the fan base, and empty seats on a losing streak
     const res = (g.S.results || []).slice(-6); let streak = 0; for (let i = res.length - 1; i >= 0 && !res[i].win; i--) streak++;
     const fanBase = ((g.S.fans || {}).faithful || 10) + ((g.S.fans || {}).trad || 50);
@@ -1185,23 +1284,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     const hrNow = st.hitKind === 'hr' && st.hitT && t - st.hitT < 3500;
     const standing = (hrNow && st.trot && st.trot.ours === g.home) || (st.brawl && t < st.brawl.until);
     const waving = rally || g.score.us - g.score.them >= 3 || hrNow;
-    const SHIRT = ['#e9dcc0', '#b8241b', '#e3ae2a', '#7c6c8f', '#c9b48c', g.T.color || '#25508f', '#f4f2ec'];
-    const sway = rmNow ? 0 : Math.sin(secs * .18) * 3;
-    if ((!waving && !standing && !rally) || lo()) {
-      // a still crowd is drawn once into a layer and slid with the sway
-      const L = crowdLayer(occ, SHIRT, night, g.T.color);
-      c.drawImage(L, sway, 0, W, 160); c.drawImage(L, sway - W, 0, W, 160); c.drawImage(L, sway + W, 0, W, 160);
-    } else crowd(c, occ, SHIRT, night, g.T.color, sway, (x, i) => {
-      let dy = 0;
-      if (waving && Math.abs(x - waveX) < 50) dy = -5 * Math.cos((x - waveX) / 50 * Math.PI / 2);
-      if (rally && !weBat && i % 3 === 0) dy -= 2 + Math.sin(secs * 9 + i) * 1.5;
-      if (standing) dy -= 3 + (rmNow ? 0 : Math.abs(Math.sin(secs * 8 + i)) * 2);
-      return dy;
-    }, standing);
-    adBand(c, g);
+    drawFans(c, g, night, occ, secs, { waving, standing, waveX, rally: rally && !weBat });
     homePark(c, g, st, t, secs, night);
     if (g.S && g.S.phase === 'playoffs') {
-      for (let x = 0; x < W; x += 64) { [['#b8241b', 0], ['#f4f2ec', 6], ['#25508f', 12]].forEach(([col, r]) => { c.fillStyle = col; c.beginPath(); c.arc(x + 32, 60, 30 - r, 0, Math.PI); c.fill(); }); }
+      for (let x = -20; x < W; x += 52) { const y = wallY(clamp(x + 26, 0, W)) - (rowUp(DECK[0]) - 5) * sizeAt(clamp(x + 26, 0, W)); if (Math.abs(x + 26 - 497) < 128) continue; [['#b8241b', 0], ['#f4f2ec', 5], ['#25508f', 10]].forEach(([col, r]) => { c.fillStyle = col; c.beginPath(); c.ellipse(x + 26, y, 25 - r, 17 - r, tiltAt(clamp(x + 26, 8, W - 8)), 0, Math.PI); c.fill(); }); }
     }
     // wind flags on the roof
     const wind = ((g.S.day || 0) % 3) - 1 || .6;
@@ -1237,35 +1323,41 @@ var UW = globalThis.UW = globalThis.UW || {};
         c.fillStyle = '#b8241b'; c.fillText(st.boo.text, st.boo.x, 88 - k * 8); c.restore();
       }
     }
+    c.drawImage(bowlFront(g, night, ourK, theirK), 0, 0, W, BOWLH);
     // outfield → infield: drawn once per season look into an offscreen layer
     c.drawImage(fieldLayer(g.S), 0, 0, W, H);
     [[WB.first, 0], [WB.second, 1], [WB.third, 2]].forEach(([w, i]) => bag(c, CAMS.cf, w[0], w[1], !!g.bases[i]));
     plateW(c, CAMS.cf);
     // everyone on the field is queued and drawn back to front, so nearer players cover farther ones
     const Q = QUEUE = [], later = (y, fn) => Q.push([y, fn]);
+    // when the benches clear, the men already out there are the first ones in
+    const fight = st.brawl && t < st.brawl.until ? st.brawl : null, playing = (y, fn) => { if (!fight) later(y, fn); };
+    if (fight && !fight.joined) {
+      fight.joined = true;
+      [[-56, 84], [56, 84], [-30, 116], [30, 116], [0, 60], [4, 3]].forEach(([u, v], i) => { const q = atCF(u, v); fight.crew.push({ sx: q[0], sy: q[1], ox: [-52, 50, -26, 30, -8, 10][i], oy: [-14, -12, 16, 14, 4, -18][i], ours: (i < 5) !== weBat, ph: i * 1.7, delay: i === 5 ? 0 : i * 40 }); });
+    }
     // around the plate: the on-deck batter and the base coaches (the batting side)
     const OD = atCF(38, -25), C1 = atCF(75, 55), C3 = atCF(-75, 55);
-    ellipse(c, OD[0], OD[1], 14 * OD[2], 4 * OD[2], 'rgba(255,255,255,.3)');
     later(OD[1], () => player(c, OD[0], OD[1], OD[2], batK.jersey, 'swing', rmNow ? .3 : (Math.sin(secs * 1.7) + 1) / 2, { cap: batK.cap, trim: batK.trim, stripes: batK.stripes }));
     const waving3 = g.bases[1] || g.bases[2];
-    later(C1[1], () => player(c, C1[0], C1[1], C1[2], '#2c3445', 'stand', 0, { cap: batK.cap, pants: '#2c3445', plain: true, trim: '#2c3445', skinKey: 'coach1' + batK.jersey }));
+    later(C1[1], () => player(c, C1[0], C1[1], C1[2], '#2c3445', 'hip', 0, { cap: batK.cap, pants: '#2c3445', plain: true, trim: '#2c3445', skinKey: 'coach1' + batK.jersey }));
     later(C3[1], () => player(c, C3[0], C3[1], C3[2], '#2c3445', waving3 && !rmNow ? 'throw' : 'stand', (secs * 1.4) % 1, { cap: batK.cap, pants: '#2c3445', plain: true, trim: '#2c3445', flip: true, skinKey: 'coach3' + batK.jersey }));
     // the bullpen, beyond the right-field line: a reliever gets loose when their starter is in trouble
     if (weBat && g.oppP.ire >= 50) { player(c, 884, 282, .62, fieldK.jersey, rmNow ? 'stand' : 'throw', (secs * .9) % 1, { cap: fieldK.cap, trim: fieldK.trim, glove: 'L' }); player(c, 930, 286, .58, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim }); }
     // the corner infielders, in the distance
-    fielders(c, g, st, t, fieldK, secs, 'corners');
+    if (!fight) fielders(c, g, st, t, fieldK, secs, 'corners');
     // plate scene: umpire, catcher, batter
     const ej = st.eject && t < st.eject.until;
     later(P.plate[1] - 4, () => player(c, P.plate[0] - 8, P.plate[1] - 4, .9, '#22262b', ej ? 'thumb' : 'stand', ej ? (t - st.eject.t) / 500 : 0, { cap: '#111', trim: '#22262b', pants: '#5b5f66', plain: true, mask: true }));
     if (ej) later(P.plate[1] - 2, () => player(c, P.plate[0] + 52, P.plate[1] - 2, .92, '#2c3445', 'argue', secs, { cap: fieldK.cap, pants: '#2c3445', plain: true, trim: '#2c3445' })); // the manager comes out to argue
-    later(P.plate[1] + 5, () => player(c, P.plate[0], P.plate[1] + 5, .92, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim, skinKey: 'c' + fieldK.jersey }));
+    playing(P.plate[1] + 5, () => player(c, P.plate[0], P.plate[1] + 5, .92, fieldK.jersey, 'crouch', 0, { cap: fieldK.cap, trim: fieldK.trim, skinKey: 'c' + fieldK.jersey }));
     const trotting = st.trot && t >= st.trot.t && t < st.trot.t + st.trot.dur;
     const hs = B.bats(st.lastBat) === 'L' ? -1 : 1; // righties on the third-base side (screen right from center field)
     const sw = st.swingT && t >= st.swingT ? Math.min(1, (t - st.swingT) / 180) : 0;
     const follow = sw >= 1 && t - st.swingT < 600;
     const kicking = st.kick && t >= st.kick.t && t < st.kick.until;
     if (kicking && !st.kick.dirt) { st.kick.dirt = true; for (let i = 0; i < 10; i++) st.dust.push({ x: P.plate[0] + 22 * hs, y: P.plate[1] + 4, vx: hs * (.8 + Math.random() * 1.6), vy: -Math.random() * 1.2, life: .7 }); }
-    if (!trotting) later(P.plate[1] + 6, () => player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0, skinKey: st.lastBat && (st.lastBat.id || st.lastBat.name) }));
+    if (!trotting) playing(P.plate[1] + 6, () => player(c, P.plate[0] + 30 * hs, P.plate[1] + 6, .95, batK.jersey, kicking ? 'kick' : sw > 0 && sw < 1 ? 'swing' : follow ? 'follow' : 'bat', kicking ? (t - st.kick.t) / 700 : sw, { stripes: batK.stripes, cap: batK.cap, trim: batK.trim, flip: hs > 0, skinKey: st.lastBat && (st.lastBat.id || st.lastBat.name) }));
     // the bat flip
     if (st.toss && t >= st.toss.t && t < st.toss.t + 1100) {
       const q = (t - st.toss.t) / 1100, bx = lerp(P.plate[0] + 24 * hs, P.plate[0] + 120 * hs, q), by = P.plate[1] - 40 - Math.sin(q * Math.PI) * 70;
@@ -1301,14 +1393,14 @@ var UW = globalThis.UW = globalThis.UW || {};
       }
     }
     // the middle infielders, nearer the camera
-    fielders(c, g, st, t, fieldK, secs, 'middle');
+    if (!fight) fielders(c, g, st, t, fieldK, secs, 'middle');
     // the pitcher, from behind, on the mound: windup → throw
     const P0 = g.oppP, ire = Math.min(1, (weBat ? P0.ire : 10) / 100);
     const pk = st.pitchT ? (t - st.pitchT) / 380 : 2;
     const pitcherK = weBat ? theirK : ourK;
     const pose = pk < .45 ? 'windup' : pk < 1 ? 'throw' : 'stand';
     const PS = atCF(0, 60.5)[2]; // how big he stands out there
-    later(P.mound[1], () => player(c, P.mound[0], P.mound[1], PS, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0, skinKey: (weBat ? g.oppP.name : g.ourP.name) || 'p' }));
+    playing(P.mound[1], () => player(c, P.mound[0], P.mound[1], PS, pitcherK.jersey, pose, pk < .45 ? pk / .45 : Math.min(1, (pk - .45) / .55), { back: true, stripes: pitcherK.stripes, cap: pitcherK.cap, trim: pitcherK.trim, numColor: pitcherK.num, number: String((((weBat ? g.oppP.name : g.ourP.name) || 'x').length * 7) % 60 + 2), name: String((weBat ? g.oppP.name : g.ourP.name) || '').split(' ').pop(), glove: 'L', flushed: weBat ? ire * .55 : 0, skinKey: (weBat ? g.oppP.name : g.ourP.name) || 'p' }));
     QUEUE = null;
     const covered = !!(st.tarp && t < st.tarp.until); // a rain delay clears the field
     if (!covered) Q.sort((p1, p2) => p1[0] - p2[0]).forEach(q => q[1]());
@@ -1319,7 +1411,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // shadow of the stands creeps across the field through a day game
     if (g.weather === 'sun') {
       const d = clamp(20 + g.inning * 16, 20, 190);
-      c.fillStyle = 'rgba(0,22,10,.20)'; c.beginPath(); c.moveTo(0, 152); c.lineTo(W, 152); c.lineTo(W, 152 + d * .55); c.lineTo(0, 152 + d); c.fill();
+      c.fillStyle = 'rgba(0,22,10,.20)'; c.beginPath(); for (let x = -8; x <= W + 8; x += 16) { const y = wallY(x); x === -8 ? c.moveTo(x, y) : c.lineTo(x, y); } c.lineTo(W, 186 + d * .5); c.lineTo(0, 170 + d); c.fill();
     }
     // the bench-clearing brawl
     if (st.brawl) {
@@ -1330,8 +1422,10 @@ var UW = globalThis.UW = globalThis.UW || {};
         const k0 = rmNow ? 1 : (t - Bw.t) / 900;
         for (let pass = 0; pass < 2; pass++) {
           if (pass === 1) { // dust cloud over the pile
-            const pulse = rmNow ? .5 : .5 + Math.sin(secs * 9) * .15;
-            for (let j = 0; j < 7; j++) ellipse(c, center[0] + Math.sin(secs * 3 + j) * 60, center[1] - 10 + Math.cos(secs * 4 + j * 2) * 14, 44 * pulse + 16, 18 * pulse + 8, 'rgba(190,150,105,.32)');
+            for (let j = 0; j < 16; j++) { // puffs that swell, drift out and thin
+              const q = rmNow ? .45 : (secs * .55 + hash2(j, 3)) % 1, side = hash2(j, 7) * 2 - 1, r = 9 + q * 20 * (.6 + hash2(j, 5) * .6), x = center[0] + side * (34 + q * 62), y = center[1] + 14 - q * 16 - hash2(j, 9) * 16;
+              const pf = c.createRadialGradient(x, y - r * .2, r * .1, x, y, r); pf.addColorStop(0, `rgba(206,170,126,${.5 * (1 - q)})`); pf.addColorStop(1, 'rgba(190,150,105,0)'); c.fillStyle = pf; c.fillRect(x - r, y - r, r * 2, r * 2);
+            }
           }
           Bw.crew.forEach((m, i) => {
             if ((m.sy + m.oy > center[1]) !== (pass === 1)) return;

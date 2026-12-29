@@ -18,7 +18,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<div class="card mt"><h3>The farm <span class="muted small">prospects develop every game; their personality is shaped by your identity</span></h3>
       <table class="stack"><tr><th>Prospect</th><th>Age</th><th>Con/Pow/Spd</th><th>Ceiling</th><th>Becomes</th><th>Replace</th><th></th></tr>
       ${S.farm.map(p => `<tr><td class="head">${UW.FX.playerFace(p, 22)} ${esc(p.name)}</td><td class="num" data-l="Age">${p.age}</td><td data-l="Con/Pow/Spd">${rt(p.contact)}/${rt(p.power)}/${rt(p.speed)}</td>
-        <td data-l="Ceiling">${'★'.repeat(p.potential)}</td><td class="small" data-l="Becomes"><span class="pen">${S.identity ? UW.IDENTITIES[S.identity].name + ' mold' : 'unknown'}</span></td>
+        <td data-l="Ceiling">${'★'.repeat(p.potential)}</td><td class="small" data-l="Becomes">${S.identity ? `<span class="pen">${UW.IDENTITIES[S.identity].name} mold</span>` : '<span class="muted">not yet known</span>'}</td>
         <td data-l="Replace"><select id="fm-${esc(p.id)}" aria-label="Player ${esc(p.name)} replaces">${S.roster.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></td>
         <td><button class="tiny" data-act="promote" data-id="${esc(p.id)}">Call up</button></td></tr>`).join('')}</table></div>`;
   }  function insight(L, rs) {
@@ -47,16 +47,6 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     if (!list.length) return '';
     return `<div class="card mt reelcard"><h3>The season on tape <span class="muted small">${list.length} clip${list.length === 1 ? '' : 's'} from this session's broadcasts</span></h3>
       <div class="reel"><video class="reel-player" muted playsinline controls data-reel='${esc(JSON.stringify(list.map(c => ({ u: c.url, l: c.label, g: c.tag.split('-')[1] }))))}'></video><div class="reel-cap" aria-live="polite"></div></div></div>`;
-  }  function runsLine(L, W, H, pad, y, grid) {
-    const n = L.length, x = i => pad + 6 + i * ((W - pad * 2 - 12) / (n - 1));
-    const tot = L.map((g, i) => `${x(i).toFixed(1)},${y(g.runs).toFixed(1)}`).join(' ');
-    const mal = L.map((g, i) => `${x(i).toFixed(1)},${y(g.malice).toFixed(1)}`).join(' ');
-    const base = y(0).toFixed(1);
-    const hits = L.map((g, i) => `<g data-tip="Game ${g.day}: ${g.runs} runs, ${g.malice.toFixed(1)} from malice (${g.win ? 'W' : 'L'})"><rect x="${(x(i) - 6).toFixed(1)}" y="0" width="12" height="${H}" fill="transparent"/><circle cx="${x(i).toFixed(1)}" cy="${y(g.runs).toFixed(1)}" r="2.6" fill="#2b6cb0"/></g>`).join('');
-    const ticks = L.map((g, i) => i === 0 || (i + 1) % 10 === 0 ? `<text x="${x(i)}" y="${H - 3}" class="axis" text-anchor="middle">${g.day}</text>` : '').join('');
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Runs per game as a line, with malice runs filled beneath">${grid}
-      <polygon points="${x(0).toFixed(1)},${base} ${mal} ${x(n - 1).toFixed(1)},${base}" fill="#c2281d" fill-opacity=".85"/>
-      <polyline points="${tot}" fill="none" stroke="#2b6cb0" stroke-width="2" stroke-linejoin="round"/>${hits}${ticks}</svg>`;
   }  function tradesHTML() {
     const closed = S.deadlinePassed && S.phase === 'office';
     return `<h2 style="margin-top:28px">Trade block</h2>
@@ -65,71 +55,77 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       ${UW.TEAMS.map(t => (S.tradeBlock[t.id] || []).map(p => {
         const list = p.kind === 'bat' ? S.roster : S.pitchers;
         const ratings = p.kind === 'bat' ? `${rt(p.contact)}/${rt(p.power)}/${rt(p.speed)}` : `${rt(p.stuff)}/${rt(p.control)}`;
-        return `<tr><td class="small who">${UW.ART.crest(t, 22)}<span>${esc(t.name)}<br><span class="muted">rivalry ${Math.round(S.opps[t.id].rivalry)}</span></span></td><td class="who">${UW.FX.playerFace(p, 26)}<span>${esc(p.name)}</span></td><td>${ratings}</td><td>${archHTML(p.arch)}</td>
+        return `<tr><td class="small who">${UW.ART.crest(t, 22)}<span>${esc(t.name)}<br><span class="muted">rivalry ${Math.round(S.opps[t.id].rivalry)}</span></span></td><td class="who">${UW.FX.playerFace(p, 26, t.color)}<span>${esc(p.name)}</span></td><td>${ratings}</td><td>${archHTML(p.arch)}</td>
           <td class="num">${p.age}</td><td class="num">${U.money(p.salary)}</td>
           <td><select id="tr-${esc(p.id)}">${list.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></td>
           <td><button class="tiny ghost" data-act="quote" data-id="${esc(p.id)}" ${closed ? 'disabled' : ''}>Ask</button></td></tr>`;
       }).join('')).join('')}</table></div>`;
-  }  function analyticsHTML() {
+  }
+  function analyticsHTML() {
     const L = (S.gameLog || []).filter(x => x.season === (S.season || 1));
     const all = S.gameLog || [];
     if (!all.length) return '<h2>Malice Analytics</h2>' + UW.ART.empty('chart', 'Play some games. The data will come.');
     const runs = L.reduce((a, x) => a + x.runs, 0), mal = L.reduce((a, x) => a + x.malice, 0);
     const avgIre = L.length ? Math.round(L.reduce((a, x) => a + x.ire, 0) / L.length) : 0;
-    const broke = L.filter(x => x.broke).length;
+    const broke = L.filter(x => x.broke).length, share = runs ? Math.round(mal / runs * 100) : 0;
     const rs = Object.entries(S.ruleStats || {}).filter(([id, x]) => UW.RULES[id] && x.games >= 2).map(([id, x]) => ({ id, v: x.malice / x.games, ire: x.ire / x.games, g: x.games })).sort((a, b) => b.v - a.v).slice(0, 8);
-    // chart 1: stacked bars per game — malice runs vs other runs
-    const W = 640, H = 170, pad = 28, n = Math.max(1, L.length), bw = Math.max(3, Math.min(18, (W - pad * 2) / n - 2));
-    const maxR = Math.max(4, ...L.map(x => x.runs));
-    const y = v => H - 18 - (v / maxR) * (H - 34);
-    const bars = L.map((x, i) => {
-      const cx = pad + i * ((W - pad * 2) / n), other = Math.max(0, x.runs - x.malice);
-      return `<g data-tip="Game ${x.day}: ${x.runs} runs, ${x.malice.toFixed(1)} from malice${x.broke ? ' — broke their starter' : ''} (${x.win ? 'W' : 'L'})">
-        <rect x="${cx}" y="${y(other)}" width="${bw}" height="${Math.max(0, H - 18 - y(other))}" fill="#2b6cb0" rx="2"/>
-        <rect x="${cx}" y="${y(x.runs) }" width="${bw}" height="${Math.max(0, y(other) - y(x.runs) - (x.malice > 0.05 ? 2 : 0))}" fill="#c2281d" rx="2"/>
-        ${x.runs === 0 ? `<rect x="${cx}" y="${H - 21}" width="${bw}" height="3" rx="1" fill="#8a7f6a"/>` : ''}
-        ${i === 0 || (i + 1) % 5 === 0 ? `<text x="${cx + bw / 2}" y="${H - 3}" class="axis" text-anchor="middle">${x.day}</text>` : ''}
-        <rect x="${cx - 1}" y="0" width="${bw + 2}" height="${H}" fill="transparent"/></g>`;
-    }).join('');
-    const grid = [0, Math.round(maxR / 2), maxR].map(v => `<line x1="${pad}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" stroke="#d8ccb0" stroke-width="1"/><text x="4" y="${y(v) + 4}" class="axis">${v}</text>`).join('');
-    // chart 2: rule efficiency (single series, horizontal bars, direct labels)
-    const maxV = Math.max(0.1, ...rs.map(r => r.v));
-    const rule = rs.map((r, i) => `<g data-tip="${esc(UW.RULES[r.id].name)}: ${r.v.toFixed(2)} malice runs per game used (${r.g} games, ${Math.round(r.ire)} ire/game)"><rect x="0" y="${i * 22}" width="600" height="22" fill="transparent"/>
-      <text x="0" y="${i * 22 + 14}" class="lbl">${esc(UW.RULES[r.id].name)}</text>
-      <rect x="170" y="${i * 22 + 3}" width="${Math.max(3, r.v / maxV * 380)}" height="14" rx="3" fill="#c2281d"/>
-      <text x="${176 + r.v / maxV * 380}" y="${i * 22 + 14}" class="val">${r.v.toFixed(2)}</text></g>`).join('');
-    // chart 3: ire vs runs (single-series scatter)
-    const maxI = Math.max(50, ...all.map(x => x.ire)), maxRR = Math.max(4, ...all.map(x => x.runs));
-    const dots = all.slice(-120).map(x => `<g data-tip="${x.ire} ire → ${x.runs} runs (${x.malice.toFixed(1)} malice)"><circle cx="${30 + x.ire / maxI * 590}" cy="${150 - x.runs / maxRR * 130}" r="10" fill="transparent"/><circle cx="${30 + x.ire / maxI * 590}" cy="${150 - x.runs / maxRR * 130}" r="4" fill="#c2281d" fill-opacity=".55" stroke="#fffbea" stroke-width="2"/></g>`).join('');
+    // The charts are laid out in HTML, so their labels stay the same size on a phone as on a desk.
+    const step = m => [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find(s => m / s <= 4) || 1000;
+    const axis = m => { const s = step(m), top = Math.ceil(m / s) * s; return { top, ticks: Array.from({ length: Math.round(top / s) + 1 }, (_, i) => i * s) }; };
+    const yAxis = a => a.ticks.map(v => `<span class="yt" style="bottom:${v / a.top * 100}%"><em>${v}</em></span>`).join('');
+    const nameOf = id => (UW.teamById(id) ? UW.teamById(id).name : id), slate = (S.series || []).map((s, i) => ({ opp: s.opp, from: i * 3 + 1, n: 3 }));
+    // chart 1: every game of the season in its slot, malice runs stacked on the rest
+    const N = Math.max(slate.length * 3, ...L.map(x => x.day)), extra = N - slate.length * 3, late = L.find(x => x.day > slate.length * 3);
+    if (extra > 0) slate.push({ opp: late ? late.opp : '', from: N - extra + 1, n: extra });
+    const byDay = {}; L.forEach(x => { byDay[x.day] = x; });
+    const ry = axis(Math.max(4, ...L.map(x => x.runs))), best = L.length ? L.reduce((a, x) => (x.runs > a.runs ? x : a)) : null;
+    const col = d => {
+      const x = byDay[d]; if (!x) return '<div class="gc"></div>';
+      const other = Math.max(0, x.runs - x.malice);
+      return `<div class="gc" data-tip="Game ${x.day} vs ${esc(nameOf(x.opp))}: ${x.win ? 'won' : 'lost'} ${x.runs}-${x.ra}. ${x.malice.toFixed(1)} runs from malice${x.broke ? '. Broke their starter' : ''}.">
+        ${x.broke ? '<b class="ko" aria-hidden="true"></b>' : ''}${x === best ? `<em class="cap">${x.runs}</em>` : ''}${x.malice > .05 ? `<i class="m" style="height:${x.malice / ry.top * 100}%"></i>` : ''}${other > .05 ? `<i class="o" style="height:${other / ry.top * 100}%"></i>` : ''}${x.runs ? '' : '<i class="z"></i>'}</div>`;
+    };
+    const cells = f => Array.from({ length: N }, (_, i) => f(i + 1)).join('');
+    const season = `<div class="ch-season" style="--n:${N}" role="img" aria-label="Runs per game, split into malice runs and other runs, with wins and losses. The game log below has every number.">
+        <div class="plot">${yAxis(ry)}<div class="gcs">${cells(col)}</div></div>
+        <div class="wl">${cells(d => { const x = byDay[d]; return `<span class="${x ? (x.win ? 'w' : 'l') : ''}">${x ? (x.win ? 'W' : 'L') : ''}</span>`; })}</div>
+        <div class="opps">${slate.map(s => `<span style="grid-column: ${s.from} / span ${s.n}" class="${byDay[s.from] ? '' : 'later'}">${s.opp && UW.teamById(s.opp) ? UW.ART.crest(UW.teamById(s.opp), 20) : ''}<em>${esc(nameOf(s.opp))}</em></span>`).join('')}</div></div>`;
+    // chart 2: rule efficiency
+    const maxV = Math.max(.1, ...rs.map(r => r.v));
+    const rule = rs.map(r => `<div class="rb" data-tip="${esc(UW.RULES[r.id].name)}: ${r.v.toFixed(2)} malice runs per game used (${r.g} games, ${Math.round(r.ire)} ire a game)"><span class="nm">${UW.ART.icon(r.id, '#5b5246')}<span>${esc(UW.RULES[r.id].name)}</span></span><span class="tr"><i style="width:${Math.max(.6, r.v / maxV * 100)}%"></i></span><b>${r.v.toFixed(2)}</b></div>`).join('');
+    // chart 3: ire against runs, this season over the ones before it
+    const past = all.filter(x => x.season !== (S.season || 1)).slice(-90), ix = axis(Math.max(50, ...past.concat(L).map(x => x.ire))), iy = axis(Math.max(4, ...past.concat(L).map(x => x.runs)));
+    const dot = (x, cls) => `<i class="dot ${cls}" style="left:${x.ire / ix.top * 100}%;bottom:${x.runs / iy.top * 100}%" data-tip="${cls === 'old' ? `Season ${x.season}, game` : 'Game'} ${x.day}: ${x.ire} ire, ${x.runs} run${x.runs === 1 ? '' : 's'} (${x.malice.toFixed(1)} from malice)"></i>`;
     const pitchers = [];
     UW.TEAMS.forEach(t => S.opps[t.id].starters.forEach(sp => { if (sp.hist.faced) pitchers.push({ sp, t }); }));
     pitchers.sort((a, b) => (b.sp.hist.chased + b.sp.hist.ejected) - (a.sp.hist.chased + a.sp.hist.ejected));
     return `<h2>Malice Analytics <span class="muted small">Season ${S.season || 1}</span></h2>
       <div class="tiles">
-        <div class="tile"><div class="k">Malice runs</div><div class="v" data-count="${mal.toFixed(1)}">${mal.toFixed(1)}</div></div>
-        <div class="tile"><div class="k">Share of all runs</div><div class="v">${runs ? Math.round(mal / runs * 100) : 0}%</div></div>
-        <div class="tile"><div class="k">Ire per game</div><div class="v" data-count="${avgIre}">${avgIre}</div></div>
-        <div class="tile"><div class="k">Starters broken</div><div class="v">${broke}/${L.length}</div></div>
+        <div class="tile"><div class="k">Malice runs</div><div class="v" data-count="${mal.toFixed(1)}">${mal.toFixed(1)}</div><div class="x">${L.length > 1 ? UW.ART.spark(L.map(x => x.malice), 120, 22, '#c2281d') : ''}</div></div>
+        <div class="tile"><div class="k">Share of all runs</div><div class="v">${share}%</div><div class="x"><span class="split" aria-hidden="true"><i style="flex:${Math.max(0, mal)}"></i><i style="flex:${Math.max(.01, runs - mal)}"></i></span></div></div>
+        <div class="tile"><div class="k">Ire per game</div><div class="v" data-count="${avgIre}">${avgIre}</div><div class="x">${L.length > 1 ? UW.ART.spark(L.map(x => x.ire), 120, 22, '#c2281d') : ''}</div></div>
+        <div class="tile"><div class="k">Starters broken</div><div class="v">${broke}/${L.length}</div><div class="x"><span class="pips" aria-hidden="true">${L.slice(-30).map(x => `<i class="${x.broke ? 'on' : ''}"></i>`).join('')}</span></div></div>
       </div>
       <div class="printout mt"><h3>Runs per game: from malice vs everything else</h3>${insight(L, rs)}
-        <div class="legend small"><span><i style="background:#c2281d"></i>Malice runs</span><span><i style="background:#2b6cb0"></i>${L.length > 20 ? 'All runs (line)' : 'Other runs'}</span><span><i style="background:#8a7f6a;height:3px"></i>Shut out</span><span class="muted">x-axis: game number</span></div>
-        ${L.length ? (L.length > 20 ? runsLine(L, W, H, pad, y, grid) : `<svg viewBox="0 0 ${W} ${H}" class="chart" style="max-width:${Math.max(360, L.length * 46 + 80)}px" role="img" aria-label="Runs per game, split into malice runs and other runs">${grid}${bars}</svg>`) : UW.ART.empty('chart', 'No games this season yet.')}</div>
+        <div class="legend small"><span><i class="m"></i>Malice runs</span><span><i class="o"></i>Other runs</span><span><i class="z"></i>Shut out</span><span><b class="ko"></b>Broke their starter</span></div>
+        ${L.length ? season : UW.ART.empty('chart', 'No games this season yet.')}</div>
       <div class="grid g2 mt">
         <div class="printout"><h3>Which rules make runs <span class="muted small">malice runs per game used</span></h3>
-          ${rs.length ? `<svg viewBox="0 0 600 ${rs.length * 22 + 6}" class="chart" role="img" aria-label="Malice runs per game by rule">${rule}</svg>` : '<div class="small muted">Not enough data yet.</div>'}</div>
-        <div class="printout"><h3>Ire vs runs <span class="muted small">every game, career</span></h3>
-          <svg viewBox="0 0 640 170" class="chart" role="img" aria-label="Scatter of ire generated versus runs scored">
-            <line x1="30" x2="630" y1="150" y2="150" stroke="#b5a988"/><line x1="30" x2="30" y1="10" y2="150" stroke="#b5a988"/>
-            <text x="560" y="166" class="axis">ire →</text><text x="2" y="16" class="axis">runs</text>${dots}</svg></div>
+          ${rs.length ? `<div class="ch-rules">${rule}</div>` : '<div class="small muted">Not enough data yet.</div>'}</div>
+        <div class="printout"><h3>Ire vs runs <span class="muted small">one dot per game</span></h3>
+          ${past.length ? '<div class="legend small"><span><i class="dk m"></i>This season</span><span><i class="dk p"></i>Earlier seasons</span></div>' : ''}
+          <div class="ch-dots" role="img" aria-label="Scatter of ire generated against runs scored"><div class="yl">runs scored</div><div class="plot">${yAxis(iy)}${past.map(x => dot(x, 'old')).join('')}${L.map(x => dot(x, '')).join('')}</div>
+            <div class="xt">${ix.ticks.map(v => `<em style="left:${v / ix.top * 100}%">${v}</em>`).join('')}</div><div class="xl">ire generated</div></div></div>
       </div>
-      <div class="printout mt"><h3>Where the ire came from <span class="muted small">ire per game, each series this season</span></h3>
-        ${L.length ? UW.ART.ireHeatmap(L) : UW.ART.empty('chart', 'No games this season yet.')}</div>
+      <div class="printout mt"><h3>Where the ire came from <span class="muted small">ire in each game, series by series</span></h3>
+        ${L.length ? UW.ART.ireHeatmap(L, slate) : UW.ART.empty('chart', 'No games this season yet.')}</div>
       <details class="card mt"><summary><b>The pitchers you've broken</b> (table)</summary>
         <table><tr><th>Pitcher</th><th>Team</th><th>Faced</th><th>Chased</th><th>Ejected</th><th>Hit your guys</th><th></th></tr>
         ${pitchers.slice(0, 12).map(({ sp, t }) => `<tr><td>${esc(sp.name)}${sp.ace ? ' ★' : ''}</td><td>${esc(t.name)}</td><td class="num">${sp.hist.faced}</td><td class="num">${sp.hist.chased}</td><td class="num">${sp.hist.ejected}</td><td class="num">${sp.hist.beaned}</td><td>${sp.nemesis ? '<span class="pen">nemesis</span>' : ''}</td></tr>`).join('')}</table></details>
       <details class="card mt"><summary><b>Game log</b> (table)</summary>
         <table><tr><th>G</th><th>Opp</th><th>Score</th><th>Ire</th><th>Malice</th><th>Broke starter</th></tr>${L.slice().reverse().map(x => `<tr><td class="num">${x.day}</td><td>${esc(UW.teamById(x.opp) ? UW.teamById(x.opp).name : x.opp)}</td><td>${x.win ? 'W' : 'L'} ${x.runs}-${x.ra}</td><td class="num">${x.ire}</td><td class="num">${x.malice.toFixed(1)}</td><td>${x.broke ? `inning ${x.inn}` : ''}</td></tr>`).join('')}</table></details>`;
-  }  function leagueHTML() {
+  }
+  function leagueHTML() {
     const rows = UW.standingsSorted(S);
     const nemeses = [];
     UW.TEAMS.forEach(t => S.opps[t.id].starters.forEach(sp => { if (sp.nemesis || sp.hist.faced) nemeses.push({ sp, t }); }));
@@ -184,7 +180,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
         <div class="small muted mt">Mood moves with wins, losses and how you use each player. Ballplayers hate executing rules (but may come around). Villains, Showboats and Divas sulk without the spotlight. Very unhappy players demand trades. Mood adds or subtracts a few points of contact/stuff.</div>
       </div>
       ${farmHTML()}
-      <div class="card mt"><h3>Clubhouse feed</h3>${(S.feed || []).length ? S.feed.filter((f, i, a) => a.findIndex(x => x.text === f.text && x.who === f.who) === i).slice(0, 8).map(f => `<div class="small quote"><b>${esc(f.who)}:</b> ${esc(f.text)} <span class="muted">G${f.day}</span></div>`).join('') : UW.ART.empty('feed', 'Quiet so far.')}</div>
+      <div class="card mt"><h3>Clubhouse feed</h3>${(S.feed || []).length ? S.feed.filter((f, i, a) => a.findIndex(x => x.text === f.text && x.who === f.who) === i).slice(0, 8).map(f => { const q = players.find(x => x.name === f.who); return `<div class="said">${q ? UW.FX.playerFace(q, 38) : UW.ART.umpFace(f.who, 38)}<div class="bub"><div class="small"><b>${esc(f.who)}</b> <span class="muted">game ${f.day}</span></div>${esc(f.text)}</div></div>`; }).join('') : UW.ART.empty('feed', 'Quiet so far.')}</div>
       </div>
       <div>
         <div class="card"><h3>Fans</h3>
@@ -193,16 +189,17 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           <div class="small muted">Both buy tickets. The Faithful love chaos; traditionalists leave when you're awful to people.</div>
         </div>
         <div class="card mt"><h3>Sponsors</h3>
-          ${sp.length ? sp.map(k => `<div class="small"><b>${UW.SPONSORS[k].name}</b> — ${U.money(UW.SPONSORS[k].pay)}/game. ${UW.SPONSORS[k].desc}</div>`).join('') : '<div class="small muted">No sponsors. Nobody wants to be associated with you.</div>'}
+          ${sp.length ? sp.map(k => `<div class="siderow sign">${UW.ART.sponsorSign(k)}<div class="small"><b>${UW.SPONSORS[k].name}</b><br>${U.money(UW.SPONSORS[k].pay)} a game. ${UW.SPONSORS[k].desc}</div></div>`).join('') : '<div class="small muted">No sponsors. Nobody wants to be associated with you.</div>'}
         </div>
         <div class="card mt"><h3>Umpires who know you</h3>
-          ${umps.length ? umps.map(([n, u]) => `<div class="small">${esc(n)} — grudge <b>${Math.round(u.grudge)}</b> · ${u.games} games</div>`).join('') : '<div class="small muted">No history yet.</div>'}
+          ${umps.length ? umps.map(([n, u]) => `<div class="siderow">${UW.ART.umpFace(n, 38)}<div class="small"><b>${esc(n)}</b> <span class="muted">${u.games} game${u.games === 1 ? '' : 's'}</span><div class="grudge"><span>grudge</span><div class="mini"><i style="width:${Math.max(0, Math.min(100, Math.round(u.grudge)))}%;background:#c2281d"></i></div><b>${Math.round(u.grudge)}</b></div></div></div>`).join('') : '<div class="small muted">No history yet.</div>'}
         </div>
         <div class="card mt"><h3>Your ballpark</h3>
-          ${Object.entries(UW.STADIUM).map(([id, u]) => `<div class="small" style="margin:5px 0">${(S.stadium || {})[id] ? '✅' : `<button class="tiny" data-act="stadium" data-id="${id}" ${S.money < u.cost ? 'disabled' : ''}>${U.money(u.cost)}</button>`} <b>${u.name}</b> — ${u.desc}</div>`).join('')}
+          ${UW.ART.blueprint(S.stadium)}
+          ${Object.entries(UW.STADIUM).map(([id, u], i) => { const own = (S.stadium || {})[id]; return `<div class="uprow ${own ? 'own' : ''}"><span class="no">${i + 1}</span><div class="small"><b>${u.name}</b><br>${u.desc}</div>${own ? '<span class="built">Built</span>' : `<button class="tiny" data-act="stadium" data-id="${id}" aria-label="Build ${esc(u.name)} for ${U.money(u.cost)}" ${S.money < u.cost ? 'disabled' : ''}>${U.money(u.cost)}</button>`}</div>`; }).join('')}
         </div>
         <div class="card mt"><h3>The Commissioner</h3>
-          <div class="small">Vendetta level <b>${S.vendetta || 0}</b>${S.vendetta ? ` — all heat +${S.vendetta * 10}%` : ''}. Cools by one each offseason.</div>
+          <div class="siderow vale">${UW.ART.portrait('commissioner', S.vendetta > 2 ? 'rage' : S.vendetta ? 'angry' : 'neutral', S.vendetta ? 'point' : 'neutral', 64)}<div class="small"><b>Vendetta level ${S.vendetta || 0}</b><span class="vend" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= (S.vendetta || 0) ? 'on' : ''}"></i>`).join('')}</span>${S.vendetta ? `All heat +${S.vendetta * 10}%. ` : 'He has no strong feelings about you yet. '}Cools by one each offseason.</div></div>
         </div>
       </div>
     </div>`;
@@ -216,7 +213,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           const list = f.kind === 'bat' ? S.roster : S.pitchers;
           const stats = f.kind === 'bat' ? [['CON', f.contact], ['POW', f.power], ['SPD', f.speed]] : [['STF', f.stuff], ['CTL', f.control], ['STA', f.stamina]];
           return `<div class="facard" style="--r:${((n * 37) % 5) - 2}deg">
-            <div class="fa-photo">${UW.FX.playerFace(hidden ? Object.assign({}, f, { arch: 'none' }) : f, 72)}</div>
+            <div class="fa-photo">${UW.ART.cardPhoto(hidden ? Object.assign({}, f, { arch: 'none' }) : f)}</div>
             <div class="fa-name">${esc(f.name)}</div><div class="fa-pos">${f.kind === 'bat' ? 'Hitter' : 'Starting pitcher'}</div>
             <div class="fa-arch">${archHTML(f.arch, hidden)}</div>
             <div class="fa-stats">${stats.map(([k, v]) => `<div class="fa-stat"><span>${k}</span><i style="--v:${Math.max(0, Math.min(100, v))}%"></i><b>${v}</b></div>`).join('')}</div>

@@ -2,6 +2,23 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v20: the main camera, the charts and the rulebook
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Broadcast, CAM 1** | The main camera sits in a real ballpark: two decks of seats that curve around the plate, a press box, padded walls with painted signs, a backstop net, and dugouts with players on the bench. The crowd sways, does the wave, hops for a rally and stands for a home run. |
+| **Broadcast, field** | On-deck circles, coaches' boxes and a dirt track along the wall. Between pitches fielders rest hands on knees or a hand on a hip instead of standing at attention. |
+| **Broadcast, brawls** | The fielders, pitcher, batter and catcher leave their spots and run into the pile. The dust is now real dust. |
+| **Malice Analytics** | Every chart redrawn at a readable size. Runs per game covers the whole season, with wins, losses and opponents underneath. The ire grid shows its numbers. Rules carry their icons, and the four headline numbers each have a small trend. |
+| **Rulebook** | Every rule has its own two-color illustration. Rules you haven't found are sealed envelopes, and so are undiscovered combinations. |
+| **Morning briefings** | Each event comes with the object it is about: the broken water cooler, the leaked page, the case file. On phones the choices use the full width. |
+| **Clubhouse** | A blueprint of your ballpark fills in with color as you buy upgrades. Quotes and umpires have faces, sponsors have signs, and the Commissioner's vendetta is a row of marks. |
+| **Baseball cards** | Players have shoulders and a ballpark behind them. Free agents wear plain grey until you sign them, and players on the trade block wear their own team's cap. |
+| **Research** | Each branch has a symbol, and its thread stops at the last card instead of dangling below it. |
+| **Small things** | A real portrait for the umpire in the game view, reserved spots on the Hall of Shame board, your crest on the "Previously, on" card, and heading icons that line up with their text. |
+
 ## v19: visual polish
 
 No rules, balance or save changes.

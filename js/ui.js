@@ -343,7 +343,6 @@
 
 
 
-  // Past 20 games, bars get too thin to read: total runs as a line, malice runs as a filled band under it
 
 
 
@@ -351,7 +350,7 @@
   function shameHTML() {
     const H = (S.shame || []).slice().reverse();
     return `<h2>The Hall of Shame <button class="ghost tiny" data-act="yearbook">Open the yearbook</button></h2><p class="small muted" style="margin-top:-4px">Every front page you'd rather your mother didn't see.</p>
-      ${H.length ? `<div class="shame-wall">${H.map(x => `<div class="shame"><div class="photo">${UW.ART.newsPhoto(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate')}</div><div class="big-head">${esc(x.head)}</div><div class="small muted">Season ${x.season}, game ${x.day} · ${x.win ? 'W' : 'L'} ${x.score} vs ${esc(x.opp)}</div></div>`).join('')}</div>` : UW.ART.empty('shame', 'Nothing shameful yet. Disappointing.')}`;
+      ${H.length ? `<div class="shame-wall">${H.map(x => `<div class="shame"><div class="photo">${UW.ART.newsPhoto(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate')}</div><div class="big-head">${esc(x.head)}</div><div class="small muted">Season ${x.season}, game ${x.day} · ${x.win ? 'W' : 'L'} ${x.score} vs ${esc(x.opp)}</div></div>`).join('')}${['Space reserved', 'For the next one', 'And the appeal'].slice(0, Math.max(0, 4 - H.length)).map(t => `<div class="shame-gap" aria-hidden="true"><span>${t}</span></div>`).join('')}</div>` : UW.ART.empty('shame', 'Nothing shameful yet. Disappointing.')}`;
   }
 
   function notebookDoc() {
@@ -671,7 +670,7 @@
         const known = S.combos[c.id];
         const bothKnown = c.rules.every(r => S.rules[r].status !== 'locked');
         return `<div class="combo ${known ? 'found' : ''}">
-          <div class="nm">${known ? c.name : '???'}${c.rules.length === 3 ? ' <span class="chip">3-rule</span>' : ''}</div>
+          <div class="nm">${known ? `<span class="pair" aria-hidden="true">${c.rules.map(r => `<i class="k-${R(r).kind}">${UW.ART.icon(r, '#f8f1df')}</i>`).join('')}</span>` : ''}<span>${known ? c.name : '???'}${c.rules.length === 3 ? ' <span class="chip">3-rule</span>' : ''}</span></div>
           ${known ? `<div class="small">${c.desc}</div><div class="small mt">${c.rules.map(r => `<span class="chip">${esc(R(r).name)}</span>`).join(' + ')}</div>`
             : `<div class="small pen">${bothKnown || (S.comboHints || {})[c.id] ? c.hint : 'Requires rules you haven\'t discovered.'}</div>`}
         </div>`;
@@ -679,7 +678,7 @@
       <h2 style="margin-top:28px">The Written Rules</h2>
       <p class="small muted" style="margin-top:-4px">Amendments to the official rulebook, made specifically because of you.</p>
       ${S.written.length ? S.written.map(w => `<div class="paper-clip"><b>Game ${w.day + 1}:</b> ${esc(w.text)} ${w.closed ? '<span class="chip">loophole closed</span>' : ''}</div>`).join('')
-        : '<div class="small muted">None yet. The league still thinks you\'re just enthusiastic.</div>'}`;
+        : UW.ART.empty('book', 'None yet. The league still thinks you\'re just enthusiastic.')}`;
   }
 
   function ruleCard(id) {
@@ -688,7 +687,7 @@
     const top = (nm, kind) => `<div class="rc-top"><div class="rc-ico">${UW.ART.icon(id, '#f8f1df')}</div><div><div class="kind">${esc(kind)}</div><div class="nm">${esc(nm)}</div></div></div>`;
     if (st.status === 'locked') {
       const lead = (S.leads || {})[id];
-      return `<div class="rule locked k-${esc(r.kind)}">${top(r.name, r.kind)}<div class="rc-body"><div class="desc muted">${node ? `Undiscovered. Research <b>${node.name}</b> (${UW.BRANCHES.find(b => b.id === node.branch).name}).` : 'Undiscovered. Rumored to be somewhere in the league archives.'}
+      return `<div class="rule locked k-${esc(r.kind)}">${top(r.name, r.kind)}${UW.ART.sealed(r.kind)}<div class="rc-body"><div class="desc muted">${node ? `Undiscovered. Research <b>${node.name}</b> (${UW.BRANCHES.find(b => b.id === node.branch).name}).` : 'Undiscovered. Rumored to be somewhere in the league archives.'}
         ${lead ? `<br><span class="pen">Opponents have used it on you ${lead}/3 times.</span>` : ''}</div></div></div>`;
     }
     const banned = st.status === 'banned', closed = st.status === 'closed', loop = st.status === 'loophole';
@@ -697,7 +696,7 @@
     const hypo = st.confirmed === false;
     const how = { opponents: 'Learned from the enemy', archives: 'Found in the archives', pack: 'From a rule pack' }[st.how];
     return `<div class="rule k-${esc(r.kind)} lv${lvl} ${banned ? 'banned' : ''} ${closed ? 'closed' : ''}">
-      ${top(r.name, `${r.kind} · Lv${lvl}${st.branch ? ' · ' + st.branch : ''}`)}
+      ${top(r.name, `${r.kind} · Lv${lvl}${st.branch ? ' · ' + st.branch : ''}`)}${UW.ART.ruleArt(id, r.kind)}
       ${banned ? '<span class="stamp">BANNED</span>' : closed ? '<span class="stamp">CLOSED</span>' : ''}
       <div class="rc-body">${UW.ART.stickyFor(S, id)}
       <div class="flexrow small">${loop ? '<span class="chip">LOOPHOLE</span>' : ''}${S.copied[id] ? '<span class="chip">COPIED</span>' : ''}${inv ? '<span class="chip" style="border-color:var(--red);color:var(--red)">UNDER INVESTIGATION</span>' : ''}${r.custom ? '<span class="chip">YOUR INVENTION</span>' : ''}</div>
@@ -726,7 +725,7 @@
     return `<h2>Research Notebook <span class="muted small">${S.rp} RP available</span></h2>
       <p class="small muted" style="margin-top:-4px">Earn RP from games (+2, +1 per win, +1 per combo), series wins, breaking your nemesis, Film Study and the occasional coach experiment.</p>
       <div class="cork tree"><div class="grid g4">${UW.BRANCHES.map(b => `<div class="branch">
-        <h3>${b.name}</h3><div class="small muted" style="margin:-4px 0 10px">${b.blurb}</div>
+        <h3>${UW.ART.branchIcon(b.id)}${b.name}</h3><div class="small muted" style="margin:-4px 0 10px">${b.blurb}</div>
         ${UW.RESEARCH.filter(n => n.branch === b.id).map(n => {
           const done = S.research[n.id];
           const avail = n.req.every(r => S.research[r]);
@@ -942,7 +941,7 @@
       <div class="small muted">Batters faced ${P.bf}/${P.stamina}${P.starter ? (knownHot.length ? ' · Triggers: ' + knownHot.join(', ') : sp.scouted ? ' · No known triggers' : ' · Unscouted') : ''}</div>`;
 
     const umpPct = g.ump.hostile ? 0 : g.ump.pat / g.ump.max * 100;
-    document.getElementById('fld').innerHTML = `<div class="flexrow" style="flex-wrap:nowrap;margin-bottom:4px">${UW.FX.face(100 - umpPct, umpPct, 40)}<div class="small"><b>${esc(g.ump.name)}</b><br><span class="muted">${g.ump.hostile ? 'Hostile.' : umpPct < 40 ? 'Losing patience.' : 'Tolerating you.'}</span></div></div>
+    document.getElementById('fld').innerHTML = `<div class="flexrow" style="flex-wrap:nowrap;margin-bottom:4px">${UW.ART.umpFace(g.ump.name, 46, g.ump.hostile ? 5 : umpPct)}<div class="small"><b>${esc(g.ump.name)}</b><br><span class="muted">${g.ump.hostile ? 'Hostile.' : umpPct < 40 ? 'Losing patience.' : 'Tolerating you.'}</span></div></div>
       ${meter(g.T.name + ' tilt', g.tilt, 'tilt', g.tilt >= 70 ? 'RALLY MODE' : g.tilt >= 50 ? 'pressing' : '')}
       ${meter('Umpire patience', g.ump.hostile ? 0 : g.ump.pat / g.ump.max * 100, 'ump', g.ump.hostile ? 'HOSTILE' : g.ump.grudge >= 50 ? 'holds a grudge' : '')}
       ${meter('YOUR tilt', g.ourTilt, 'ours', g.ourTilt >= 60 ? 'losing it' : g.ourTilt >= 30 ? 'rattled' : '')}
@@ -1227,7 +1226,7 @@
     if (modal.type === 'savecode') body = saveCodeHTML();
     if (!body && modal.type === 'event') { modal = null; modalRoot.innerHTML = ''; return; }
     if (modal.type === 'achievements') body = achievementsHTML();
-    if (modal.type === 'previously' && S) { const st = S.standings.us; body = `<div class="previously"><div class="pv-kicker">Previously, on</div><div class="pv-team">${esc(S.teamName)}</div>
+    if (modal.type === 'previously' && S) { const st = S.standings.us; body = `<div class="previously">${UW.ART.crest({ id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' }, 72)}<div class="pv-kicker">Previously, on</div><div class="pv-team">${esc(S.teamName)}</div>
       <div class="pv-line">Season ${S.season || 1} · <b>${st.w}-${st.l}</b> · ${S.malice.toFixed(1)} malice runs · heat ${Math.round(S.heat)} · ${S.written.length} rule${S.written.length === 1 ? '' : 's'} written about you</div>
       <ol class="pv-heads">${S.headlines.slice(0, 3).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ol>
       <button class="big red" data-act="closeModal">Previously is over. Continue →</button></div>`; }
@@ -1254,7 +1253,7 @@
       ${briefingLog.length ? `<div class="small mt">${briefingLog.map(m => `✔ ${m}`).join('<br>')}</div>` : ''}
       ${evs.map((ev, i) => { const E = UW.EVENTS[ev.type], c = ev.ctx || {}; return `<div class="brief-item">
         <div class="small muted">${({ hearing: 'LEAGUE OFFICE', hearing2: 'LEAGUE OFFICE', story: 'STORY', storyEnd: 'STORY', draft: 'SERIES PREP', presser: 'PRESS', unlock: 'COACH', identity: 'COACH', crisis: 'CRISIS', dynasty: 'OWNER' })[ev.type] || 'CLUBHOUSE'}</div>
-        <div class="who">${(([who, ex]) => UW.ART.portrait(who, ex, UW.ART.poseFor(ev.type), 84))(UW.ART.speakerFor(ev.type))}</div><div>
+        <div class="who">${(([who, ex]) => UW.ART.portrait(who, ex, UW.ART.poseFor(ev.type), 84))(UW.ART.speakerFor(ev.type))}${UW.ART.exhibit(ev.type, c)}</div><div>
         <h3>${E.title(S, c)}</h3><div class="small">${E.text(S, c)}</div>
         <div class="opts mt">${E.options(S, c).map(o => `<button data-act="bevent" data-i="${i}" data-id="${o.id}" ${o.disabled ? 'disabled' : ''}>${o.label}${o.desc ? `<span>${o.desc}</span>` : ''}</button>`).join('')}</div></div></div>`; }).join('')}
       ${evs.length ? '' : '<div class="mt"><button class="big" data-act="closeModal">To the office →</button></div>'}`;
@@ -1266,7 +1265,7 @@
     const st = p.stats, avg = st.pa - st.bb > 0 ? (st.h / (st.pa - st.bb)).toFixed(3).replace(/^0/, '') : '.000';
     const bat = p.kind === 'bat';
     return `<div class="bcard-wrap">
-      <div class="bcard front"><div class="bcard-photo">${UW.FX.playerFace(p, 150)}</div>
+      <div class="bcard front"><div class="bcard-photo">${UW.ART.cardPhoto(p, { cap: '#c2281d', jersey: '#b8241b' })}</div>
         <div class="bcard-name">${esc(p.name)}</div><div class="bcard-pos">${bat ? p.pos : 'PITCHER'} · ${esc(S.teamName)}</div>
         <div class="bcard-arch">${UW.ARCHETYPES[p.arch].name}</div></div>
       <div class="bcard back"><h3>${esc(p.name)}</h3><div class="small">Age ${p.age} · ${U.money(p.salary || 0)}/yr · ${p.years} yr left · mood ${Math.round(p.mood)}</div>
