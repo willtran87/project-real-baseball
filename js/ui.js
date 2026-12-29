@@ -585,7 +585,7 @@
     const status = p => p.injured > 0 ? `<span class="out">INJ ${p.injured}</span>` : p.suspended > 0 ? `<span class="out">SUSP ${p.suspended}</span>` : '';
     const O = S.opps[UW.nextOpp(S)];
     const mark = p => O.grudges[p.id] ? ` <span class="pen" title="Marked by next opponent">${'✖'.repeat(O.grudges[p.id])}</span>` : '';
-    return `<div class="grid" style="grid-template-columns: minmax(0, 1fr) 272px">
+    return `<div class="plangrid">
       <div>
         <div class="card">
           <h3>Batting order</h3>
@@ -596,7 +596,7 @@
               <td class="num">${i + 1}</td>
               <td class="who"><i class="pic">${UW.FX.playerFace(p, 26)}${moodDot(p)}</i><span>${esc(p.name)}${mark(p)} ${status(p)}</span></td><td class="st" data-l="Pos">${p.pos}</td>
               <td class="st" data-l="Con">${rt(p.contact)}</td><td class="st" data-l="Pow">${rt(p.power)}</td><td class="st" data-l="Spd">${rt(p.speed)}</td>
-              <td class="ar">${archHTML(p.arch)}</td>
+              <td class="ar">${UW.ART.archArt(p.arch, 24)}${archHTML(p.arch)}</td>
               <td class="rs">${ruleSlot(p.id, 0, ['batter'], p.rules[0], esc(p.name))}</td>
               <td class="rs">${ruleSlot(p.id, 1, ['batter'], p.rules[1], esc(p.name))}</td>
               <td class="mv" style="white-space:nowrap"><button class="tiny ghost" data-act="move" data-i="${i}" data-d="-1">▲</button><button class="tiny ghost" data-act="move" data-i="${i}" data-d="1">▼</button></td>
@@ -612,7 +612,7 @@
               <td class="num">${i === S.rotation % 3 ? '<span class="pen">next →</span>' : ''}</td>
               <td class="who">${UW.FX.playerFace(p, 26)}<span>${esc(p.name)} ${status(p)}</span></td>
               <td class="st" data-l="Stuff">${rt(p.stuff)}</td><td class="st" data-l="Ctl">${rt(p.control)}</td><td class="st" data-l="Sta">${p.stamina}</td>
-              <td class="ar">${archHTML(p.arch)}</td>
+              <td class="ar">${UW.ART.archArt(p.arch, 24)}${archHTML(p.arch)}</td>
               <td class="rs">${ruleSlot(p.id, 0, ['pitcher'], p.rules[0], esc(p.name))}</td>
             </tr>`).join('')}
           </table>
@@ -621,7 +621,7 @@
         ${projHTML()}
         <div class="mt"><button class="ghost" data-act="project">Run the numbers on this plan</button></div>
       </div>
-      <div>
+      <div class="planside">
         ${lineupCardHTML()}
         <div class="card tape mt">
           <h3>Team tactics</h3>
@@ -629,11 +629,12 @@
           ${ruleTray(['team', 'office'], 'Team tactics')}
           ${[0, 1, 2].map(i => `<div style="margin:6px 0">${ruleSlot('plan', i, ['team', 'office'], S.plan[i], 'the team')}</div>`).join('')}
         </div>
+        <div class="card mt infield"><h3>In the field</h3>${UW.ART.alignment(S)}</div>
       </div>
     </div>
     <div class="card mt">
       <h3>Archetypes</h3>
-      <div class="archkey">${Object.values(UW.ARCHETYPES).map(a => `<div class="small"><span class="arch ${a.name === 'Ballplayer' ? 'none' : ''}">${a.name}</span> — ${a.desc}</div>`).join('')}</div>
+      <div class="archkey">${Object.entries(UW.ARCHETYPES).sort((x, y) => (x[0] === 'none') - (y[0] === 'none')).map(([id, a]) => { const n = S.roster.concat(S.pitchers).filter(p => p.arch === id).length; return `<div class="${n ? 'have' : ''}${id === 'none' ? ' plain' : ''}">${UW.ART.archArt(id, 46)}<b class="arch ${id === 'none' ? 'none' : ''}">${a.name}</b>${n ? `<i class="n" title="On your club">×${n}</i>` : ''}<span class="small">${a.desc}</span></div>`; }).join('')}</div>
     </div>`;
   }
 
@@ -644,7 +645,7 @@
     return `<div class="lineupcard" role="list" aria-label="Lineup card. Drag to reorder.">
       <div class="lc-head"><span>${esc(String(S.teamName).split(' ').pop().toUpperCase())}</span><span>vs ${esc(opp.name)}</span></div>
       ${S.roster.map((p, i) => `<div class="lc-row ${lcPicked === i ? 'picked' : ''}" role="button" tabindex="0" aria-pressed="${lcPicked === i}" aria-label="${esc(p.name)}, batting ${i + 1}. ${lcPicked === null ? 'Select to move' : lcPicked === i ? 'Selected. Choose a slot' : 'Move the selected player here'}" draggable="true" data-drag="${i}" data-act="lcpick" data-i="${i}"><span class="lc-n">${i + 1}</span>${UW.FX.playerFace(p, 24)}<span class="lc-name">${esc(p.name)}</span><span class="lc-pos">${p.pos}</span></div>`).join('')}
-      <div class="lc-foot">${lcPicked !== null ? '<b>Now tap where he bats.</b> ' : 'Drag, or tap a name then its new slot. '}Manager's signature: <span class="pen">${esc(String(S.teamName).split(' ')[0])}</span></div></div>`;
+      <div class="lc-foot">${lcPicked !== null ? '<b>Now tap where he bats.</b> ' : 'Drag, or tap a name then its new slot. '}Manager's signature: <span class="pen">${esc(UW.COACHES[S.coach || 'ray'].name.split(',')[0].split(' ').pop())}</span></div></div>`;
   }
 
   // =========================================================================
@@ -813,10 +814,11 @@
         <button class="tiny" data-act="author" ${mine.length >= 3 || S.rp < UW.authorCost ? 'disabled' : ''}>Invent</button></div></div>`;
   }
 
+  const edLook = t => UW.ART.crest(t, 46) + UW.ART.jersey(t, true, 52);
   function editorHTML() {
     return `<h2>League editor</h2><p class="small muted">Rename teams and change their colors. Only this save is affected.</p>
-      <table>${UW.TEAMS.map(t => `<tr><td>${UW.FX.logo(t, 26)}</td><td><input type="text" class="small-input" id="ed-c-${esc(t.id)}" value="${esc(t.city)}"></td>
-        <td><input type="text" class="small-input" id="ed-n-${esc(t.id)}" value="${esc(t.name)}"></td><td><input type="color" id="ed-k-${esc(t.id)}" value="${esc(UW.cleanColor(t.color, '#555555'))}"></td></tr>`).join('')}</table>
+      <div class="edlist">${UW.TEAMS.map(t => `<div class="edrow" data-team="${esc(t.id)}"><span class="ed-look">${edLook(t)}</span><label><span>City</span><input type="text" class="small-input" id="ed-c-${esc(t.id)}" value="${esc(t.city)}"></label>
+        <label><span>Name</span><input type="text" class="small-input" id="ed-n-${esc(t.id)}" value="${esc(t.name)}"></label><label class="ed-col"><span>Color</span><input type="color" id="ed-k-${esc(t.id)}" value="${esc(UW.cleanColor(t.color, '#555555'))}"></label></div>`).join('')}</div>
       <div class="mt flexrow"><button data-act="saveeditor">Save</button><button class="ghost" data-act="closeModal">Cancel</button></div>`;
   }
 
@@ -1304,12 +1306,12 @@
     const off = (S && S.settings && S.settings.off) || {};
     const A = (S && S.assistant) || {};
     return `<h2>⚙ Settings</h2>
-      ${S ? `<h3>Systems <span class="muted small">turn off what you don't enjoy (this save)</span></h3>
+      ${S ? `<div class="setgrid"><section class="setcard full"><h3>Systems <span class="muted small">turn off what you don't enjoy (this save)</span></h3>
         <div class="toggles">${Object.entries(UW.TOGGLES).map(([k, n]) => `<label><input type="checkbox" data-act="toggle" data-id="${k}" ${off[k] ? '' : 'checked'}> ${n}</label>`).join('')}</div>
-        <h3 class="mt">Assistant GM</h3>
-        <label><input type="checkbox" data-act="assist" data-id="on" ${A.on ? 'checked' : ''}> Let the assistant spend office actions and answer routine events</label><br>
+        </section><section class="setcard full"><h3>Assistant GM</h3><div class="toggles">
+        <label class="span"><input type="checkbox" data-act="assist" data-id="on" ${A.on ? 'checked' : ''}> Let the assistant spend office actions and answer routine events</label>
         <label><input type="checkbox" data-act="assist" data-id="scout" ${A.scout !== false ? 'checked' : ''}> Assistant scouts first</label>
-        <label><input type="checkbox" data-act="assist" data-id="daily" ${A.daily !== false ? 'checked' : ''}> Uses the daily opportunity</label>` : ''}
+        <label><input type="checkbox" data-act="assist" data-id="daily" ${A.daily !== false ? 'checked' : ''}> Uses the daily opportunity</label></div></section></div>` : ''}
       ${(() => {
         // grouped switches: each row says what it is, what it does, and whether it's on
         const sw = (act, on, label, desc, attrs) => `<div class="setrow"><div><div class="sr-label">${label}</div>${desc ? `<div class="small muted">${desc}</div>` : ''}</div>
@@ -1338,7 +1340,7 @@
       })()}
       ${UW.FX.voices().length ? `<div class="small mt">Announcer voice: <select data-chg="voice"><option value="">Default</option>${UW.FX.voices().map(v => `<option ${UW.FX.voiceName() === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>` : ''}
       <h3 class="mt">Notebook paper <span class="muted small">unlocked by challenges (${UW.challengesDone()} done)</span></h3>
-      <div class="flexrow">${Object.entries(UW.COSMETICS).map(([id, c]) => `<button class="ghost tiny ${UW.cosmetic() === id ? 'on' : ''}" data-act="paper" data-id="${id}" ${UW.challengesDone() >= c.need ? '' : 'disabled'}>${UW.challengesDone() >= c.need ? '' : '🔒 '}${c.name}${c.need ? ` (${c.need})` : ''}</button>`).join('')}</div>
+      <div class="paperpick">${Object.entries(UW.COSMETICS).map(([id, c]) => { const open = UW.challengesDone() >= c.need, on = UW.cosmetic() === id; return `<button class="${on ? 'on' : ''}" data-act="paper" data-id="${id}" aria-pressed="${on}" ${open ? '' : 'disabled'}><i class="sheet sw-${id}">${open ? '' : UW.ART.ui('lock', 20)}</i><b>${c.name}</b><span class="small">${on ? 'In use' : open ? 'Unlocked' : `${c.need} challenge${c.need > 1 ? 's' : ''}`}</span></button>`; }).join('')}</div>
       <h3 class="mt">Saves</h3>
       <div class="small muted">Saves live in this browser. Clearing site data deletes them, so keep a backup.</div>
       <div class="flexrow mt">${S ? '<button class="ghost tiny" data-act="exportsave">Export save code</button>' : ''}<button class="ghost tiny" data-act="backup">Download a backup (everything)</button>
@@ -1469,6 +1471,11 @@
   };
   app.addEventListener('change', onChange);
   modalRoot.addEventListener('change', onChange);
+  // League editor: the crest and the jersey follow what you type and pick
+  modalRoot.addEventListener('input', e => {
+    const box = e.target.closest('.edrow'), t = box && UW.TEAMS.find(x => x.id === box.dataset.team);
+    if (t) box.querySelector('.ed-look').innerHTML = edLook(Object.assign({}, t, { city: document.getElementById('ed-c-' + t.id).value || t.city, name: document.getElementById('ed-n-' + t.id).value || t.name, color: UW.cleanColor(document.getElementById('ed-k-' + t.id).value, t.color) }));
+  });
   document.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.dataset && e.target.dataset.act) { e.preventDefault(); e.target.click(); return; }
     if (e.key === 'Enter' && e.target.id === 'teamName') onClick({ target: app.querySelector('[data-act="new"]'), preventDefault() {} });

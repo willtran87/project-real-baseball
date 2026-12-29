@@ -127,6 +127,12 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **Office actions, daily opportunities and legacy perks** (`ART.actionArt`) are one 48 × 48 object each, ink outline and flat color. They sit on a scrap of paper at night. A new one needs a picture.
 - **Paper stays paper at night:** contracts, draft cards and the calendar carry the day inks with them, like the newspaper does.
 
+## Endings, player types and the team photo (v22)
+
+- **Every season ending has a scene** (1200 × 260 in js/art3.js: `parade`, `firedDesk`, `runnersUp`, `missedOut`) and a lettered headline in its own color. Phones show only the middle, about x 370 to 830, so the story has to be told there.
+- **Player types** (`ART.archArt`) follow the same rules as `ART.actionArt`: one 48 × 48 object, ink outline, flat color. They also run at 20 px in the batting order, so keep the outline simple. A new player type needs one.
+- **The team photo** (`ART.teamPhoto`) and the fielding diagram (`ART.alignment`) use `UW.FX.playerFace`, so a player looks the same everywhere.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).
