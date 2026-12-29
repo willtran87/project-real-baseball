@@ -140,6 +140,13 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **Wide tables sit in a `.fit` wrapper** and fold by the width of their card, not the window (`@container` rules in css/style.css). Give each number cell a `data-l` label, because the header row disappears when the table folds.
 - **Text on the notebook cover** is light on dark in every mode, high contrast included.
 
+## The dugout panel, the Arms Race and the bracket (v24)
+
+- **In-game buttons** use `ART.playArt` too, keyed by the id in `UW.PLAYS`, `UW.SIGNALS` or `UW.MANAGE`. They are shown as small as 28 px, so keep each to one object. A new call, signal or move needs one.
+- **Unavailable moves** lose their color, not their contrast: gray picture, muted text, dashed edge. Never fade the text, because it says when the move opens.
+- **The Arms Race** (`armsHTML`) is one open book, and both pages stay paper at night. Stamps go on the picture, never over a rule's name.
+- **The bracket** names each round with `UW.roundName`. Don't write "Championship Series" by hand: the first playoff round is a semifinal. It doesn't show who won the other semifinal until you've won yours.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).

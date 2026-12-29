@@ -1096,7 +1096,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.dailyResults = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { return {}; } };
   UW.dailyShare = S => {
     const st = S.standings.us;
-    const res = { champion: '🏆 Champion', lost: '🥈 Runner-up', missed: '❌ Missed playoffs' }[S.outcome] || 'in progress';
+    const res = { champion: '🏆 Champion', lost: UW.lostSemi(S) ? 'Semifinalist' : '🥈 Runner-up', missed: '❌ Missed playoffs' }[S.outcome] || 'in progress';
     return `UNWRITTEN daily ${S.daily}\n${st.w}-${st.l} · ${res}\n${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about me\n${'🟥'.repeat(Math.min(10, S.written.length))}${'⚾'.repeat(Math.max(0, Math.min(10, st.w)))}`;
   };
 
