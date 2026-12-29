@@ -12,7 +12,7 @@ const PORT = 8785;
 const server = startServer(PORT);
 const results = [];
 const check = (name, ok, note) => { results.push([name, !!ok]); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? '  · ' + note : ''}`); };
-const resolve = page => page.evaluate(() => { let g = 0; while (document.querySelector('[data-act="bevent"]') && g++ < 12) document.querySelector('[data-act="bevent"]').click(); const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click(); });
+const resolve = page => page.evaluate(() => { let g = 0; while (document.querySelector('[data-act="bevent"]:not([disabled])') && g++ < 12) document.querySelector('[data-act="bevent"]:not([disabled])').click(); const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click(); });
 
 (async () => {
   await new Promise(r => setTimeout(r, 400));
@@ -110,7 +110,7 @@ const resolve = page => page.evaluate(() => { let g = 0; while (document.querySe
   for (let k = 0; k < 45; k++) {
     const done = await page.evaluate(() => {
       const q = s => document.querySelector(s), c = s => { const e = q(s); if (e) e.click(); return !!e; };
-      let g = 0; while (q('[data-act="bevent"]') && g++ < 12) q('[data-act="bevent"]').click(); c('[data-act="closeModal"]'); c('[data-act="trophyok"]');
+      let g = 0; while (q('[data-act="bevent"]:not([disabled])') && g++ < 12) q('[data-act="bevent"]:not([disabled])').click(); c('[data-act="closeModal"]'); c('[data-act="trophyok"]');
       if (q('[data-act="offseason"]') || q('[data-act="nextseason"]') || q('[data-act="reset"]')) return true;
       c('[data-act="tab"][data-tab="office"]'); c('[data-act="play"]'); c('[data-act="coachskip"]'); c('[data-act="simend"]'); c('[data-act="postgame"]'); c('[data-act="closeModal"]');
       return false;

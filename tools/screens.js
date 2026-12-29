@@ -14,14 +14,14 @@ function startServer(port) {
 }
 
 const click = (page, sel) => page.evaluate(s => { const el = document.querySelector(s); if (el) el.click(); return !!el; }, sel);
-const resolveBriefing = page => page.evaluate(() => { let g = 0; while (document.querySelector('[data-act="bevent"]') && g++ < 12) document.querySelector('[data-act="bevent"]').click(); const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click(); });
+const resolveBriefing = page => page.evaluate(() => { let g = 0; while (document.querySelector('[data-act="bevent"]:not([disabled])') && g++ < 12) document.querySelector('[data-act="bevent"]:not([disabled])').click(); const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click(); });
 const playGames = (page, n) => page.evaluate(n => {
   const q = s => document.querySelector(s), c = s => { const e = q(s); if (e) e.click(); };
   for (let k = 0; k < n; k++) {
-    let g = 0; while (q('[data-act="bevent"]') && g++ < 12) q('[data-act="bevent"]').click(); c('[data-act="closeModal"]');
+    let g = 0; while (q('[data-act="bevent"]:not([disabled])') && g++ < 12) q('[data-act="bevent"]:not([disabled])').click(); c('[data-act="closeModal"]');
     c('[data-act="tab"][data-tab="office"]'); c('[data-act="play"]'); c('[data-act="coachskip"]'); c('[data-act="simend"]'); c('[data-act="postgame"]'); c('[data-act="closeModal"]');
   }
-  let g = 0; while (q('[data-act="bevent"]') && g++ < 12) q('[data-act="bevent"]').click(); c('[data-act="closeModal"]');
+  let g = 0; while (q('[data-act="bevent"]:not([disabled])') && g++ < 12) q('[data-act="bevent"]:not([disabled])').click(); c('[data-act="closeModal"]');
 }, n);
 // tab changes cross-fade with View Transitions; wait for them to settle before capturing
 const settle = page => page.waitForTimeout(450);
@@ -104,7 +104,7 @@ async function lateCareer(page, visit) {
 async function clearBriefings(page) {
   for (let i = 0; i < 30; i++) {
     const did = await page.evaluate(() => {
-      const b = document.querySelector('[data-act="bevent"]'); if (b) { b.click(); return true; }
+      const b = document.querySelector('[data-act="bevent"]:not([disabled])'); if (b) { b.click(); return true; }
       const c = document.querySelector('[data-act="closeModal"]'); if (c) { c.click(); return true; }
       return false;
     });
