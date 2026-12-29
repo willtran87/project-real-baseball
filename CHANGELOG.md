@@ -2,6 +2,64 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v28: a second audit, the keyboard, and the season in pictures
+
+Three more reviews: one of what the game promises, one of what its screens say, one of long careers and saved games. Problems were checked against the code before they were fixed. Old saves keep loading. In a 150-season balance run, win rates stayed within the margin of error.
+
+**Fixed: saves, careers and replays**
+
+| Area | What was wrong |
+|---|---|
+| **Replays** | "Sim to end" or "Step" in a replay could give different answers than you did, and end on another score. Flipping auto-decide during a game broke its replay. You can now leave a replay at any time. |
+| **One career at a time** | A new career could inherit the last one's autosaves, assistant notes, projection, replay and video clips. A rule card left picked up in one career could break the Game Plan tab in the next. |
+| **Autosaves** | Restoring one written by an older version could freeze the page. |
+| **Ironman** | Leaving mid-game counted the start of that game twice. |
+| **Standings** | The "rival catches fire" crisis and the "Inherited Mess" scenario left the league with more wins than losses. |
+| **Two tabs** | If you open the same career in two tabs, the game now warns you before one overwrites the other. |
+
+**Fixed: things that didn't do what they said**
+
+| Area | What was wrong |
+|---|---|
+| **Pitchers' personalities** | They were only a label. Each one now does something, and the card says what. |
+| **Copycats** | They came back after a ban had stopped them. Now a ban ends it for good, and the league copies you sooner: some rules used to be banned long before anyone could copy them. |
+| **Your rival's notebook** | It kept using rules the league had banned. |
+| **After a homer** | A hitter told to put his head down still did his slow trot. His own rules are now one of the answers. |
+| **Hit-and-run** | It could still turn into a double play with hard slides on. |
+| **Daily challenge and league codes** | Two players with different unlocks got different leagues. |
+| **Combinations and achievements** | "The Message" could never be completed. "Peer Reviewed" counted rules you hadn't tested. |
+| **Numbers on the button** | Hearing fines, the umpire counter, the homer decision's ire, jersey income and the Showdown odds now match what happens. |
+| **The ledger** | Research points and money from the Video Room, the Second Notebook, the Merch Empire and the Intern are now listed. |
+
+**Fixed: what the papers say**
+
+| Area | What was wrong |
+|---|---|
+| **Headlines** | A lost series was printed with the score backwards. The paper called loud games quiet, put brawls in the wrong inning, and blamed the bullpen for leads it never had. |
+| **Quotes** | The newspaper's headline and main story still used straight quotes, which v27 had said were gone. |
+| **Names** | Rules and teams you name keep their apostrophes. |
+
+**Keyboard and screen readers**
+
+| Area | What changed |
+|---|---|
+| **Windows** | They take the keyboard when they open, keep it, and give it back to the button you used. |
+| **Redraws** | You stay on the control you were using. The lineup arrows stay with the player you're moving. |
+| **The desk** | The notebook, phone, newspaper, corkboard, fax machine and mug work with Enter. |
+| **Shortcuts** | Ctrl+1 to Ctrl+3 no longer answer a decision. Escape leaves Photo mode. |
+
+**Redrawn**
+
+| Area | What changed |
+|---|---|
+| **Header** | A strip with your coach, dials for villainy and clubhouse mood, payroll, and office actions as brass tokens. |
+| **Rulebook** | Each rule has its own plate. Combinations are torn from the pictures of their rules, undiscovered ones are sealed envelopes, and the whole book prints. |
+| **Season end** | The season's big nights as a page of photos. |
+| **Yearbook** | Six signatures with faces, no line used twice, and photos that match their captions. |
+| **Career** | The franchise wall has framed portraits, and season awards are listed by year. |
+| **Offseason** | Contracts across the full width with each player's ratings, and the draft, mentors and camp below. |
+| **Front office** | Lasting league changes are one short list instead of a daily notice. |
+
 ## v27: a logic audit, the scorebook and the playoff race
 
 Three separate reviews of the rules, the career and the interface. Most of these bugs were reproduced before they were fixed; a few smaller ones were found by reading the code. Old saves keep loading. In a 150-season balance run, win rates stayed within the margin of error.

@@ -27,12 +27,13 @@ Play it online at https://willtran87.github.io/project-real-baseball/, open `ind
 
 | Check | Command | What it proves |
 |---|---|---|
-| Unit tests | `npm test` | 31 tests: engine invariants, replay determinism, careers, scenarios, saves (including injection cleaning, punctuation and autosave history), the pressure point, brawl rates, the box score against the scoreboard, the play reader, and a full season through a stubbed DOM |
+| Unit tests | `npm test` | 53 tests: engine invariants, replay determinism, careers, scenarios, league standings, what each option promises, saves (including injection cleaning, punctuation and autosave history), the pressure point, brawl rates, the box score against the scoreboard, the play reader, and a full season through a stubbed DOM |
 | Code lint | `npm run lint` | ESLint: undefined and shadowed names, fall-through, dead code |
 | CSS consistency | `node tools/lint-css.js` | Design tokens for radius, fonts and rotation |
 | Contrast | `node tools/contrast.js` | WCAG text contrast on every screen, day, night and high contrast |
 | Layout | `node tools/layout.js` | Every screen at 390, 768, 1024 and 1440 px: overflow, clipped text, empty cards, controls hidden in sideways-scrolling boxes |
 | Behavior | `npm run verify` | Sound, touch, keyboard, print, screen readers, clips, backups, a second season |
+| At the desk | `npm run desk` | Keyboard focus, windows, desk objects, replays, Ironman, one career's leftovers in another, two tabs |
 | Broadcast motion | `node tools/motion.js` | Each big broadcast moment at real speed: contact sheets, overlay collisions, frame cost |
 | Live game | `npm run live` | Real games: runners stay on the base paths; every ball in play reaches the play camera |
 | Balance | `node tools/balance.js 200 full` | Win and playoff rates by play style, with margins (`ONLY=learner,villain`, `BAL='{"knee":15}'`) |

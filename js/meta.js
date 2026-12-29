@@ -68,11 +68,18 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ===========================================================================
   // Anti-you rule changes: the league changes the GAME, not just bans tricks
   // ===========================================================================
+  // Give the owner a new goal without throwing out the one this season's identity set
+  function swapGoal(S, goal) {
+    if (S.goals.includes(goal)) return;
+    const keep = S.identity && UW.IDENTITIES[S.identity] ? UW.IDENTITIES[S.identity].goal : null;
+    let i = S.goals.length - 1; if (i > 0 && S.goals[i] === keep) i--;
+    S.goals[i] = goal;
+  }
   UW.LEAGUE_CHANGES = [
-    { at: 2, id: 'pitchclock', name: 'The Pitch Clock', text: 'The league installs a pitch clock. Pace tactics lose 40% of their effect, forever.', mod: { tag: 'pace', mult: 0.6 } },
-    { at: 4, id: 'decorum', name: 'The Decorum Code', text: 'Dugout chatter now draws 50% more heat. There is a decorum officer. He has a clipboard.', mod: { tag: 'chatter', heatTag: 1.5 } },
-    { at: 6, id: 'review', name: 'Umpire Review', text: 'Umpires can now review "attitude." Umpire patience is 25% higher against everyone.', mod: { ump: 1.25 } },
-    { at: 8, id: 'penaltybox', name: 'The Celebration Penalty Box', text: 'Excessive celebration now carries a one-game suspension (15% per offense).', mod: null }
+    { at: 2, id: 'pitchclock', name: 'The Pitch Clock', text: 'The league installs a pitch clock. Pace tactics lose 40% of their effect, forever.', short: 'Slow-pace tactics work 40% less', mod: { tag: 'pace', mult: 0.6 } },
+    { at: 4, id: 'decorum', name: 'The Decorum Code', text: 'Dugout chatter now draws 50% more heat. There is a decorum officer. He has a clipboard.', short: 'Dugout chatter draws 50% more heat', mod: { tag: 'chatter', heatTag: 1.5 } },
+    { at: 6, id: 'review', name: 'Umpire Review', text: 'Umpires can now review "attitude." Umpires lose their patience with your hitters 20% sooner.', short: 'Umpires lose patience 20% sooner', mod: { ump: 0.8 } },
+    { at: 8, id: 'penaltybox', name: 'The Celebration Penalty Box', text: 'Excessive celebration now carries a one-game suspension (15% per offense).', short: 'Celebrating can cost a one-game suspension', mod: null }
   ];
   function applyLeagueChanges(S, rep) {
     S.leagueChanges = S.leagueChanges || [];
@@ -157,8 +164,9 @@ var UW = globalThis.UW = globalThis.UW || {};
     const orig = Math.random;
     Math.random = mulberry32(o.seed);
     let S;
+    UW.sharedLeague = true;
     try { UW.newOpts = { randomLeague: o.random }; S = UW.newState(teamName, o.phil, o.length, o.difficulty); }
-    finally { Math.random = orig; }
+    finally { Math.random = orig; UW.sharedLeague = false; }
     S.code = UW.makeCode(o);
     return S;
   };
@@ -195,7 +203,7 @@ var UW = globalThis.UW = globalThis.UW || {};
        { id: 'bury', label: 'Give him a better story ($0.50M of access)', desc: 'The file stays buried. For now.', fx: S => { S.money = fix2(S.money - 0.5); } }]),
     B(2, 1, 'vale2', 'Chapter 5: The Offer',
       'Vale makes you an offer. Become the league\'s official "Etiquette Consultant." All you have to do is hand over the notebook. Your heat goes to zero. Your vendetta disappears. Two of your rules disappear with it.',
-      [{ id: 'sell', label: 'Take the deal', desc: 'Heat 0, vendetta 0 — and two of your rules are banned.', fx: S => { S.heat = 0; S.vendetta = 0; Object.keys(S.rules).filter(id => UW.usable(S, id) && !S.customRules[id]).slice(0, 2).forEach(id => { S.rules[id].status = 'banned'; S.written.push({ rule: id, day: S.day, season: S.season, text: UW.RULES[id].written }); }); UW.allPlayers(S).forEach(p => (p.rules = p.rules.filter(r => UW.usable(S, r)))); S.plan = S.plan.filter(r => UW.usable(S, r)); } },
+      [{ id: 'sell', label: 'Take the deal', desc: 'Heat 0, vendetta 0 — and two of your rules are banned.', fx: S => { S.heat = 0; S.vendetta = 0; Object.keys(S.rules).filter(id => UW.usable(S, id) && !S.customRules[id]).slice(0, 2).forEach(id => { S.rules[id].status = 'banned'; S.bansThisSeason = (S.bansThisSeason || 0) + 1; S.written.push({ rule: id, day: S.day, season: S.season, text: UW.RULES[id].written }); }); UW.allPlayers(S).forEach(p => (p.rules = p.rules.filter(r => UW.usable(S, r)))); S.plan = S.plan.filter(r => UW.usable(S, r)); } },
        { id: 'refuse', label: '"The notebook isn\'t for sale."', desc: 'Vendetta +1. Vale smiles, which is worse.', fx: S => { S.vendetta = (S.vendetta || 0) + 1; } }]),
     B(2, 6, 'confession', 'Chapter 6: The Incident',
       'Late one night, Coach Dunbar tells you what happened in 1998. He hid the ball. In the World Series. And the runner he tagged was Harlan Vale.',
@@ -204,7 +212,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     B(2, 11, 'rival2', 'Chapter 7: Poached',
       'Preston Vail hires away your assistant coach — and your assistant coach took photos of the notebook.',
       [{ id: 'buy', label: 'Buy him back ($1.00M)', desc: 'Your secrets stay yours.', fx: S => { S.money = fix2(S.money - 1); } },
-       { id: 'war', label: 'Declare war', desc: '+20 rivalry and +10 villainy. Vail\'s team now uses your best trick against you.', fx: S => { const t = (S.rivalGM || {}).team; if (t) { S.opps[t].rivalry = clamp(S.opps[t].rivalry + 20, 0, 100); S.extraTactics = S.extraTactics || {}; S.extraTactics[t] = ['sweet', 'admire']; } S.villainy = clamp(S.villainy + 10, 0, 100); } }]),
+       { id: 'war', label: 'Declare war', desc: '+20 rivalry and +10 villainy. Vail\'s team now uses your two best tricks against you.', fx: S => { const t = (S.rivalGM || {}).team; if (t) { S.opps[t].rivalry = clamp(S.opps[t].rivalry + 20, 0, 100); S.extraTactics = S.extraTactics || {}; S.extraTactics[t] = (S.extraTactics[t] || []).concat(UW.worthStealing(S, t, 2)); } S.villainy = clamp(S.villainy + 10, 0, 100); } }]),
     B(3, 0, 'act', 'Chapter 8: The Unwritten Act',
       'Vale announces "The Unwritten Act": if your team wins the championship this season, he will resign. If you don\'t, Coach Dunbar is banned for life. Again.',
       [{ id: 'accept', label: '"You\'re on."', desc: 'Win the title. Everything is riding on it.', fx: S => { S.goals = ['playoffs', 'winning', 'malice']; } }])
@@ -241,6 +249,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     UW.newOpts = {};
     const S = UW.newState(teamName, 'villain', 'short', 'gm');
     S.story = { flags: {}, done: {} };
+    S.rivalGM.name = 'Preston Vail'; // chapters 3 and 7 are about him
     S.features = null; S.career.patience = 100;
     storyBeats(S);
     return S;
@@ -258,6 +267,8 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Rival notebook (the rival GM researches tricks to use on you)
   // ===========================================================================
   const RIVAL_POOL = ['sweet', 'chirp', 'chorus', 'admire', 'inside', 'umpire'];
+  // What's in the rival's notebook that is still legal: a ban takes it away from them too
+  UW.rivalTricks = S => ((S.rivalBook || {}).rules || []).filter(r => !S.rules[r] || !['banned', 'closed'].includes(S.rules[r].status));
   function rivalNotebook(S, g) {
     if (!S.rivalGM) return;
     const B0 = S.rivalBook = S.rivalBook || { rules: [], xp: 0 };
@@ -286,6 +297,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     d('feed', []); d('customRules', {}); d('card', null);
     d('settings', { off: {} }); d('assistant', { on: false }); d('gameLog', []); d('shame', []); d('counters', {});
     d('leagueChanges', []); d('coach', 'ray');
+    (S.mods || []).forEach(m => { const c = m.permanent && UW.LEAGUE_CHANGES.find(x => x.id === m.id); if (c) Object.assign(m, { text: c.text }, c.mod); });
+    if (S.season === 1) (S.written || []).forEach(w => { w.season = w.season || 1; });
     Object.keys(UW.RULES).forEach(id => { if (!S.rules[id] && !UW.RULES[id].custom && !UW.RULES[id].pack) S.rules[id] = { status: 'locked', uses: 0, total: 0 }; });
     if (!Number.isFinite(S.morale)) S.morale = 60;
     if (UW.dropStaleEvents) UW.dropStaleEvents(S);
@@ -337,9 +350,10 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.hooks.create.push((S, g) => {
     // banned tricks are gone for opponents too
     g.oppTactics = g.oppTactics.filter(r => !S.rules[r] || !['banned', 'closed'].includes(S.rules[r].status));
-    if (S.rivalBook && S.rivalGM && g.oppId === S.rivalGM.team && S.rivalBook.rules.length) {
-      g.oppTactics = Array.from(new Set(g.oppTactics.concat(S.rivalBook.rules))); g.tacticP += 0.15;
-      g.api.log('warn', `${S.rivalGM.name}'s notebook is in their dugout tonight: ${S.rivalBook.rules.map(r => UW.RULES[r].name).join(', ')}.`);
+    const book = S.rivalGM && g.oppId === S.rivalGM.team ? UW.rivalTricks(S) : [];
+    if (book.length) {
+      g.oppTactics = Array.from(new Set(g.oppTactics.concat(book))); g.tacticP += 0.15;
+      g.api.log('warn', `${S.rivalGM.name}'s notebook is in their dugout tonight: ${book.map(r => UW.RULES[r].name).join(', ')}.`);
     }
     if (UW.isOff(S, 'weather')) g.weather = 'clear';
     if (S.coach === 'exump') { g.ump.pat = Math.round(g.ump.pat * 1.25); g.ump.max = g.ump.pat; g.ump.start = g.ump.pat; }
@@ -347,7 +361,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   UW.hooks.fired.push((g, id, actor, ire) => {
     const S = g.S;
-    if (S.coach === 'exump' && id === 'umpire') g.ump.pat += 2.5;
+    if (S.coach === 'exump' && id === 'umpire') g.ump.pat += actor && actor.arch === 'squeaky' ? 1.25 : 2.5; // half of what it cost
     if (S.coach === 'mascot' && id === 'chorus' && ire > 0) { g.api.addIre(ire * 0.3); g.ireByRule.chorus = (g.ireByRule.chorus || 0) + ire * 0.3; }
     if ((S.leagueChanges || []).includes('penaltybox') && actor && actor.id && !actor.bench && UW.RULES[id].tag === 'celebration' && chance(0.15)) {
       actor.suspended = Math.max(actor.suspended || 0, 2);
@@ -360,8 +374,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     S.heatHist = (S.heatHist || []).concat(Math.round(S.heat)).slice(-30);
     S.gameLog = S.gameLog || [];
     const sp = g.oppStarter;
-    const broke = g.events.some(e => ['chased', 'pitcherMeltdown', 'pitcherEjected'].includes(e.type) && e.who === sp.name);
-    S.gameLog.push({ season: S.season || 1, day: S.day, opp: g.oppId, ire: Math.round(g.ireTotal), malice: +g.malice.toFixed(2), runs: g.score.us, ra: g.score.them, win: g.win, starter: sp.name, broke, inn: broke ? g.inning : null });
+    const broke = g.events.find(e => ['chased', 'pitcherMeltdown', 'pitcherEjected'].includes(e.type) && e.who === sp.name);
+    S.gameLog.push({ season: S.season || 1, day: S.day, opp: g.oppId, ire: Math.round(g.ireTotal), malice: +g.malice.toFixed(2), runs: g.score.us, ra: g.score.them, win: g.win, starter: sp.name, broke: !!broke, inn: broke ? broke.inn : null });
     S.gameLog = S.gameLog.slice(-400);
     // counters for the ladder
     S.counters = S.counters || {};
@@ -423,7 +437,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     resolve: (S, c, o) => {
       if (c.kind === 'relocation') {
         if (o === 'stadium') { S.money = fix2(S.money - 2); return 'Renovations promised. The owner smiles.'; }
-        S.career.patience = clamp(S.career.patience - 15, 0, 100); if (!S.goals.includes('attendance')) S.goals[S.goals.length - 1] = 'attendance'; return 'You called it. Now fill the seats.';
+        S.career.patience = clamp(S.career.patience - 15, 0, 100); swapGoal(S, 'attendance'); return 'You called it. Now fill the seats.';
       }
       if (c.kind === 'sale') { S.career.patience = 55; S.goals = ['playoffs'].concat(shuffle(Object.keys(UW.OWNER_GOALS).filter(k => k !== 'playoffs')).slice(0, 2)); return 'The new owner says "synergy" eleven times.'; }
       S.mods = S.mods || []; S.mods.push({ id: 'strike', text: 'UMPIRE WALKOUT: replacement umpires (patience −40%).', ump: 0.6, until: S.day + 6 });

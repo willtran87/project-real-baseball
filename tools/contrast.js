@@ -80,23 +80,27 @@ function audit() {
   await new Promise(r => setTimeout(r, 400));
   const browser = await chromium.launch();
   let fails = 0;
-  for (const [night, hc] of [[false, false], [true, false], [false, true]]) {
+  // the three modes run side by side, each in its own context; each prints its own block when it finishes
+  await Promise.all([[false, false], [true, false], [false, true]].map(async ([night, hc]) => {
+    const lines = [], say = t => lines.push(t);
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await tour(page, PORT, { night, hc }, async name => {
       await page.waitForTimeout(120);
+      // a page still fading in is not what anyone reads: wait for whatever ends (on a busy computer that takes longer)
+      await page.evaluate(() => Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.all(document.getAnimations().filter(a => a.effect && Number.isFinite(a.effect.getComputedTiming().endTime)).map(a => a.finished.catch(() => {})))]));
       const rows = await page.evaluate(audit);
       const dim = rows.filter(r => r.dimmed && r.ratio < r.need).length;
       const bad = rows.filter(r => !r.dimmed && r.ratio < r.need), near = rows.filter(r => r.ratio >= r.need && r.ratio < 5.5);
       fails += bad.length;
       const label = `${name}${night ? ' (night)' : hc ? ' (high contrast)' : ''}`;
-      if (bad.length || (ALL && near.length)) console.log(`\n${label}: ${bad.length} fail${bad.length === 1 ? '' : 's'}${ALL ? `, ${near.length} near` : ''} of ${rows.length}`);
-      else console.log(`${label}: ok (${rows.length} text runs)`);
-      if (dim) console.log(`  (${dim} low-contrast runs are in cards dimmed on purpose while a decision is open)`);
-      bad.slice(0, 12).forEach(r => console.log(`  FAIL ${r.ratio}:1 (needs ${r.need})  ${r.fg} on ${r.bg}  "${r.text}"  ${r.sel}`));
-      if (ALL) near.slice(0, 6).forEach(r => console.log(`  near ${r.ratio}:1  ${r.fg} on ${r.bg}  "${r.text}"  ${r.sel}`));
+      if (bad.length || (ALL && near.length)) say(`\n${label}: ${bad.length} fail${bad.length === 1 ? '' : 's'}${ALL ? `, ${near.length} near` : ''} of ${rows.length}`);
+      else say(`${label}: ok (${rows.length} text runs)`);
+      if (dim) say(`  (${dim} low-contrast runs are in cards dimmed on purpose while a decision is open)`);
+      bad.slice(0, 12).forEach(r => say(`  FAIL ${r.ratio}:1 (needs ${r.need})  ${r.fg} on ${r.bg}  "${r.text}"  ${r.sel}`));
+      if (ALL) near.slice(0, 6).forEach(r => say(`  near ${r.ratio}:1  ${r.fg} on ${r.bg}  "${r.text}"  ${r.sel}`));
     });
-    await page.close();
-  }
+    await page.close(); console.log(lines.join('\n'));
+  }));
   await browser.close();
   server.kill();
   console.log(`\n${fails} contrast failure${fails === 1 ? '' : 's'}.`);

@@ -17,6 +17,7 @@ if (!QUICK && browser) steps.push(
   ['Contrast (day, night, high contrast)', [T('contrast.js')], out => /\b0 contrast failures\b/.test(out)],
   ['Layout (390 / 768 / 1024 / 1440)', [T('layout.js')], out => /\b0 layout problems\b/.test(out)],
   ['Behavior (sound, touch, keyboard, print, screen readers, clips, backup, season 2)', [T('verify.js')], out => { const m = out.match(/(\d+)\/(\d+) passed/); return !!m && m[1] === m[2]; }],
+  ['At the desk (keyboard, dialogs, replays, one career at a time)', [T('desk.js')], out => { const m = out.match(/(\d+)\/(\d+) passed/); return !!m && m[1] === m[2]; }],
   ['Broadcast motion', [T('motion.js'), '--only', 'hit,hr,brawl,eject,tape,dugout'], out => /\b0 overlay problems\b/.test(out) && !/cost of one broadcast frame: ([4-9]|\d\d)/.test(out)],
   ['Live game (runners on the base paths, every ball in play on camera)', [T('live.js')], out => /^live: ok$/m.test(out)]
 );

@@ -59,7 +59,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         { id: 'no', label: 'Decline', desc: 'Nothing happens. Secrets stay secret.' }
       ],
       resolve: (S, c, o) => {
-        if (o === 'no') return 'You decline. The crew films the Crabs instead.';
+        if (o === 'no') return `You decline. The crew films the ${UW.teamById('crabs').name} instead.`;
         S.villainy = clamp(S.villainy + 10, 0, 100); S.money += 0.4; S.heat += 8;
         headline(S, `Trailer for "Bush League" shows ${S.teamName} coach whiteboard titled "THINGS THAT MAKE PEOPLE SAD"`);
         return 'Cameras rolling. The coach is a natural.';

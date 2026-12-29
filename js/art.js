@@ -46,7 +46,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // (newspaper photos: see art2.js)
   ART.photoFor = (events, rep) => {
     const has = t => (events || []).some(e => e.type === t);
-    if (has('brawl')) return ['brawl', 'Benches clear in the 7th.'];
+    if (has('brawl')) { const b = events.find(e => e.type === 'brawl'); return ['brawl', b.inn ? `Benches clear in the ${UW.util.ordinal(b.inn)}.` : 'Benches clear.']; }
     if (has('buntNoHit')) return ['bunt', 'The bunt heard round the league.'];
     if (has('hiddenBall')) return ['hiddenball', 'Where is the ball? He knows.'];
     if (rep && rep.ban) return ['gavel', 'The Commissioner, ruling.'];
@@ -65,7 +65,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   ART.character = (who, expr, size) => {
     size = size || 64;
     expr = expr || 'neutral';
-    const mouth = { neutral: 'M40 70 H60', smug: 'M40 69 Q52 76 62 66', angry: 'M40 73 Q50 66 60 73', worried: 'M40 72 Q50 68 60 72' }[expr];
+    const mouth = { neutral: 'M40 70 H60', smug: 'M40 69 Q52 76 62 66', angry: 'M40 73 Q50 66 60 73', worried: 'M40 72 Q50 68 60 72' }[expr = ['neutral', 'smug', 'angry', 'worried'].includes(expr) ? expr : expr === 'rage' ? 'angry' : 'neutral']; // never a face with no mouth
     const brows = { neutral: 'M34 44 H46 M54 44 H66', smug: 'M34 45 L46 42 M54 41 L66 44', angry: 'M34 41 L46 47 M54 47 L66 41', worried: 'M34 46 L46 41 M54 41 L66 46' }[expr];
     const HEAD = 'M28 48 C28 32 37 25 50 25 C63 25 72 32 72 48 C72 58 69.5 66 63 73 Q57 79 50 79 Q43 79 37 73 C30.5 66 28 58 28 48Z';
     // under: hair behind the head; over: hair, hat, glasses; low: a mustache or stubble, under the mouth line

@@ -46,7 +46,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   const SHOW = {
     take: { label: 'Take: make him throw strikes', desc: 'More walks, a few more strikeouts.', m: { bb: 0.07, k: 0.03, hit: -0.02 } },
     protect: { label: 'Protect: shorten up, put it in play', desc: 'Far fewer strikeouts, less power.', m: { k: -0.08, hr: -0.04, hit: 0.01 } },
-    sit: { label: 'Sit on the fastball', desc: 'Swing big. Great vs a rattled pitcher, bad vs a calm one.', m: { hr: 0.05, k: 0.05 } }
+    sit: { label: 'Sit on the fastball', desc: 'Swing big. Great vs a rattled pitcher, bad vs a calm one.', m: { hr: 0.14, k: 0.05 } }
   };
   UW.hooks.preMoment.push((g, bat) => {
     const P = g.oppP;
@@ -59,7 +59,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const calm = P.comp >= 50;
     return g.api.ask('showdown', `⚔️ <b>SHOWDOWN:</b> ${bat.name} vs ${P.name}${P.nick ? ` "${P.nick}"` : ''}, runners in scoring position. Composure ${Math.round(P.comp)}. What's the approach?`,
       Object.entries(SHOW).map(([id, x]) => ({ id, label: x.label, desc: x.desc,
-        odds: id === 'take' ? 'Walk chance +7 pts' : id === 'protect' ? 'Strikeout chance −8 pts' : `Homer chance +5 pts · hit chance ${calm ? '−2' : '+3'} pts (he's ${calm ? 'calm' : 'rattled'})` })),
+        odds: id === 'take' ? 'Walk chance +7 pts' : id === 'protect' ? 'Strikeout chance −8 pts' : `Homer chance +${calm ? 2 : 3} pts · hit chance ${calm ? '−2' : '+3'} pts · strikeout chance +5 pts (he's ${calm ? 'calm' : 'rattled'})` })),
       'protect', { bat });
   });
   UW.moments.showdown = (g, o) => { g.showdown = o; };
@@ -109,7 +109,6 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (UW.cardOn(S, 'rosin')) g.ourP.stuff += 3;
     if (UW.cardOn(S, 'homeump') && g.home) { g.ump.pat = Math.round(g.ump.pat * 1.4); g.ump.max = g.ump.pat; g.ump.start = g.ump.pat; }
     if (UW.cardOn(S, 'press')) { g.api.addIre(8); g.api.log('rule', `${g.oppP.name} read a "press release" about himself. <b>+8 ire</b>`); }
-    if (UW.cardOn(S, 'translation')) g.O.counter = null;
     if (UW.cardOn(S, 'nephew') && g.home) { g.wet = true; g.api.log('rule', 'The infield is soaked. The groundskeeper\'s nephew shrugs.'); }
     // box score snapshot
     g.box0 = {};
@@ -203,7 +202,10 @@ var UW = globalThis.UW = globalThis.UW || {};
       const x = SHOW[g.showdown].m;
       Object.keys(x).forEach(k => (m[k] += x[k]));
       if (g.showdown === 'sit') m.hit += P.comp < 50 ? 0.03 : -0.02;
-      g.api.log('pbp', `<i>${pick(PITCHES)} ${pick(PITCHES)} ${pick(PITCHES)}</i>`);
+      // three pitches of scene-setting; the at-bat goes on afterwards, so never a third strike
+      const seen = []; let strikes = 0;
+      for (let i = 0; i < 3; i++) { const p = pick(PITCHES.filter(t => strikes < 2 || !/swung on|Called strike/.test(t))); if (!/Ball\./.test(p)) strikes++; seen.push(p); }
+      g.api.log('pbp', `<i>${seen.join(' ')}</i>`);
       g.showdown = null;
     }
     if (g.halfPlay === 'ambush' && UW.cardOn(S, 'intern')) m.hit += 0.005;
@@ -245,7 +247,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // hothead managers explode at celebrations
     if (g.mgr && g.mgr.style === 'hothead' && (id === 'admire' || id === 'trot') && !g.used.mgrRant) {
       g.used.mgrRant = true; g.api.addTilt(6);
-      g.api.log('warn', `${g.mgr.name} comes out of the dugout screaming. His team feeds off it. (+6 tilt)`);
+      g.api.log('warn', `${g.mgr.name} comes out of the dugout screaming. The whole team feeds off it. (+6 tilt)`);
     }
     // their file on you
     if (actor && actor.id && !actor.bench) {
@@ -458,6 +460,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       mole: ['"No comment. I was never here."'], opportunist: ['"He was rattled. I noticed. That\'s my whole thing."']
     };
     const said = pick(A[p.arch] || A.none);
+    if (/didn't homer/.test(said) && p.stats.hr > ((g.box0 || {})[p.id] || p.stats).hr) return '"You may ask me about the home run. Only the home run."';
     return !rep.win && /But a win's a win/.test(said) ? '"I don\'t love everything we\'re doing. Tonight it didn\'t even work."' : said; // after the draw, so the seeded sequence is untouched
   }
   const OPP_QUOTES = {
@@ -483,7 +486,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         if (p.arch === 'none') p.mood = clamp(p.mood + 4, 0, 100);
       });
       S.heat = Math.max(0, S.heat - 4);
-      return 'A public apology. Your Showboats are sulking. The league is placated (−4 heat).';
+      return `A public apology. ${UW.allPlayers(S).some(p => ['villain', 'showboat', 'diva'].includes(p.arch)) ? 'Your show-offs are sulking. ' : ''}The league is placated (−4 heat).`;
     }
     return 'No comment.';
   };
@@ -546,7 +549,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     R.winsSeason = Math.max(R.winsSeason, S.standings.us.w);
     R.bansSeason = Math.max(R.bansSeason, S.bansThisSeason || 0);
     // intern card bonus
-    if (g.intern) S.rp += 1;
+    if (g.intern) { S.rp += 1; rep.notes.push('+1 research point (the intern)'); }
     // rain-called games
     if (g.events.some(e => e.type === 'rainCalled')) headline(S, `${S.teamName} win rain-shortened game; their grounds crew "could not locate the tarp"`);
     // drafts at each new series

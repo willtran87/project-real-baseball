@@ -45,17 +45,19 @@ function check() {
   await new Promise(r => setTimeout(r, 400));
   const browser = await chromium.launch();
   let problems = 0;
-  for (const w of WIDTHS) {
+  // the four widths run side by side, each in its own context; each prints its own block when it finishes
+  await Promise.all(WIDTHS.map(async w => {
+    const lines = [], say = t => lines.push(t);
     const page = await browser.newPage({ viewport: { width: w, height: 900 } });
     await tour(page, PORT, { night: false }, async name => {
       await page.waitForTimeout(100);
       const found = await page.evaluate(check);
       problems += found.length;
-      if (found.length) { console.log(`\n${name} @ ${w}px: ${found.length}`); found.slice(0, 8).forEach(f => console.log('  ' + f)); }
-      else console.log(`${name} @ ${w}px: ok`);
+      if (found.length) { say(`\n${name} @ ${w}px: ${found.length}`); found.slice(0, 8).forEach(f => say('  ' + f)); }
+      else say(`${name} @ ${w}px: ok`);
     });
-    await page.close();
-  }
+    await page.close(); console.log(lines.join('\n'));
+  }));
   await browser.close();
   server.kill();
   console.log(`\n${problems} layout problem${problems === 1 ? '' : 's'}.`);
