@@ -268,32 +268,126 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
 
   // ---------------------------------------------------------------------------
+  // Exhibits: the thing on the desk that goes with each briefing. 96 × 72, ink outline, flat color, table at y 62.
+  // ---------------------------------------------------------------------------
+  ART.exhibit = (type, ctx) => {
+    const K = '#1f1b16', P = '#f8f1df', c = ctx || {}, R = '#b8241b', W = 2.2;
+    const o = (d, f, w) => `<path d="${d}" fill="${f || 'none'}" stroke="${K}" stroke-width="${w || W}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const t = (x, y, s, size, f, font) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${font || 'IBM Plex Sans Condensed, IBM Plex Sans, sans-serif'}" font-weight="800" font-size="${size}" fill="${f || K}">${s}</text>`;
+    const rows = (x, y, n, w, gap) => Array.from({ length: n }, (_, i) => `<path d="M${x} ${y + i * (gap || 6)} h${i % 3 === 2 ? w * .6 : w}" stroke="${K}" stroke-width="1.5" opacity=".45"/>`).join('');
+    const baseball = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${P}" stroke="${K}" stroke-width="${W}"/><path d="M${x - r * .5} ${y - r * .75} q${r * .55} ${r * .75} 0 ${r * 1.5} M${x + r * .5} ${y - r * .75} q${-r * .55} ${r * .75} 0 ${r * 1.5}" fill="none" stroke="${R}" stroke-width="1.4"/>`;
+    const D = {
+      hearing: () => `${o('M14 20 h22 l4 5 h26 v37 h-52z', '#d9b777')}${o('M14 30 h52 v32 h-52z', '#e9cb90')}${t(40, 50, 'CASE', 11, R, 'Special Elite, monospace')}<g transform="rotate(-24 72 40)">${o('M71 42 h5 v24 h-5z', '#8a5a2e')}${o('M58 28 h31 v15 h-31z', '#a56b35')}<path d="M63 28 v15 M84 28 v15" stroke="${K}" stroke-width="1.6"/></g>`,
+      hearing2: () => `${o('M20 62 V34 H76 V62z', '#8a5a2e')}${o('M14 34 h68 v-6 h-68z', '#a56b35')}<circle cx="48" cy="48" r="9" fill="#d7a62a" stroke="${K}" stroke-width="2"/>${o('M48 42 v10 M42 45 h12 M42 45 l-2 5 h4z M54 45 l-2 5 h4z', 'none', 1.3)}${o('M66 28 q2 -12 -8 -14', 'none', 2)}<circle cx="56" cy="14" r="3.6" fill="${K}"/>`,
+      objector: () => `<g transform="rotate(-3 42 40)">${o('M14 12 h52 v48 h-52z', P)}${t(40, 26, 'PETITION', 9.5, K, 'Special Elite, monospace')}${rows(20, 33, 2, 40)}${o('M22 52 q4 -8 7 -1 t7 -2 t8 0 t9 -3', 'none', 1.8)}</g>${o('M60 56 l22 -26 5 4 -22 26 -7 3z', '#2f62a8', 2)}`,
+      documentary: () => `${o('M20 62 L34 44 L48 62 M34 44 V60', 'none', 3)}${o('M16 26 h38 v20 h-38z', '#3a3f45')}${o('M54 32 l14 -7 v22 l-14 -7z', '#565d65')}<circle cx="25" cy="17" r="9" fill="#565d65" stroke="${K}" stroke-width="${W}"/><circle cx="44" cy="16" r="10" fill="#565d65" stroke="${K}" stroke-width="${W}"/><circle cx="25" cy="17" r="2.5" fill="${P}"/><circle cx="44" cy="16" r="2.5" fill="${P}"/><circle cx="22" cy="33" r="2.6" fill="${R}"/><path d="M76 26 l8 -5 M78 36 h10 M76 46 l8 5" stroke="${K}" stroke-width="2" stroke-linecap="round"/>`,
+      raise: () => `${o('M12 14 h44 v48 h-44z', P)}${t(34, 26, 'CONTRACT', 7.4, K, 'Special Elite, monospace')}${rows(18, 34, 3, 32)}<path d="M18 56 h20" stroke="${K}" stroke-width="1.4"/>${[0, 1, 2, 3].map(i => `<ellipse cx="72" cy="${59 - i * 7}" rx="14" ry="5" fill="#d7a62a" stroke="${K}" stroke-width="2"/>`).join('')}${t(72, 42, '$', 9)}${o('M72 24 V10 M66 16 l6 -7 6 7', 'none', 2.6)}`,
+      truce: () => `${o('M30 64 L42 8', 'none', 4)}<path d="M30 64 L42 8" stroke="#a56b35" stroke-width="1.6"/>${o('M41 10 q14 -7 24 0 t20 -1 l-5 27 q-10 6 -20 0 t-24 1z', '#fffdf6')}<path d="M52 13 q-2 12 -5 22 M70 13 q-2 11 -5 22" stroke="${K}" stroke-width="1.2" opacity=".35" fill="none"/><path d="M14 64 h34" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`,
+      sponsor: () => `${o('M32 14 h30 l4 6 v36 l-4 6 h-30 l-4 -6 v-36z', '#2a2a2e')}${o('M33 13 q14 -5 28 0', 'none', 2)}<path d="M29 24 h36 v26 h-36z" fill="${R}"/>${t(47, 42, 'RAGE', 13.5, '#fff', 'Permanent Marker, cursive')}<path d="M34 20 v36" stroke="#fff" stroke-width="2" opacity=".35"/><path d="M76 24 l8 -6 M79 36 h9 M76 48 l8 6 M18 24 l-8 -6 M15 36 h-9 M18 48 l-8 6" stroke="${R}" stroke-width="2.4" stroke-linecap="round"/>`,
+      cooler: () => `<ellipse cx="58" cy="63" rx="32" ry="4.5" fill="#8fbfe0" stroke="${K}" stroke-width="1.4"/><g transform="rotate(-16 44 40)">${o('M26 20 h36 l-3 40 h-30z', '#e2762b')}${o('M23 13 h42 v8 h-42z', P)}<path d="M28 34 h33" stroke="${P}" stroke-width="6"/>${o('M42 24 l6 8 -8 5 9 9 -5 9', 'none', 2.2)}${o('M41 60 v5 h6 v-5', P, 1.6)}</g><path d="M74 22 l9 -8 M78 34 l11 -2 M70 12 l4 -9" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/><path d="M66 50 q4 6 0 8 q-4 -2 0 -8z M80 48 q4 6 0 8 q-4 -2 0 -8z" fill="#8fbfe0" stroke="${K}" stroke-width="1.2"/>`,
+      experiment: () => `${o('M14 30 l34 -16 v38 l-34 -13z', R)}${o('M8 29 h7 v11 h-7z', '#3a3f45')}${o('M20 42 l4 14 h8 l-4 -11', '#3a3f45')}<path d="M55 24 q5 9 0 18 M62 18 q9 15 0 30" fill="none" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/>${o('M74 36 v10 l-8 16 h24 l-8 -16 v-10z', '#d6ebe0')}<path d="M70 55 h16 l3 6 h-22z" fill="#4f9d6b"/><path d="M71 36 h14" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`,
+      presser: () => `${o('M8 50 h80 v13 h-80z', '#8a5a2e')}${[[26, -14, '#2f62a8'], [48, 0, R], [70, 14, '#4f9d6b']].map(([x, r, f]) => `<g transform="rotate(${r} ${x} 52)"><path d="M${x} 50 V28" stroke="${K}" stroke-width="3.4"/>${o(`M${x - 8} 24 h16 v9 h-16z`, f, 1.8)}<rect x="${x - 5.5}" y="8" width="11" height="17" rx="5.5" fill="#565d65" stroke="${K}" stroke-width="2"/><path d="M${x - 5} 14 h10 M${x - 5} 19 h10" stroke="${K}" stroke-width="1"/></g>`).join('')}`,
+      allstar: () => `${o('M48 6 l8.5 18 19.5 2.5 -14 13.5 3.5 19.5 -17.5 -9.5 -17.5 9.5 3.5 -19.5 -14 -13.5 19.5 -2.5z', '#e8bd45')}${baseball(48, 36, 9)}<path d="M36 63 h24" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`,
+      deadline: () => `${o('M8 62 q-2 -18 12 -20 h28 q14 2 12 20z', R)}<circle cx="34" cy="52" r="7" fill="${P}" stroke="${K}" stroke-width="1.8"/>${o('M4 30 q30 -18 60 0 l1 9 h-13 l-3 -6 q-15 -6 -30 0 l-3 6 h-13z', R)}<path d="M16 14 l-4 -7 M34 9 v-8 M52 14 l4 -7" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/><circle cx="78" cy="42" r="14" fill="${P}" stroke="${K}" stroke-width="${W}"/>${o('M78 42 V32 M78 42 l-4 -6', 'none', 2.2)}`,
+      tradeDemand: () => `${o('M14 32 q0 -7 8 -7 h48 q9 0 10 9 l2 28 h-68z', '#2f4f6f')}${o('M30 26 q0 -13 16 -13 t16 13', 'none', 3.4)}<path d="M28 26 v36 M64 26 v36" stroke="${P}" stroke-width="3" opacity=".85"/><path d="M28 26 v36 M64 26 v36" stroke="${K}" stroke-width=".8"/>${o('M68 30 l14 -18 5 4 -13 18', '#c98a4b', 2)}${t(46, 50, 'BYE', 12, P, 'Permanent Marker, cursive')}`,
+      bankOffer: () => `${o('M12 28 L48 8 L84 28z', '#dfe3e0')}${o('M14 28 h68 v6 h-68z', '#c5ccc8')}${[22, 38, 54, 70].map(x => o(`M${x - 4} 34 h9 v20 h-9z`, '#eef0ec', 1.8)).join('')}${o('M10 54 h76 v8 h-76z', '#c5ccc8')}<circle cx="48" cy="20" r="5" fill="#4f9d6b" stroke="${K}" stroke-width="1.6"/>`,
+      cleatsOffer: () => `${o('M14 22 q9 7 20 3 l10 14 q8 8 30 9 q11 2 9 10 h-68 q-4 -18 -1 -36z', '#26262a')}<path d="M16 50 h66 v7 h-67z" fill="${P}" stroke="${K}" stroke-width="1.8"/>${[22, 32, 54, 64, 74].map(x => o(`M${x} 58 h6 l-1.5 6 h-3z`, '#8c939a', 1.4)).join('')}<path d="M35 30 l8 -4 M39 35 l8 -4 M43 40 l8 -4" stroke="${P}" stroke-width="2" stroke-linecap="round"/><path d="M22 32 q10 14 24 14" stroke="${R}" stroke-width="4" fill="none"/>`,
+      unlock: () => `<circle cx="26" cy="30" r="14" fill="#e8bd45" stroke="${K}" stroke-width="${W}"/><circle cx="26" cy="30" r="5.5" fill="#efe6cf" stroke="${K}" stroke-width="1.8"/>${o('M40 26 h42 v7 h-5 v7 h-6 v-7 h-5 v5 h-6 v-5 h-20z', '#e8bd45')}${o('M26 38 q1 5 11 7', 'none', 1.6)}<g transform="rotate(9 54 52)">${o('M34 52 l7 -8 h33 v16 h-33z', P, 1.8)}<circle cx="41" cy="52" r="1.8" fill="${K}"/>${rows(48, 50, 2, 20, 5)}</g>`,
+      identity: () => `${o('M34 12 L16 20 L9 38 L20 43 L25 36 V63 H71 V36 L76 43 L87 38 L80 20 L62 12 Q48 21 34 12z', P)}<path d="M34 12 Q48 21 62 12 M48 18 V63" fill="none" stroke="${K}" stroke-width="1.6"/><path d="M12 32 l10 5 M84 32 l-10 5" stroke="${R}" stroke-width="4"/>${t(60, 50, '?', 25, R, 'Playfair Display, Georgia, serif')}`,
+      draft: () => `${[[-15, '#2f62a8', 30], [0, R, 48], [15, '#2c7c4a', 66]].map(([r, f, x]) => `<g transform="rotate(${r} 48 74)"><rect x="32" y="10" width="32" height="45" rx="3" fill="${P}" stroke="${K}" stroke-width="${W}"/><rect x="36" y="14" width="24" height="24" fill="${f}"/>${rows(37, 44, 2, 20, 5)}${baseball(48, 26, 7)}</g>`).join('')}`,
+      story: () => `${o('M18 34 h60 l8 28 h-76z', '#3f5a52')}${o('M24 10 h48 v26 h-48z', P)}${rows(30, 17, 3, 36)}${o('M14 31 h68 v6 h-68z', '#2a2a2e')}${[0, 1, 2].map(r => Array.from({ length: 8 - r }, (_, i) => `<circle cx="${24 + r * 3 + i * 7}" cy="${43 + r * 6}" r="2.2" fill="${P}" stroke="${K}" stroke-width=".9"/>`).join('')).join('')}`,
+      storyEnd: () => `${o('M16 10 h56 q6 0 6 6 v46 h-56 q-6 0 -6 -6z', '#7a2a20')}<path d="M18 58 h58" stroke="${P}" stroke-width="4"/><path d="M25 10 v46" stroke="${K}" stroke-width="1.6"/>${t(51, 47, 'THE END', 10.5, '#e8bd45', 'Playfair Display, Georgia, serif')}${o('M60 10 v20 l4.5 -5 4.5 5 v-20z', '#e8bd45', 1.6)}`,
+      dynasty: () => `${o('M10 12 V64', 'none', 4)}${o('M12 14 L88 34 L12 54z', R)}${t(36, 39, 'CHAMPS', 11.5, '#fff')}${o('M66 8 l-5 14 8 5 -7 13 8 7 -5 15', 'none', 2.6)}`
+    };
+    const CR = {
+      scandal: () => `<g transform="rotate(-5 48 36)">${o('M20 8 h54 v56 h-54z', P)}<path d="M30 8 v56" stroke="${R}" stroke-width="1.2"/>${t(52, 21, 'HOW TO MAKE', 5.8, K, 'Special Elite, monospace')}${rows(35, 27, 2, 32)}<circle cx="52" cy="43" r="8" fill="none" stroke="${K}" stroke-width="1.8"/><path d="M48 41 v1 M56 41 v1 M48 48 q4 -4 8 0" stroke="${K}" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M47 45 v6 M57 45 v6" stroke="#5a9bd0" stroke-width="1.8" stroke-linecap="round"/></g>`,
+      injury: () => `${o('M18 28 h60 v34 h-60z', P)}${o('M36 28 v-9 h24 v9', 'none', 3)}<path d="M48 35 v20 M38 45 h20" stroke="${R}" stroke-width="8"/><path d="M8 20 l8 5 M6 34 h7 M88 20 l-8 5 M90 34 h-7" stroke="${K}" stroke-width="2.2" stroke-linecap="round"/>`,
+      surge: () => `${o('M12 10 V62 H86', 'none', 2.6)}${o('M18 54 L34 46 L46 50 L62 26 L78 12', 'none', 3.4)}<path d="M18 54 L34 46 L46 50 L62 26 L78 12" stroke="${R}" stroke-width="1.6" fill="none"/>${o('M68 11 l11 0 0 11', 'none', 2.8)}`
+    };
+    const draw = type === 'crisis' ? (CR[c.kind] || CR.scandal) : D[type]; if (!draw) return '';
+    return `<svg class="exhibit" viewBox="0 0 96 72" aria-hidden="true" focusable="false"><path d="M4 64 H92" stroke="${K}" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>${draw()}</svg>`;
+  };
+
+  // ---------------------------------------------------------------------------
+  // The ballpark as an architect's cutaway: what you own is inked in color, what you don't is a dashed proposal.
+  // The numbers match the rows under it.
+  // ---------------------------------------------------------------------------
+  ART.blueprint = built => {
+    built = built || {};
+    const LINE = '#dbe8f1', GHOST = '#a9c9df', keys = ['pa', 'clubhouse', 'video', 'legal', 'deck', 'scouting'];
+    const part = (k, bx, by, draw) => {
+      const on = !!built[k], f = col => (on ? col : 'none');
+      return `<g fill="none" stroke="${on ? '#fff' : GHOST}" stroke-width="${on ? 1.5 : 1.1}" stroke-linejoin="round" stroke-linecap="round"${on ? '' : ' stroke-dasharray="3 2.4"'}>${draw(f, on)}</g>
+        <circle cx="${bx}" cy="${by}" r="6.6" fill="${on ? '#e8bd45' : '#1d3f5e'}" stroke="${on ? '#1f1b16' : GHOST}" stroke-width="1.1"/><text x="${bx}" y="${by + 3.2}" text-anchor="middle" font-family="IBM Plex Sans Condensed, IBM Plex Sans, sans-serif" font-weight="700" font-size="9" fill="${on ? '#1f1b16' : '#e8f1f7'}">${keys.indexOf(k) + 1}</text>`;
+    };
+    const grid = `<path d="${Array.from({ length: 19 }, (_, i) => `M${i * 16 + 6} 0 V170`).join('')}${Array.from({ length: 11 }, (_, i) => `M0 ${i * 16 + 5} H300`).join('')}" stroke="#fff" stroke-opacity=".07" stroke-width="1"/>`;
+    const seats = Array.from({ length: 8 }, (_, i) => `<path d="M${30 + i * 10} ${64 + i * 5.6} h10 v5.6"/>`).join('') + Array.from({ length: 8 }, (_, i) => `<circle cx="${34 + i * 10}" cy="${59.5 + i * 5.6}" r="2"/>`).join('');
+    const n = keys.filter(k => built[k]).length;
+    return `<svg class="blueprint" viewBox="0 0 300 170" role="img" aria-label="Cutaway of your ballpark. ${n} of 6 upgrades built."><rect width="300" height="170" fill="#24496a"/>${grid}
+      <g fill="none" stroke="${LINE}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M6 112 H294" stroke-width="2"/><path d="M22 112 V58 H30 M110 109 V112"/>${seats}<path d="M18 44 L92 50 L92 54 L18 49Z" fill="#24496a"/><path d="M26 49 V60 M58 52 V79"/>
+        <path d="M112 111 q34 -2 58 0 q10 -5 20 0 h40" stroke="#8fd0a0"/><path d="M118 112 v-5 h20 v5" /><path d="M150 64 V111 M194 64 V111"/><rect x="142" y="36" width="60" height="29" fill="#1b3b57"/><path d="M147 45 h50 M147 55 h50 M172 40 v21" stroke-width=".8" opacity=".7"/>
+        <path d="M226 112 V92 h8 V112" /><path d="M14 154 H214 V112 M14 112 V154"/></g>
+      ${part('pa', 206, 14, (f, on) => `<path d="M172 36 V8" stroke-width="2.4"/>${[[166, 25], [166, 11]].map(([x, y]) => `<path d="M${x} ${y - 3} l-20 -6 v18 l20 -6z" fill="${f('#c2281d')}"/><rect x="${x}" y="${y - 3.5}" width="9" height="7" fill="${f('#8c939a')}"/>`).join('')}<path d="M178 20 l16 -5 v14 l-16 -5z" fill="${f('#c2281d')}"/>${on ? '<path d="M139 6 q-7 12 0 24 M131 1 q-11 17 0 34" stroke="#ffd866"/>' : ''}`)}
+      ${part('clubhouse', 24, 122, (f, on) => `<rect x="16" y="114" width="62" height="38" fill="${f('#7d8a5a')}"/><path d="M36 114 v9 h20 v6 M52 129 h8" stroke-width="2"/><path d="M22 145 h34 M26 145 v6 M52 145 v6"/><path d="M56 133 v3 M56 140 v3" stroke="${on ? '#9fdcff' : GHOST}"/><path d="M66 134 h8 v18 h-8z"/>${on ? '<path d="M48 151 q8 -3 16 0z" fill="#9fdcff"/>' : ''}`)}
+      ${part('video', 90, 122, f => `<rect x="82" y="114" width="62" height="38" fill="${f('#23233a')}"/>${[[100, 118], [118, 118], [100, 131], [118, 131]].map(([x, y]) => `<rect x="${x}" y="${y}" width="15" height="10" fill="${f('#7fd3f2')}"/>`).join('')}<path d="M96 146 h42 M114 152 v-6"/>`)}
+      ${part('legal', 156, 122, f => `<rect x="148" y="114" width="64" height="38" fill="${f('#6b4424')}"/><path d="M184 120 v18 M174 123 h20 M174 123 l-4 8 h8z M194 123 l-4 8 h8z" /><path d="M166 152 v-10 h38 v10" fill="${f('#a56b35')}"/><rect x="152" y="142" width="11" height="9" fill="${f('#4f9d6b')}"/>`)}
+      ${part('deck', 288, 34, f => `<path d="M230 90 h62 v6 h-62z" fill="${f('#a56b35')}"/><path d="M246 96 v16 M284 96 v16"/><path d="M250 90 v-20 M276 90 v-20"/><path d="M238 72 q12 -14 24 0z" fill="${f('#e8bd45')}"/><path d="M264 72 q12 -14 24 0z" fill="${f('#c2281d')}"/><path d="M232 48 q30 12 58 -2"/>${[240, 252, 264, 276].map((x, i) => `<circle cx="${x}" cy="${[51.6, 53.6, 53, 50.4][i]}" r="1.8" fill="${f('#ffe9a0')}"/>`).join('')}`)}
+      ${part('scouting', 74, 14, (f, on) => `<path d="M30 45 V24 h26 V48" fill="${f('#5b7f95')}"/><path d="M26 24 l17 -13 17 13z" fill="${f('#8e2a20')}"/><rect x="36" y="29" width="14" height="9" fill="${f('#ffe9a0')}"/><path d="M50 32 l17 -5 2 6 -18 3z" fill="${f('#8c939a')}"/>${on ? '<path d="M74 27 l40 -5 M75 32 l40 7" stroke="#ffe9a0" stroke-width=".9" stroke-dasharray="3 3"/>' : ''}`)}
+      <path d="M222 128 h72 v28 h-72z M222 142 h72" fill="none" stroke="${LINE}" stroke-width="1"/><g font-family="Special Elite, monospace" fill="#e8f1f7"><text x="258" y="138.5" text-anchor="middle" font-size="8.5">IMPROVEMENTS</text><text x="258" y="152.5" text-anchor="middle" font-size="9.5">${n} of 6 built</text></g></svg>`;
+  };
+
+  // Tin signs for the companies willing to be seen with you
+  ART.sponsorSign = k => {
+    const K = '#1f1b16', T = (y, s, size, f, font) => `<text x="38" y="${y}" text-anchor="middle" font-family="${font}" font-weight="900" font-size="${size}" fill="${f}">${s}</text>`;
+    const D = {
+      bank: ['#2c5b45', `<path d="M38 6 L52 13 H24Z M27 14 v7 M34 14 v7 M42 14 v7 M49 14 v7 M24 22 H52" fill="none" stroke="#f1e6c4" stroke-width="1.8" stroke-linejoin="round"/>${T(34, 'HOLLIS S&amp;L', 9.5, '#f1e6c4', 'Playfair Display, Georgia, serif')}`],
+      rage: ['#1f1b16', `<path d="M42 3 L30 18 h7 l-4 13 L48 14 h-8z" fill="#c2281d"/>${T(29, 'RAGE', 19, '#fff', 'Permanent Marker, cursive')}`],
+      cleats: ['#c98a1c', `<path d="M20 8 q5 4 11 1 l6 7 q5 4 17 5 v5 h-34z" fill="${K}"/><path d="M24 26 v3 M31 26 v3 M43 26 v3 M50 26 v3" stroke="${K}" stroke-width="2.4"/>${T(37.5, 'BULLDOG', 8.5, K, 'IBM Plex Sans Condensed, IBM Plex Sans, sans-serif')}`]
+    };
+    const d = D[k]; if (!d) return '';
+    return `<svg class="tin" viewBox="0 0 76 42" width="76" height="42" aria-hidden="true"><rect x="1" y="1" width="74" height="40" rx="4" fill="${d[0]}" stroke="${K}" stroke-width="2"/><rect x="3.5" y="3.5" width="69" height="35" rx="2.5" fill="none" stroke="#fff" stroke-opacity=".4"/>${d[1]}${[[6, 6], [70, 6], [6, 36], [70, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#fff" opacity=".65"/>`).join('')}</svg>`;
+  };
+
+  // Baseball-card photo: the same face, now on a pair of shoulders in front of a ballpark. `o.jersey` and `o.cap` are
+  // the club's colors; a free agent gets plain grey until somebody signs him.
+  ART.cardPhoto = (p, o) => {
+    o = o || {};
+    const K = '#1f1b16', key = String(p.id || p.name), h = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), sky = [['#6fb0dc', '#d6ebf4'], ['#e39a62', '#f8e0b0'], ['#1c2c4c', '#46618c'], ['#8db6c9', '#e6ecdf']][h % 4], g = 'cp' + (h % 100000);
+    const cap = o.cap || '#5d666f', jersey = o.jersey || '#c9ccc8', trim = o.jersey ? '#f4ead2' : '#5d666f', face = UW.FX.playerFace(p, 92, cap), skin = (face.match(/52 Q50 26 [^"]*" fill="(#\w+)"/) || [0, '#c68b5f'])[1];
+    const crowd = Array.from({ length: 5 }, (_, r) => Array.from({ length: 21 }, (q, i) => { const v = (h >>> (r + i) % 13) + i * 7 + r * 5; return v % 6 === 0 ? '' : `<circle cx="${i * 10 + (r % 2) * 5}" cy="${43 + r * 7.5}" r="3.4" fill="${['#c65a4a', '#e8d9b8', '#5c7fa3', '#d9b45a', '#8b8f8a'][v % 5]}"/>`; }).join('')).join('');
+    return `<svg class="cardphoto" viewBox="0 0 200 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>
+      <rect width="200" height="80" fill="url(#${g})"/>${h % 4 === 2 ? `${[22, 178].map(x => `<path d="M${x} 40 V12" stroke="#2a3140" stroke-width="3"/><rect x="${x - 12}" y="5" width="24" height="11" fill="#fff6d0"/><circle cx="${x}" cy="10" r="20" fill="#fff6d0" opacity=".22"/>`).join('')}` : '<path d="M18 22 q6 -9 15 -4 q8 -6 14 3 q8 0 7 6 h-40 q-3 -4 4 -5z M150 15 q5 -7 12 -3 q8 -4 11 3 q7 0 6 5 h-34 q-2 -4 5 -5z" fill="#fff" opacity=".6"/>'}
+      <path d="M0 38 L200 32 V84 H0Z" fill="#4a4d55"/><g opacity=".62">${crowd}</g><path d="M0 38 L200 32" stroke="#e8e2d0" stroke-width="3"/><rect y="76" width="200" height="21" fill="#23553a"/><path d="M0 76 H200" stroke="#e8c13f" stroke-width="2.6"/><rect y="97" width="200" height="35" fill="#4d8a4e"/><path d="M0 104 H200 M0 118 H200" stroke="#5f9d5c" stroke-width="7"/><path d="M178 76 V6" stroke="#f0cf3a" stroke-width="3"/>
+      <path d="M86 88 h28 v18 q-14 10 -28 0z" fill="${skin}" stroke="${K}" stroke-width="2.4"/><path d="M86 95 q14 11 28 0 v-7 h-28z" fill="#3a1500" opacity=".2"/>
+      <path d="M36 134 Q37 113 60 107 L84 100 Q100 116 116 100 L140 107 Q163 113 164 134Z" fill="${jersey}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path d="M84 100 Q100 117 116 100" fill="none" stroke="${trim}" stroke-width="3.6"/><path d="M100 111 V134" stroke="${K}" stroke-opacity=".5" stroke-width="1.6"/><path d="M57 113 Q52 122 53 134 M143 113 Q148 122 147 134" stroke="${K}" stroke-opacity=".4" stroke-width="1.8" fill="none"/><path d="M164 134 Q163 113 140 107 L128 103.5 Q144 116 143 134Z" fill="#000" opacity=".12"/>
+      ${face.replace('<svg ', '<svg x="54" y="11" ')}</svg>`;
+  };
+
+  // A little drawing at the head of each research branch
+  ART.branchIcon = k => {
+    const D = { psych: '<path d="M10 27 v-6 q-5 -4 -4 -10 q2 -8 11 -8 q9 0 10 9 l3 6 h-3 v5 h-6 v4z"/><path d="M13 13 q0 -4 4 -4 q4 1 3 4 q-1 3 -4 3 q-4 0 -5 -4"/>', games: '<path d="M8 4 h16 M8 28 h16 M10 4 q0 8 6 12 q-6 4 -6 12 M22 4 q0 8 -6 12 q6 4 6 12"/><path d="M12 26 q4 -5 8 0z M14 9 h4" fill="currentColor"/>',
+      mach: '<path d="M16 5 L4 11 H28Z M6 27 H26 M8 24 V14 M13 24 V14 M19 24 V14 M24 24 V14"/>', anal: '<path d="M5 4 V27 H28"/><path d="M9 21 L15 14 L19 18 L27 7"/><circle cx="15" cy="14" r="1.6" fill="currentColor"/><circle cx="19" cy="18" r="1.6" fill="currentColor"/>' };
+    return D[k] ? `<svg class="bicon" viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${D[k]}</svg>` : '';
+  };
+
+  // ---------------------------------------------------------------------------
   // Chart helpers: an ire heatmap (series × game) and a form strip
   // ---------------------------------------------------------------------------
   const SEQ = ['#fbe6df', '#f3b6a6', '#e2806b', '#c4452f', '#8c1d12']; // one hue, light → dark
   ART.SEQ = SEQ;
-  ART.ireHeatmap = (L, teamName) => {
+  ART.ireHeatmap = (L, slate) => {
     if (!L.length) return '';
-    const maxDay = Math.max(...L.map(x => x.day));
-    const rows = Math.ceil(maxDay / 3), cell = 26, gap = 2, left = 120;
-    const max = Math.max(40, ...L.map(x => x.ire));
-    const bucket = v => Math.max(0, Math.min(4, Math.floor(v / max * 5 - 1e-9)));
-    const byDay = {}; L.forEach(x => { byDay[x.day] = x; });
-    let cells = '';
-    for (let r = 0; r < rows; r++) {
-      const first = byDay[r * 3 + 1] || byDay[r * 3 + 2] || byDay[r * 3 + 3];
-      const T = first && UW.teamById ? UW.teamById(first.opp) : null;
-      cells += `<text x="${left - 8}" y="${r * (cell + gap) + 17}" text-anchor="end" class="lbl">${T ? esc(T.name) : 'Series ' + (r + 1)}</text>`;
-      for (let c = 0; c < 3; c++) {
-        const x = byDay[r * 3 + c + 1];
-        cells += x ? `<g data-tip="Game ${x.day} vs ${T ? esc(T.name) : ''}: ${x.ire} ire, ${x.win ? 'W' : 'L'} ${x.runs}-${x.ra}"><rect x="${left + c * (cell + gap)}" y="${r * (cell + gap)}" width="${cell}" height="${cell}" rx="3" fill="${SEQ[bucket(x.ire)]}"/></g>`
-          : `<rect x="${left + c * (cell + gap)}" y="${r * (cell + gap)}" width="${cell}" height="${cell}" rx="3" fill="none" stroke="#d8ccb0" stroke-dasharray="2 2"/>`;
-      }
-    }
-    const legend = SEQ.map((c, i) => `<rect x="${left + 110 + i * 30}" y="0" width="28" height="12" rx="2" fill="${c}"/><text x="${left + 110 + i * 30 + 14}" y="26" text-anchor="middle" class="axis">${Math.round(max * i / 5)}+</text>`).join('');
-    return `<svg viewBox="0 0 ${left + 300} ${rows * (cell + gap) + 62}" class="chart heat" role="img" aria-label="Ire per game, by series">
-      ${['G1', 'G2', 'G3'].map((g, i) => `<text x="${left + i * (cell + gap) + cell / 2}" y="${rows * (cell + gap) + 12}" text-anchor="middle" class="axis">${g}</text>`).join('')}
-      ${cells}<g transform="translate(-110 ${rows * (cell + gap) + 24})">${legend}<text x="${left + 104}" y="10" text-anchor="end" class="axis">ire per game</text></g></svg>`;
+    const max = Math.max(40, ...L.map(x => x.ire)), bucket = v => Math.max(0, Math.min(4, Math.floor(v / max * 5 - 1e-9))), byDay = {};
+    L.forEach(x => { byDay[x.day] = x; });
+    const games = Math.max(...slate.map(s => s.n)), T = id => (UW.teamById ? UW.teamById(id) : null);
+    const head = slate.map(s => `<span class="hd ${byDay[s.from] ? '' : 'later'}">${T(s.opp) ? ART.crest(T(s.opp), 22) : ''}<em>${T(s.opp) ? esc(T(s.opp).name) : ''}</em></span>`).join('');
+    const row = g => `<span class="gl">G${g + 1}</span>${slate.map(s => {
+      const x = g < s.n ? byDay[s.from + g] : null; if (!x) return `<i class="${g < s.n ? 'open' : ''}"></i>`;
+      return `<i style="background:${SEQ[bucket(x.ire)]}" class="${bucket(x.ire) > 2 ? 'dk' : ''}" data-tip="Game ${x.day} vs ${T(x.opp) ? esc(T(x.opp).name) : esc(x.opp)}: ${x.ire} ire, ${x.win ? 'won' : 'lost'} ${x.runs}-${x.ra}">${x.ire}</i>`;
+    }).join('')}`;
+    return `<div class="ch-heat" style="--n:${slate.length}" role="img" aria-label="Ire per game, by series"><span></span>${head}${Array.from({ length: games }, (_, g) => row(g)).join('')}</div>
+      <div class="ramp small"><span>0</span>${SEQ.map(c => `<i style="background:${c}"></i>`).join('')}<span>${Math.round(max)} ire</span></div>`;
   };
   ART.form = results => `<span class="form" aria-label="${results.map(r => r.win ? 'W' : 'L').join(' ')}">${results.map(r => `<i class="${r.win ? 'w' : 'l'}" title="${r.win ? 'W' : 'L'} ${r.us}-${r.them}"></i>`).join('')}</span>`;
 
@@ -434,7 +528,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     </svg>`;
   };
   // Umpires get faces: the player-face system, in umpire black, the same everywhere they appear
-  ART.umpFace = (name, size) => UW.FX.playerFace({ id: 'ump:' + name, name, arch: 'none', mood: 40, age: 50 }, size || 30, '#1f1b16');
+  ART.umpFace = (name, size, mood) => UW.FX.playerFace({ id: 'ump:' + name, name, arch: 'none', mood: mood === undefined ? 40 : mood, age: 50 }, size || 30, '#1f1b16');
 
   // ---------------------------------------------------------------------------
   // Hand lettering for the biggest moments

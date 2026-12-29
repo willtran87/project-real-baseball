@@ -102,12 +102,22 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 
 - **Broadcast figures (since v16.1):** clean sports illustration rather than halftone: about 6½ heads tall, each part outlined in a darker shade of its own color, one soft shadow side matching the light. Never flat gray shading. The newspaper illustrations keep the two-tone halftone look.
 - **Who's on the field from CAM 1:** pitcher, catcher, umpire (masked), batter, on-deck hitter, the four infielders, two base coaches, runners, and sometimes the bullpen and the mascot. Outfielders only appear in CAM 3.
+- **CAM 1's ballpark** is built from one curve, `wallY(x)` in js/broadcast.js: seats, fans, signs, dugouts and the dirt track all follow it, so move the curve and not the parts. It is painted in cached layers (`bowlSeats`, `bowlFans`, `bowlFront`), and only the fan layers move. Fielders wait in the `knees` and `hip` poses from js/figure.js.
 - **CAM 3's ballpark** (`highStadium` in js/broadcast.js) never moves, so it is drawn once per park, light, season and crowd size, then reused every frame. The crowd is dimmed on purpose: the players have to stand out from it.
 - **Player faces** (`UW.FX.playerFace`): everything is measured from the jaw width, so the cap, hair, beard and shading fit any head. The same player always gets the same face.
 - **Mascots** are original critters in the home team's color, drawn as plush costumes with inked outlines; they hold a sign, never speak.
 - **Still sets** (the dugout, the view from the blimp, CAM 3's park) are drawn once into an offscreen layer with `still()` or a cache like it; only what moves is drawn each frame.
 - **Type:** the condensed sans (`--f-cond`) is for numbers and labels in tight spaces (scoreboards, the tabloid, stat labels). It never sets body text.
 - **High contrast** drops texture, props and the sketch filter, and draws every edge in black. Anything new must stay legible there (`node tools/contrast.js` checks it).
+
+## Pictures on the paperwork (v20)
+
+- **Rule plates** (`ART.ruleArt` in js/art2.js) are pages from an old field manual: ink plus one spot color, the color of the rule's kind. They use the newspaper figure (`pl`), but in flat color. Our side wears the spot color and the other side is halftone grey, so you can always tell who is annoying whom. A new rule needs a new plate.
+- **Sealed things** are brown envelopes with a wax seal: rules not found yet (`ART.sealed`) and combinations not found yet.
+- **Exhibits** (`ART.exhibit` in js/art3.js) are the one object a briefing is about, 96 × 72, standing on the desk line. A new event type needs one. At night they sit on a scrap of paper, because their outlines are ink.
+- **The blueprint** (`ART.blueprint`) shows what you own in color and what you don't as a dashed proposal. Its numbers match the rows below it.
+- **Card photos** (`ART.cardPhoto`): plain grey means unsigned.
+- **Charts** are HTML, not SVG, so their labels keep their size on a phone. Red `#c2281d` is always malice, blue `#2b6cb0` is always everything else, and grey is the past or nothing. Every mark has a `data-tip`, and the game log table holds every number.
 
 ## Art packs and print (v13)
 

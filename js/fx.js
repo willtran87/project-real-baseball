@@ -223,30 +223,6 @@ var UW = globalThis.UW = globalThis.UW || {};
   }
 
   // ---------------------------------------------------------------------------
-  // Pitcher face: brows, mouth, color, sweat and steam react to ire/composure
-  // ---------------------------------------------------------------------------
-  FX.face = (ire, comp, size) => {
-    size = size || 74;
-    const a = Math.min(1, ire / 100), c = Math.max(0, Math.min(1, comp / 100));
-    const red = Math.round(232 + 23 * a), grn = Math.round(196 - 110 * a), blu = Math.round(160 - 90 * a);
-    const brow = 4 + a * 10;            // inward brow tilt
-    const mouth = 8 - a * 16;           // smile -> scowl
-    const sweat = c < 0.45;
-    const steam = a > 0.8;
-    return `<svg class="face" viewBox="0 0 100 100" width="${size}" height="${size}" aria-label="pitcher mood">
-      ${steam ? `<g class="steam"><path d="M30 18 q-6 -8 0 -16" /><path d="M70 18 q6 -8 0 -16" /></g>` : ''}
-      <circle cx="50" cy="55" r="34" fill="rgb(${red},${grn},${blu})" stroke="#23201b" stroke-width="3"/>
-      <path d="M22 35 Q50 20 78 35 L78 30 Q50 12 22 30 Z" fill="#23201b"/>
-      <line x1="30" y1="${44 - brow / 3}" x2="44" y2="${44 + brow / 2}" stroke="#23201b" stroke-width="4" stroke-linecap="round"/>
-      <line x1="70" y1="${44 - brow / 3}" x2="56" y2="${44 + brow / 2}" stroke="#23201b" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="38" cy="54" r="4" fill="#23201b"/><circle cx="62" cy="54" r="4" fill="#23201b"/>
-      <path d="M36 ${74 - mouth / 2} Q50 ${74 + mouth} 64 ${74 - mouth / 2}" fill="none" stroke="#23201b" stroke-width="4" stroke-linecap="round"/>
-      ${sweat ? `<path class="sweat" d="M80 44 q4 7 0 10 q-4 -3 0 -10z" fill="#5fa8e8"/><path class="sweat s2" d="M20 50 q3 6 0 8 q-3 -2 0 -8z" fill="#5fa8e8"/>` : ''}
-      ${c < 0.25 ? `<path class="crack" d="M50 21 L46 34 L54 42 L47 55 L52 63" fill="none" stroke="#23201b" stroke-width="2.2" stroke-linejoin="round"/><path class="crack" d="M54 42 L63 46" fill="none" stroke="#23201b" stroke-width="1.6"/>` : ''}
-    </svg>`;
-  };
-
-  // ---------------------------------------------------------------------------
   // The field: persistent SVG. Runners are tracked by identity and travel the
   // basepaths (home -> 1st -> 2nd -> 3rd -> home). Ball flies on hits.
   // ---------------------------------------------------------------------------

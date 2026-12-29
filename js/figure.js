@@ -16,7 +16,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // A ballplayer from behind or the front, with jointed limbs (hip→knee→ankle,
   // shoulder→elbow→hand), stirrup socks, cleats, a glove, shading on the side away from
   // the light, rim light at night, and the name and number on the back.
-  // pose: stand | windup | throw | crouch | bat | swing | follow | run | jog | thumb | brawl | argue | kick | cheer | slide | safe
+  // pose: stand | hip | knees | windup | throw | crouch | bat | swing | follow | run | jog | thumb | brawl | argue | kick | cheer | slide | safe
   let LIGHT = { shadows: [0], rim: false }; // set each frame by the broadcast (sun, rain, night lights)
   let PATCH = null; // from season 2: an anniversary patch on your jerseys
   const seg = (x, y, a, len) => [x + Math.sin(a) * len, y + Math.cos(a) * len];
@@ -39,6 +39,8 @@ var UW = globalThis.UW = globalThis.UW || {};
       case 'cheer': return { L: [-.2, -.05], R: [.2, .05], la: [PI + .45, PI + .3], ra: [PI - .45, PI - .3] };
       case 'slide': return { L: [.05, 0], R: [.35, .25], la: [PI + .3, PI + .2], ra: [.7, 1] };
       case 'ready': return { L: [-.36, -.14], R: [.36, .14], la: [-.4, .35], ra: [.4, -.35] }; // a fielder set for the pitch
+      case 'knees': return { L: [-.38, -.1], R: [.38, .1], la: [-.32, .1], ra: [.32, -.1] }; // hands on knees between pitches
+      case 'hip': return { L: [-.2, -.05], R: [.08, .02], la: [-.24, -.05], ra: [1.02, -1.12] }; // a hand on the hip
       case 'safe': { const e = ease(clamp(k, 0, 1)); return { L: [-.2, -.05], R: [.2, .05], la: [lerp(-.3, -1.62, e), lerp(-.2, -1.58, e)], ra: [lerp(.3, 1.62, e), lerp(.2, 1.58, e)] }; }
       default: return { L: [-.13, -.04], R: [.13, .04], la: [-.22, -.06], ra: [.22, .06] };
     }
@@ -162,7 +164,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (pose === 'slide') { c.translate(0, -8); c.rotate(-1.25); }
     if (pose === 'argue') c.rotate(.12);
     const crouch = pose === 'crouch', batting = pose === 'bat' || pose === 'swing' || pose === 'follow', low = pose === 'ready' || batting;
-    const ty = crouch ? -41 : low ? -54 : -58, hipY = crouch ? -19 : low ? -31 : -34;
+    const ty = crouch ? -41 : pose === 'knees' ? -48 : low ? -54 : -58, hipY = crouch ? -19 : low || pose === 'knees' ? -31 : -34;
     const lx = (LIGHT.shadows[0] || 0) > 0 ? -1 : 1; // the shadow side
     const olP = shadeOf(pants, .55), olJ = shadeOf(color, .45);
     // legs (each colour one fill for both): outlines, pants with piping, socks, cleats
