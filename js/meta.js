@@ -242,6 +242,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const S = UW.newState(teamName, 'villain', 'short', 'gm');
     S.story = { flags: {}, done: {} };
     S.features = null; S.career.patience = 100;
+    storyBeats(S);
     return S;
   };
   function storyBeats(S) {

@@ -642,7 +642,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // reset the season
     Object.assign(S, {
       day: 0, phase: 'office', heat: 20, malice: 0, results: [], playoff: null, outcome: null, investigation: null,
-      events: [], mods: [], bansThisSeason: 0, peakHeat: 0, allstarDone: false, deadlinePassed: false, seasonClosed: false,
+      events: [], mods: (S.mods || []).filter(m => m && m.permanent), bansThisSeason: 0, peakHeat: 0, allstarDone: false, deadlinePassed: false, seasonClosed: false,
       recentTags: [], sIdx: 0, sGame: 0, rotation: 0, actions: 2, offseason: null, lastGame: null, scenarioResult: null, hitVillain100: false
     });
     S.standings = { us: { w: 0, l: 0 } };
@@ -1226,14 +1226,15 @@ var UW = globalThis.UW = globalThis.UW || {};
     const rows = UW.standingsSorted(S);
     const rank = rows.findIndex(r => r.id === 'us');
     const us = rows[rank];
+    const spots = Math.min(4, rows.length);
     let line;
-    if (rank <= 1) {
-      const chaser = rows.filter(r => r.id !== 'us')[1];
-      const magic = Math.max(0, left + 1 - (us.w - chaser.w));
+    if (rank < spots) {
+      const chaser = rows[spots];
+      const magic = chaser ? Math.max(0, tg + 1 - us.w - chaser.l) : 0;
       line = magic === 0 ? 'CLINCHED a playoff spot.' : `In a playoff spot. Magic number: ${magic}.`;
     } else {
-      const second = rows[1];
-      const gb = ((second.w - us.w) + (us.l - second.l)) / 2;
+      const cutoff = rows[spots - 1];
+      const gb = ((cutoff.w - us.w) + (us.l - cutoff.l)) / 2;
       line = gb > left ? 'Eliminated from playoff contention.' : `${gb} game${gb === 1 ? '' : 's'} out of a playoff spot with ${left} to play.`;
     }
     return { rank: rank + 1, left, line, final: left <= 3 };
