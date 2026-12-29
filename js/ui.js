@@ -8,7 +8,7 @@
   let S = null;          // season state
   let tab = 'office';
   let rulePage = 0, pageTurned = false, lastTabKey = '', vtNext = false, inVT = false;
-  let lcPicked = null, newPin = false, heatRose = false, lastHeat = null, lastPhase = null, titleSeqDone = false;
+  let lcPicked = null, newPin = false, heatRose = false, lastHeat = null, lastPhase = null, duePhase = null, titleSeqDone = false;
   let lastReplay = null;      // { pre, seed, rec, auto } for the last game played
   let tutStep = -1;           // guided first game
   let narrate = false;
@@ -151,7 +151,8 @@
     // the season's look, and a title card when it turns (Opening Day, the deadline, September...)
     const phase = S ? UW.ART.seasonPhase(S) : null;
     if (document.body && document.body.className !== undefined) document.body.className = document.body.className.replace(/\bseason-\w+\b/g, '').trim() + (phase ? ' season-' + phase : '');
-    if (phase && lastPhase && phase !== lastPhase && !G) phaseCard(phase);
+    if (!S) duePhase = null; else if (phase && lastPhase && phase !== lastPhase) duePhase = phase;
+    if (duePhase && !G && !modal) { phaseCard(duePhase); duePhase = null; } // not over the morning paper: it waits until you put it down
     lastPhase = phase;
     renderModal();
     UW.ART.installFilters();
@@ -415,7 +416,7 @@
               <span>Traditionalism ×${T.tradition}</span>
             </div>
             ${meter('Rivalry', O.rivalry, 'tilt', O.rivalry >= 40 ? 'They hate you' : '')}
-            ${UW.MANAGERS[oppId] ? `<div class="small mgr-line">${UW.ART.managerBust(UW.MANAGERS[oppId].name, T.color, 34)}<b>Manager:</b> ${UW.MANAGERS[oppId].name} <span class="chip">${UW.MANAGERS[oppId].label}</span> ${UW.MANAGERS[oppId].note}</div>` : ''}
+            ${UW.MANAGERS[oppId] ? `<div class="small mgr-line">${UW.ART.managerBust(UW.MANAGERS[oppId].name, T.color, 40)}<div><b>Manager:</b> ${UW.MANAGERS[oppId].name} <span class="chip">${UW.MANAGERS[oppId].label}</span> ${UW.MANAGERS[oppId].note}</div></div>` : ''}
           </div>
           <div class="tn-go">
             <div class="small"><b>Tonight's tactics:</b> ${active.length ? active.map(id => `<span class="chip">${esc(R(id).name)}</span>`).join('') : '<span class="muted">None. You\'re just... playing baseball?</span>'}
@@ -433,6 +434,13 @@
         <div class="col">
           <div class="dossier card" style="background:var(--news)">${dossierHTML(sp, O)}</div>
           ${intelHTML(O)}
+          <div class="card clip">
+            <h3>${UW.COMMISSIONER}</h3>
+            <div class="thermo ${heatRose ? 'rise' : ''}">${UW.ART.thermo(S.heat)}<div style="flex:1">${meter('League heat', S.heat, 'ire', S.heat >= 100 ? 'NEW RULE INCOMING' : S.heat >= 60 ? 'Fines every game' : 'Watching')}</div>${UW.ART.character('commissioner', S.heat >= 70 ? 'angry' : S.heat >= 40 ? 'neutral' : 'smug', 56)}</div>
+            ${S.investigation ? `<div class="ban-notice small" style="margin:6px 0"><b>⚖️ Under investigation:</b> ${esc(R(S.investigation.rule).name)}. If heat hits 100, this is the rule that gets banned.</div>` : ''}
+            <div class="small muted">Heat cools ${S.heatDecay} per game. At <b>60</b>: fines. At <b>70</b>: an investigation opens on your most-used tactic. At <b>100</b>: it's written into the rulebook.
+            ${S.written.length ? `<br>Rules written because of you: <b>${S.written.length}</b>` : ''}</div>
+          </div>
         </div>
         <div class="col">
           <div class="card">
@@ -452,15 +460,6 @@
           ${UW.featureOn(S, 'career') && S.goals ? `<div class="card mt"><h3>The owner's goals <span class="muted small">patience ${Math.round(S.career.patience)}</span></h3>
             ${S.goals.map(id => { const ok = UW.OWNER_GOALS[id].check(S); return `<div class="small">${ok ? '✅' : '⬜'} ${UW.OWNER_GOALS[id].name}</div>`; }).join('')}
             <div class="small muted">Each met goal: +7 patience. Each missed: −5.</div></div>` : ''}
-        </div>
-        <div class="col">
-          <div class="card clip">
-            <h3>${UW.COMMISSIONER}</h3>
-            <div class="thermo ${heatRose ? 'rise' : ''}">${UW.ART.thermo(S.heat)}<div style="flex:1">${meter('League heat', S.heat, 'ire', S.heat >= 100 ? 'NEW RULE INCOMING' : S.heat >= 60 ? 'Fines every game' : 'Watching')}</div>${UW.ART.character('commissioner', S.heat >= 70 ? 'angry' : S.heat >= 40 ? 'neutral' : 'smug', 56)}</div>
-            ${S.investigation ? `<div class="ban-notice small" style="margin:6px 0"><b>⚖️ Under investigation:</b> ${esc(R(S.investigation.rule).name)}. If heat hits 100, this is the rule that gets banned.</div>` : ''}
-            <div class="small muted">Heat cools ${S.heatDecay} per game. At <b>60</b>: fines. At <b>70</b>: an investigation opens on your most-used tactic. At <b>100</b>: it's written into the rulebook.
-            ${S.written.length ? `<br>Rules written because of you: <b>${S.written.length}</b>` : ''}</div>
-          </div>
           <div class="card mt">
             <h3>Press clippings</h3>
             <ul class="clips">${S.headlines.slice(0, 6).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ul>
@@ -596,7 +595,7 @@
             <tr><th>#</th><th>Player</th><th>Pos</th><th>Con</th><th>Pow</th><th>Spd</th><th>Archetype</th><th>Rule 1</th><th>Rule 2</th><th></th></tr>
             ${S.roster.map((p, i) => `<tr>
               <td class="num">${i + 1}</td>
-              <td class="who">${UW.FX.playerFace(p, 26)}<span>${esc(p.name)}${mark(p)} ${status(p)} ${moodDot(p)}</span></td><td class="st" data-l="Pos">${p.pos}</td>
+              <td class="who"><i class="pic">${UW.FX.playerFace(p, 26)}${moodDot(p)}</i><span>${esc(p.name)}${mark(p)} ${status(p)}</span></td><td class="st" data-l="Pos">${p.pos}</td>
               <td class="st" data-l="Con">${rt(p.contact)}</td><td class="st" data-l="Pow">${rt(p.power)}</td><td class="st" data-l="Spd">${rt(p.speed)}</td>
               <td class="ar">${archHTML(p.arch)}</td>
               <td class="rs">${ruleSlot(p.id, 0, ['batter'], p.rules[0], esc(p.name))}</td>
@@ -631,11 +630,11 @@
           ${ruleTray(['team', 'office'], 'Team tactics')}
           ${[0, 1, 2].map(i => `<div style="margin:6px 0">${ruleSlot('plan', i, ['team', 'office'], S.plan[i], 'the team')}</div>`).join('')}
         </div>
-        <div class="card mt">
-          <h3>Archetypes</h3>
-          ${Object.values(UW.ARCHETYPES).map(a => `<div class="small" style="margin:4px 0"><span class="arch ${a.name === 'Ballplayer' ? 'none' : ''}">${a.name}</span> — ${a.desc}</div>`).join('')}
-        </div>
       </div>
+    </div>
+    <div class="card mt">
+      <h3>Archetypes</h3>
+      <div class="archkey">${Object.values(UW.ARCHETYPES).map(a => `<div class="small"><span class="arch ${a.name === 'Ballplayer' ? 'none' : ''}">${a.name}</span> — ${a.desc}</div>`).join('')}</div>
     </div>`;
   }
 
@@ -759,8 +758,8 @@
     const u = UW.UMPIRES.find(x => x.name === S.nextUmp);
     if (!u) return '';
     const mem = (S.umps || {})[u.name] || { grudge: 0, games: 0 };
-    return `<div class="small mt ump-line">${UW.ART.umpFace(u.name, 30)}<b>Tonight's umpire:</b> ${esc(u.name)} — ${esc(u.note)}
-      ${mem.games ? ` Worked ${mem.games} of your games.` : ''} ${mem.grudge >= 5 ? `<span class="pen">Grudge ${Math.round(mem.grudge)}</span>${mem.grudge >= 50 ? ' (bigger strike zone for you)' : ''}` : ''}</div>`;
+    return `<div class="small mt ump-line">${UW.ART.umpFace(u.name, 40)}<div><b>Tonight's umpire:</b> ${esc(u.name)} — ${esc(u.note)}
+      ${mem.games ? ` Worked ${mem.games} of your games.` : ''} ${mem.grudge >= 5 ? `<span class="pen">Grudge ${Math.round(mem.grudge)}</span>${mem.grudge >= 50 ? ' (bigger strike zone for you)' : ''}` : ''}</div></div>`;
   }
 
 
@@ -774,7 +773,8 @@
         <details class="mt"><summary class="small">The full record (table)</summary><table><tr><th>Team</th><th>Seasons</th><th>Record</th><th>Titles</th><th>Rules written</th><th>Malice</th><th>How it ended</th></tr>
         ${h.map(x => `<tr><td>${esc(x.team)}<div class="small muted">${UW.PHILOSOPHIES[x.phil] ? UW.PHILOSOPHIES[x.phil].name : ''} · ${(UW.DIFF[x.difficulty] || UW.DIFF.gm).name}</div></td><td class="num">${x.seasons}</td><td>${x.w}-${x.l}</td><td class="num">${x.titles}</td><td class="num">${x.written}</td><td class="num">${x.malice}</td><td>${x.reason === 'fired' ? 'Fired' : 'Retired'} <span class="small muted">${esc(x.date)}</span></td></tr>`).join('')}</table>
 </details>`
-        : '<div class="small muted">No finished careers yet. Get fired, or retire, to be remembered.</div>'}
+        : `<div class="gmhall vacant">${Array(4).fill('Reserved').map(n => `<figure class="gmframe"><div class="gm-pic">${UW.ART.vacant(96)}</div><figcaption><div class="gm-team">${n}</div></figcaption></figure>`).join('')}</div>
+        <p>No finished careers yet. Get fired, or retire, to hang here.</p>`}
       <div class="mt"><button data-act="closeModal">Close</button></div>`;
   }
 
@@ -1222,7 +1222,7 @@
     if (modal.type === 'styleguide') body = styleGuideHTML();
     if (modal.type === 'pcard') body = playerCardHTML(modal.id);
     if (modal.type === 'papers') body = `<div class="masthead">THE DAILY BOX SCORE <span>ALL THE NEWS ABOUT YOU</span></div>${(S.headlines || []).slice(0, 12).map((h, i) => i === 0 ? `<div class="frontpage"><div class="photo">${UW.ART.newsPhoto('batflip')}</div><div><div class="big-head">${esc(h.text)}</div></div></div>` : `<div class="paper-clip"><span class="small muted">G${h.day + 1}</span> ${esc(h.text)}</div>`).join('')}<div class="mt"><button data-act="closeModal">Fold the paper</button></div>`;
-    if (modal.type === 'fax') body = `<h2>📠 League notices</h2>${S.investigation ? `<div class="ban-notice"><h3>Investigation</h3>The league is looking into <b>${esc(R(S.investigation.rule).name)}</b>.</div>` : ''}${UW.modsOf(S).map(m => `<div class="paper-clip">${esc(m.text)}</div>`).join('') || (!S.investigation ? '<p class="muted">The fax machine is quiet. Suspiciously quiet.</p>' : '')}<div class="small muted">Rules written because of you: ${S.written.length}</div><div class="mt"><button data-act="closeModal">Close</button></div>`;
+    if (modal.type === 'fax') body = `<h2>📠 League notices</h2>${S.investigation ? `<div class="ban-notice"><h3>Investigation</h3>The league is looking into <b>${esc(R(S.investigation.rule).name)}</b>.</div>` : ''}${UW.modsOf(S).map(m => `<div class="paper-clip">${esc(m.text)}</div>`).join('') || (!S.investigation ? `<div class="faxidle">${UW.ART.fax(200)}<p class="pen">The fax machine is quiet. Suspiciously quiet.</p></div>` : '')}<div class="small muted">Rules written because of you: ${S.written.length}</div><div class="mt"><button data-act="closeModal">Close</button></div>`;
     if (modal.type === 'exhibition') body = exhibitionHTML();
     if (modal.type === 'savecode') body = saveCodeHTML();
     if (!body && modal.type === 'event') { modal = null; modalRoot.innerHTML = ''; return; }
@@ -1238,6 +1238,7 @@
       <textarea class="report" readonly>${esc(UW.playReport())}</textarea>
       <div class="mt flexrow"><button data-act="copyreport">Copy</button><button class="ghost" data-act="clearreport">Clear log</button><button class="ghost" data-act="closeModal">Close</button></div>`;
     const news = modal.type === 'post' || modal.type === 'papers';
+    const pc = document.querySelector && document.querySelector('.phasecard'); if (pc && pc.remove) pc.remove(); // whatever you open goes on top
     modalRoot.innerHTML = `<div class="modal-bg"><div class="modal ${news ? 'news' : ''} ${modal.type === 'intro' ? 'intro' : ''} m-${modal.type}" role="dialog" aria-modal="true" ${news && S ? `style="${UW.ART.wear(S)}"` : ''}>${body}</div></div>`;
     typeHeadlines(modalRoot);
     if (modal.type === 'post' && modal.rep && modal.rep.ban && !modal.rep._gavel) { modal.rep._gavel = true; setTimeout(() => UW.FX.play('gavel'), 420); }
@@ -1313,7 +1314,7 @@
           <button class="switch ${on ? 'on' : ''}" data-act="${act}" ${attrs || ''} role="switch" aria-checked="${on ? 'true' : 'false'}" aria-label="${label}"><i></i></button></div>`;
         const pick = (act, val, label, desc, attrs) => `<div class="setrow"><div><div class="sr-label">${label}</div>${desc ? `<div class="small muted">${desc}</div>` : ''}</div><button class="ghost tiny" data-act="${act}" ${attrs || ''}>${val}</button></div>`;
         return `<div class="setgrid mt">
-          <section class="setcard"><h3>Sound</h3>
+          <section class="setcard wide"><h3>Sound</h3>
             ${sw('sound', UW.FX.soundOn, 'Sound effects', 'Crack of the bat, the crowd, the gavel')}
             ${sw('music', UW.FX.musicOn, 'Stadium organ', 'Plays along with the tension')}
             ${sw('voice', UW.FX.voiceOn, 'PA announcer', 'Your browser reads the big moments aloud')}
@@ -1346,11 +1347,13 @@
   }
 
   function exhibitionHTML() {
+    const card = (team, name) => `${UW.ART.crest(team, 72)}<b>${esc(name)}</b>`, foe = UW.BASE_TEAMS.find(t => t.id === exhib.opp) || UW.BASE_TEAMS[0];
     return `<h2>⚡ Exhibition</h2><p class="small muted">One game. No career, no consequences, nothing saved.</p>
-      <div class="flexrow small"><label>Opponent <select data-chg="exhib" data-id="opp">${UW.BASE_TEAMS.map(t => `<option value="${esc(t.id)}" ${exhib.opp === t.id ? 'selected' : ''}>${esc(t.city)} ${esc(t.name)}</option>`).join('')}</select></label>
+      <div class="exmatch"><div>${card({ id: 'us', name: 'Dirtbags', city: 'Port Hollis', color: '#b8241b' }, 'Dirtbags')}</div><span class="exvs">vs</span><div class="ex-them">${card(foe, foe.name)}</div></div>
+      <div class="exform"><label>Opponent <select data-chg="exhib" data-id="opp">${UW.BASE_TEAMS.map(t => `<option value="${esc(t.id)}" ${exhib.opp === t.id ? 'selected' : ''}>${esc(t.city)} ${esc(t.name)}</option>`).join('')}</select></label>
         <label>Loadout <select data-chg="exhib" data-id="kit"><option value="starter" ${exhib.kit === 'starter' ? 'selected' : ''}>Starter kit</option><option value="all" ${exhib.kit === 'all' ? 'selected' : ''}>The whole notebook</option></select></label>
         <label>Difficulty <select data-chg="exhib" data-id="diff">${Object.entries(UW.DIFF).map(([id, d]) => `<option value="${id}" ${exhib.diff === id ? 'selected' : ''}>${d.name}</option>`).join('')}</select></label></div>
-      <div class="mt"><button class="big red" data-act="startexhib">Play ball →</button> <button class="ghost" data-act="closeModal">Cancel</button></div>`;
+      <div class="mt"><button class="big red" data-act="startexhib">Play ball →</button><button class="ghost" data-act="closeModal">Cancel</button></div>`;
   }
 
   function saveCodeHTML() {
@@ -1426,7 +1429,11 @@
     const el = e.target.closest('[data-chg]');
     if (el && el.dataset.chg === 'slot') setSlot(el.dataset.pid, +el.dataset.slot, el.value);
     if (el && el.dataset.chg === 'voice') { UW.FX.setVoiceName(el.value); UW.FX.say('This is your announcer.'); }
-    if (el && el.dataset.chg === 'exhib') exhib[el.dataset.id] = el.value;
+    if (el && el.dataset.chg === 'exhib') {
+      exhib[el.dataset.id] = el.value;
+      const them = modalRoot.querySelector('.ex-them'), foe = UW.BASE_TEAMS.find(t => t.id === exhib.opp);
+      if (them && foe) them.innerHTML = `${UW.ART.crest(foe, 72)}<b>${esc(foe.name)}</b>`;
+    }
     if (el && el.dataset.chg === 'restore' && el.files && el.files[0]) {
       const fr = new FileReader();
       fr.onload = () => {

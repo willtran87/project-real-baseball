@@ -2,6 +2,27 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v19: visual polish
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Broadcast, CAM 3** | The high camera now looks down on a full ballpark: two decks of fans, a wall with painted signs that follow its curve (ivy in the parks that have it), a warning track, cross-hatch mowing, dugouts and side stands. The foul poles stand where the chalk meets the wall. It is drawn once per park and reused. |
+| **Broadcast, players** | Fixed holes in every arm and leg: each limb's body was wound against its round ends, so the overlaps cancelled out and sleeves looked torn. From behind, players have hair, a nape and ears in their own skin tone. Jersey numbers get a dark edge when the trim is as light as the number. |
+| **Faces** | Redrawn with a real cap (crown, seams, patch, brim), and hair, beard and shading that fit each jaw. |
+| **Title and office** | A drawn ballpark at dusk behind the title. New city skylines, office wall and desk. The office is two columns, with the press clippings beside the day's actions. |
+| **League map** | A natural coastline with rivers and hills. A rivalry gets a label once it has started. |
+| **Game Plan** | Names keep to one line, mood sits on the corner of each picture, and the archetype key runs across the bottom instead of down one side. |
+| **Night mode** | Fixed the bright rules that ran through the text in the early weeks. The research board turns into a dark drafting sheet, and printouts dim to lamplight. |
+| **Phones** | The team-name field stays inside its card, and clubhouse names sit beside their pictures. |
+| **Newspaper photos** | All 21 redrawn on one jointed figure with a cap, face, jersey, belt and glove, in front of real stands, painted outfield signs or a working dugout. Same two-tone print, and the same scenes. |
+| **Portraits** | The commissioner, owner, coach, rival, beat writer, umpire and you now have necks, ears, noses and tailored clothes, to match the player faces. At press conferences the microphones no longer cover the commissioner's mouth. |
+| **Dugout, blimp, tarp, mascots** | CAM 5 shows a furnished dugout behind a padded rail. The blimp looks down on the whole park and the town around it. In a rain delay the field clears and the crew rolls the tarp out over the infield. The eight mascots are proper costumes (the Pilgrims' is now a turkey in a buckle hat, the Senators' an owl in a powdered wig). |
+| **Endings** | A new parade, a new cleared-out office and a new trophy. The trophy screen now fills the window: a style rule had squeezed it into the page, with its buttons hidden behind the parade. The termination notice no longer lands on the word FIRED, and the line under the headline shows at night. |
+| **Windows** | Exhibition shows the matchup, settings line up in even cards, stat headers sit over their numbers, and the empty Hall of GMs and League notices have something to look at. |
+| **Small things** | Settings switches keep their shape on phones, "RUNNERS-UP." fits a phone screen, neighboring buttons have a gap. Even-height figures in headlines, postgame scores that never split across lines, and a season title card that waits for the morning paper. |
+
 ## v18: from the second review
 
 Published at https://willtran87.github.io/project-real-baseball/ (https://github.com/willtran87/project-real-baseball).

@@ -36,6 +36,7 @@
 }
 @font-face {
   font-family: 'Playfair Display';
+  font-feature-settings: 'lnum' 1; /* lining figures: scores and stats sit level with capitals */
   font-style: normal;
   font-weight: 700;
   font-display: swap;
@@ -44,6 +45,7 @@
 }
 @font-face {
   font-family: 'Playfair Display';
+  font-feature-settings: 'lnum' 1; /* lining figures: scores and stats sit level with capitals */
   font-style: normal;
   font-weight: 900;
   font-display: swap;

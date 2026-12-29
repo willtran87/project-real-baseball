@@ -50,14 +50,14 @@ var UW = globalThis.UW = globalThis.UW || {};
   function tp(c, x1, y1, x2, y2, w1, w2, col) { // a tapered segment with round ends
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
     c.fillStyle = col; c.beginPath();
-    c.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2);
-    c.lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); c.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.closePath();
+    c.moveTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); // wound the same way as the arcs, or the overlaps cancel into holes
+    c.lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2); c.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.closePath();
     c.moveTo(x1 + w1 / 2, y1); c.arc(x1, y1, w1 / 2, 0, Math.PI * 2); c.moveTo(x2 + w2 / 2, y2); c.arc(x2, y2, w2 / 2, 0, Math.PI * 2); c.fill(); // one fill: the body and its round ends
   }
   function tpa(c, x1, y1, x2, y2, w1, w2) {
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-    c.moveTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2);
-    c.lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); c.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.closePath();
+    c.moveTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.lineTo(x2 - nx * w2 / 2, y2 - ny * w2 / 2); // wound the same way as the arcs, or the overlaps cancel into holes
+    c.lineTo(x2 + nx * w2 / 2, y2 + ny * w2 / 2); c.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2); c.closePath();
     c.moveTo(x1 + w1 / 2, y1); c.arc(x1, y1, w1 / 2, 0, Math.PI * 2); c.moveTo(x2 + w2 / 2, y2); c.arc(x2, y2, w2 / 2, 0, Math.PI * 2);
   }
   const fillWith = (c, col, add) => { c.beginPath(); add(); c.fillStyle = col; c.fill(); };
@@ -97,10 +97,11 @@ var UW = globalThis.UW = globalThis.UW || {};
   function headW(c, ty, opts, skin, color, profile) {
     const hy = ty - 12.5;
     rect(c, -2.4, ty - 7, 4.8, 6.5, skin); rect(c, -2.4, ty - 7, 4.8, 6.5, 'rgba(0,0,0,.12)'); // neck
-    if (opts.back) { // from behind: the ears stick out, short hair under the cap, the neck below
-      ellipse(c, -5.6, hy + .8, 1.6, 2.2, INK); ellipse(c, 5.6, hy + .8, 1.6, 2.2, INK); ellipse(c, -5.6, hy + .8, 1.1, 1.7, '#c9906a'); ellipse(c, 5.6, hy + .8, 1.1, 1.7, '#c9906a');
-      ellipse(c, 0, hy, 6.2, 7.1, INK); ellipse(c, 0, hy, 5.4, 6.3, '#4a3526');
-      c.fillStyle = 'rgba(255,230,200,.12)'; c.beginPath(); c.ellipse(-1.6, hy + 1, 2, 3.2, 0, 0, Math.PI * 2); c.fill();
+    if (opts.back) { // from behind: the ears stick out, hair under the cap down to the nape, the neck below
+      ellipse(c, -5.6, hy + .8, 1.6, 2.2, INK); ellipse(c, 5.6, hy + .8, 1.6, 2.2, INK); ellipse(c, -5.6, hy + .8, 1.1, 1.7, skin); ellipse(c, 5.6, hy + .8, 1.1, 1.7, skin);
+      ellipse(c, 0, hy, 6.2, 7.1, INK); ellipse(c, 0, hy, 5.4, 6.3, skin);
+      c.fillStyle = hairOf(skin, opts.skinKey); c.beginPath(); c.moveTo(-5.4, hy - 3); c.lineTo(-5.2, hy + 1.4); c.quadraticCurveTo(-4.2, hy + 2, -3.8, hy + 3.4); c.quadraticCurveTo(0, hy + 4.8, 3.8, hy + 3.4); c.quadraticCurveTo(4.2, hy + 2, 5.2, hy + 1.4); c.lineTo(5.4, hy - 3); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = .7; c.beginPath(); c.moveTo(-2.4, hy + 5.6); c.quadraticCurveTo(0, hy + 6.4, 2.4, hy + 5.6); c.stroke(); // where the neck meets the head
     } else { ellipse(c, profile ? 1 : 0, hy, 6.2, 7.1, INK); ellipse(c, profile ? 1 : 0, hy, 5.4, 6.3, skin); }
     if (opts.back) { /* no face */ } else if (profile) {
       ellipse(c, 6, hy + 1.2, 1.5, 1.2, skin); ellipse(c, 3.6, hy - .4, .75, .85, INK); ellipse(c, -1.4, hy + .8, 1.2, 1.8, '#c9906a');
@@ -124,6 +125,11 @@ var UW = globalThis.UW = globalThis.UW || {};
   // skin tones, fixed per player
   const SKINS = ['#f1c9a5', '#e6b48c', '#d49a6e', '#b57a50', '#8d5a3a', '#6b432a'];
   const skinOf = key => { if (key === undefined || key === null) return null; let h = 0; const t = String(key); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return SKINS[h % SKINS.length]; };
+  const HAIRS = ['#2b1d12', '#5a3a1e', '#8a5a2c', '#1f1712'];
+  const hairOf = (skin, key) => { const i = SKINS.indexOf(skin); if (i > 2) return '#1f1712'; const t = String(key || ''); let h = 7; for (let j = 0; j < t.length; j++) h = (h * 33 + t.charCodeAt(j)) >>> 0; return HAIRS[h % HAIRS.length]; };
+  // a number's outline: the trim colour, unless that is as light as the number itself and would clog it
+  const EDGES = new Map();
+  const edgeOf = (trim, num, color) => { const key = trim + num + color; if (!EDGES.has(key)) { const lum = x => { const m = /^#?([0-9a-f]{6})$/i.exec(x || ''); if (!m) return 128; const n = parseInt(m[1], 16); return .3 * (n >> 16) + .59 * ((n >> 8) & 255) + .11 * (n & 255); }; EDGES.set(key, Math.abs(lum(trim) - lum(num)) < 70 ? shadeOf(color, .45) : trim); } return EDGES.get(key); };
   function player(c, x, y, s, color, pose, k, opts) {
     opts = opts || {};
     const skin = opts.skin || skinOf(opts.skinKey) || '#e0ac82', pants = opts.pants || '#ece6d6', sock = opts.trim || '#1f1b16', trim = opts.trim || '#1f1b16';
@@ -194,8 +200,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (PATCH && color === PATCH.jersey && trim === PATCH.trim && opts.back) { ellipse(c, -7, ty + 3, 2, 2, '#e3ae2a'); }
     if (opts.number) {
       c.textAlign = 'center'; c.lineJoin = 'round';
-      if (opts.name) { c.font = 'bold 4.4px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = opts.numColor || '#f8f1df'; c.fillText(String(opts.name).toUpperCase().slice(0, 10), 0, ty + 6.5); }
-      c.font = '800 11px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.strokeStyle = trim; c.lineWidth = 1.6; c.strokeText(opts.number, 0, ty + 18); c.fillStyle = opts.numColor || '#f8f1df'; c.fillText(opts.number, 0, ty + 18); c.textAlign = 'left';
+      if (opts.name) { c.font = 'bold 4.4px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = opts.numColor || '#f8f1df'; c.fillText(String(opts.name).toUpperCase().slice(0, 10), 0, ty + 6.5, 12.4); /* squeezed to fit between the sleeves */ }
+      c.font = '800 11px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.strokeStyle = edgeOf(trim, opts.numColor || '#f8f1df', color); c.lineWidth = 1.6; c.strokeText(opts.number, 0, ty + 18); c.fillStyle = opts.numColor || '#f8f1df'; c.fillText(opts.number, 0, ty + 18); c.textAlign = 'left';
     }
     // arms (or both hands on the bat)
     if (batting) {
