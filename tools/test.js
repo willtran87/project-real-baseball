@@ -447,6 +447,73 @@ test('the play reader understands every play-by-play line (the broadcast aims by
   assert(!bad.length, bad.slice(0, 5).join(' | '));
 });
 
+test('RB-05: permanent league rule changes survive nextSeason while temporary mods clear', () => {
+  const S = UW.newState('T', 'villain', 'short', 'rookie');
+  ['sweet', 'chorus', 'inside', 'admire'].forEach(r => S.written.push({ rule: r, day: 0, season: 1, text: 'x' }));
+  resolveEvents(S);
+  playGame(S);
+  assert(S.leagueChanges.includes('pitchclock') && S.leagueChanges.includes('decorum'), 'league changes should apply');
+  S.mods.push({ id: 'probation', text: 'temp', heatMult: 1.5, until: S.day + 5 });
+  S.phase = 'over';
+  S.outcome = 'missed';
+  UW.startOffseason(S);
+  UW.nextSeason(S);
+  const ids = UW.modsOf(S).map(m => m.id);
+  assert(ids.includes('pitchclock') && ids.includes('decorum'), 'permanent league mods wiped across season: ' + ids);
+  assert(!ids.includes('probation'), 'temporary probation mod survived into new season');
+});
+
+test('RB-06: playoffRace uses top-4 cutoff and totalGames + 1 - us.w - chaser.l magic number', () => {
+  const S = UW.newState('T', 'villain', 'short', 'gm');
+  const oppIds = UW.TEAMS.map(t => t.id);
+  assert(UW.totalGames(S) === 15, 'expected 15 games in short season');
+
+  // Case 1: 3rd place (rank 3) and 4th place (rank 4) are IN a playoff spot, chasing 5th place (rows[4]).
+  S.standings = {
+    us: { w: 7, l: 5 },
+    [oppIds[0]]: { w: 10, l: 2 },
+    [oppIds[1]]: { w: 9, l: 3 },
+    [oppIds[2]]: { w: 8, l: 4 },
+    [oppIds[3]]: { w: 5, l: 7 },
+    [oppIds[4]]: { w: 3, l: 9 }
+  };
+  const r4 = UW.playoffRace(S);
+  assert(r4.rank === 4, 'expected rank 4, got ' + r4.rank);
+  // tg = 15, us.w = 7, 5th place (oppIds[3]) l = 7 => magic = 15 + 1 - 7 - 7 = 2
+  assert(r4.line === 'In a playoff spot. Magic number: 2.', 'wrong 4th-place line: ' + r4.line);
+
+  // Case 2: 5th place compares games-back against 4th place (rows[3]), not 2nd place.
+  S.standings.us = { w: 6, l: 6 };
+  S.standings[oppIds[3]] = { w: 7, l: 5 };
+  const r5 = UW.playoffRace(S);
+  assert(r5.rank === 5, 'expected rank 5, got ' + r5.rank);
+  // 4th place is 7-5, us is 6-6 => 1 game out with 3 to play (NOT 3 games out behind 2nd place!)
+  assert(r5.line === '1 game out of a playoff spot with 3 to play.', 'wrong 5th-place line: ' + r5.line);
+
+  // Case 3: Odd-team expansion where chaser played fewer games (byes) does not falsely report CLINCHED.
+  S.standings.us = { w: 10, l: 2 }; // 12 played, 3 left (tg = 15)
+  S.standings[oppIds[0]] = { w: 11, l: 1 };
+  S.standings[oppIds[1]] = { w: 10, l: 2 };
+  S.standings[oppIds[2]] = { w: 9, l: 3 };
+  S.standings[oppIds[3]] = { w: 5, l: 4 }; // 9 played (3 byes)
+  S.standings[oppIds[4]] = { w: 2, l: 10 };
+  const rBye = UW.playoffRace(S);
+  // tg + 1 - us.w - chaser.l = 15 + 1 - 10 - 4 = 2 (old formula left + 1 - (10 - 5) gave 0 / CLINCHED!)
+  assert(rBye.line === 'In a playoff spot. Magic number: 2.', 'wrong magic number with byes: ' + rBye.line);
+
+  // Case 4: Truly clinched (tg + 1 - us.w - chaser.l <= 0)
+  S.standings[oppIds[3]] = { w: 4, l: 8 }; // 15 + 1 - 10 - 8 = -2 -> 0
+  const rClinch = UW.playoffRace(S);
+  assert(rClinch.line === 'CLINCHED a playoff spot.', 'expected CLINCHED, got: ' + rClinch.line);
+});
+
+test('RB-07: Story Campaign queues Chapter 1 (prologue) immediately on Day 0', () => {
+  const S = UW.newStory('T');
+  assert(S.day === 0 && S.season === 1, 'newStory should start at Season 1 Day 0');
+  assert(S.events.some(e => e.type === 'story' && e.ctx && e.ctx.id === 'prologue'),
+    'Chapter 1 (prologue) missing on Day 0: ' + JSON.stringify(S.events));
+});
+
 // ----------------------------------------------------------------- report
 console.log(results.join('\n'));
 console.log(`\n${pass} passed, ${fail} failed`);
