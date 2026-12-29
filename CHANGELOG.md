@@ -2,6 +2,49 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v27: a logic audit, the scorebook and the playoff race
+
+Three separate reviews of the rules, the career and the interface. Every bug below was reproduced before it was fixed. Old saves keep loading. In a 150-season balance run, win rates stayed within the margin of error.
+
+**Fixed: things that broke a game or a career**
+
+| Area | What was wrong |
+|---|---|
+| **Replays** | A replay stopped at your first decision, and "Sim to end" could then give a different score. Replaying the last game of a season froze the page. |
+| **Invented rules and rule packs** | A rule invented in one career showed up in the others, where inventing another could take 8 RP for nothing. Removing a rule pack could make a career impossible to open. |
+| **Clubhouse messages** | A message about a player who had since left could block the career for good. Saves that are already stuck open again. |
+| **Saving** | Each reload removed every apostrophe, quotation mark and "&" from headlines and quotes, and sent Eustace "Hawk" Pell home when he was tonight's umpire. |
+| **Story mode** | The ending crashed if the Assistant GM was on. |
+| **Morale** | The sports psychologist could wipe out clubhouse morale for the rest of the career. |
+
+**Fixed: rules that didn't do what they said**
+
+| Area | What was wrong |
+|---|---|
+| **League hearings** | They almost stopped after the first season. League crackdowns stopped for good after your second written rule. |
+| **Calling it off** | "Cool It Down" and "Call off the dogs" lost one of their innings in away games. |
+| **Your call** | Picked before the first pitch of an away game, it was used up and did nothing. |
+| **Walk-offs and last outs** | The game now ends on the winning run, except on a homer. A question about the umpire no longer waits for you after the final out. |
+| **While he plays** | The Instigator and the Villain kept working after they were ejected. Cross the Mound was skipped on the hitter's own homer in close games. |
+| **Trades** | The trade-deadline offer always fell through. An even trade was refused while you were in debt. |
+| **Season end** | A sweep or a challenge finished in the last game wasn't counted. Only your first title got a celebration. |
+| **Paid for, not delivered** | Market Inefficiency, Friendly Agents, the Scouting Network, Composure Analytics and the Analytics Intern now start when you get them. Training camp no longer sells batting practice to pitchers. |
+| **Settings and shortcuts** | "Live social feed" and "Farm system" can really be switched off. Ctrl+P no longer starts a game. The Assistant GM also works on quiet days. "New career" on the season-end page asks before it deletes the save. |
+| **Exhibitions** | Closing the postgame page no longer opens a career office, and exhibitions no longer award achievements. |
+
+**Redrawn**
+
+| Area | What changed |
+|---|---|
+| **Play-by-play** | A scorebook: each play has its scorer's mark (6-3, F8, a backward K for a called third strike), and each half-inning has a bar with the crest, the score and the runs that came in. |
+| **Box score** | Everyone who batted, including substitutes, with faces and totals that match the scoreboard. |
+| **Playoff race** | Columns for all the teams, with the playoff line drawn between them. |
+| **Press clippings** | A lead story and up to six more, each with its photo. |
+| **Reactions, coach's notes** | Every #Unwritten account has its own face. The coach's notes show which step you're on and fit a phone. |
+| **Showdown** | It has its own headline and picture, like the other decisions. |
+| **Substitutes** | They have real names instead of "Bench: Vance", and no two of your players, prospects or free agents share one. |
+| **Scoreboard on phones** | Hits and errors fit. In extra innings the first innings make room. With reduced motion on, the big stamps no longer run off the screen. |
+
 ## v26: the big decision, the postgame page and photo mode
 
 No rules, balance or save changes.

@@ -45,7 +45,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         const p = objectorOf(S);
         if (o === 'speech') { const d = S.morale >= 45 ? 6 : -6; S.morale = clamp(S.morale + d, 0, 100); return d > 0 ? 'He nods slowly. He\'s in. For now.' : 'He leaks the speech to the press.'; }
         if (o === 'clean') { p.rules = []; S.morale = clamp(S.morale + 6, 0, 100); return `${p.name} will just play baseball. The clubhouse respects it.`; }
-        const i = S.roster.indexOf(p); const r = replacementPlayer(p); S.roster[i] = r; S.money += 0.3;
+        const i = S.roster.indexOf(p); const r = UW.distinctName(S, replacementPlayer(p)); S.roster[i] = r; S.money += 0.3;
         headline(S, `${S.teamName} release ${p.name}, who "wanted to play baseball." Replaced by ${r.name}.`);
         return `${p.name} released. ${r.name} (${UW.ARCHETYPES[r.arch].name}) joins.`;
       }
@@ -117,7 +117,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       ],
       resolve: (S, c, o) => {
         if (o === 'pay') { S.money -= 0.1; return 'New cooler. Reinforced.'; }
-        UW.allPlayers(S).find(p => p.arch === 'hothead').suspended = 1; S.morale = clamp(S.morale + 4, 0, 100); return 'Suspended one game. He takes it well. The new cooler does not.';
+        UW.allPlayers(S).find(p => p.arch === 'hothead').suspended += 1; S.morale = clamp(S.morale + 4, 0, 100); return 'Suspended one game. He takes it well. The new cooler does not.';
       }
     },
     experiment: {

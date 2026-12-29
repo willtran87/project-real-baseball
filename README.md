@@ -27,7 +27,7 @@ Play it online at https://willtran87.github.io/project-real-baseball/, open `ind
 
 | Check | Command | What it proves |
 |---|---|---|
-| Unit tests | `npm test` | 21 tests: engine invariants, replay determinism, careers, scenarios, saves (including injection cleaning and autosave history), the pressure point, brawl rates, the play reader, and a full season through a stubbed DOM |
+| Unit tests | `npm test` | 31 tests: engine invariants, replay determinism, careers, scenarios, saves (including injection cleaning, punctuation and autosave history), the pressure point, brawl rates, the box score against the scoreboard, the play reader, and a full season through a stubbed DOM |
 | Code lint | `npm run lint` | ESLint: undefined and shadowed names, fall-through, dead code |
 | CSS consistency | `node tools/lint-css.js` | Design tokens for radius, fonts and rotation |
 | Contrast | `node tools/contrast.js` | WCAG text contrast on every screen, day, night and high contrast |
@@ -58,7 +58,7 @@ What changed, version by version: **[CHANGELOG.md](CHANGELOG.md)**.
 
 ## A season
 
-- **Start:** pick a philosophy (Villain, Analyst or Machiavellian), or one of 5 **scenarios**. Seasons are 15 or 30 games, played as 3-game series.
+- **Start:** pick a philosophy (Villain, Analyst or Machiavellian), or one of 8 **scenarios**. Seasons are 15 or 30 games, played as 3-game series.
 - **Office (2 actions a day):**
   - Film Study
   - Scout (one trigger per visit)
@@ -71,7 +71,7 @@ What changed, version by version: **[CHANGELOG.md](CHANGELOG.md)**.
 - **Before each series:** a press conference whose quote carries into game 1.
 - **Planning help:** Intel (counters, carryover, marked men, desensitization), tonight's umpire and his grudge, and "Run the numbers" (40-game projection).
 - **Events:** hearings, objectors, trade demands, the All-Star break, deadline-day offers, sponsors, documentaries, truce offers.
-- **In games:** the GM's call (11 kinds of moments), 3 coach signals (+1 each time you chase their starter), your tilt against theirs, live malice runs, an animated field, and a pitcher face that reddens, sweats and steams.
+- **In games:** the GM's call (13 kinds of moments), 3 coach signals (+1 each time you chase their starter), your tilt against theirs, live malice runs, an animated field, and a pitcher face that reddens, sweats and steams.
 - **Postgame:** the malice breakdown by rule, plus bans, investigations, combos, confirmed hypotheses, rules learned from opponents, level-ups and achievements.
 
 ## The systems
@@ -94,4 +94,4 @@ What changed, version by version: **[CHANGELOG.md](CHANGELOG.md)**.
 | **Trades** | Each team puts 2 players on the block. Teams that hate you charge a rivalry tax, and at 80+ rivalry they won't talk to you. Trades close at the deadline (two-thirds of the way through the season). |
 | **Careers** | Owner patience rises and falls with results; at zero you're fired. The **offseason** covers re-signing (famous and unhappy players ask for more), rookies, Veteran mentorship, training camp and legacy perks. Players age, develop and retire. Opposing pitchers move on, rivalries cool, and the league remembers. |
 | **Achievements** | 20 achievements. Three of them unlock new free-agent archetypes: the Enforcer, the Mole and the Diva. |
-| **Scenarios** | Clean Hands, Rule Maker, Worst to First, Public Enemy, The Long Con. |
+| **Scenarios** | Clean Hands, Rule Maker, Worst to First, Public Enemy, The Long Con, The Choirboys, Personal Vendetta, The Inherited Mess. |

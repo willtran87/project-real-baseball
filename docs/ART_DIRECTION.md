@@ -164,6 +164,14 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **The ledger** splits notes that start with an amount from the rest. A new kind of note can get an emblem in `NOTE_ART`.
 - **Photo mode** never draws graphics. A new camera must check `B.photo.on` and call `photoFrame` before it draws any. The viewfinder is left out of the saved file.
 
+## The scorebook, the race and the clippings (v27)
+
+- **Scorer's marks** come from `ART.scoreMark(entry)` and are printed by CSS from `data-m`, so the log's text stays plain. New play-by-play wording must be understood by `UW.BCAST.classify`, or the line gets no mark.
+- **Colour in the log:** green is a hit for you, red is a hit for them, blue is a free base, grey is an out.
+- **Headlines** go through `headlineHTML`, which prints curly quotes and keeps a score on one line. Everything stored in a save uses the same quotes (`UW.curl`). Text that carries tags goes through `UW.print`.
+- **Clippings** follow the width of their card, not of the screen.
+- **People are found by name** in news and records, so a new player must go through `UW.distinctName`.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).

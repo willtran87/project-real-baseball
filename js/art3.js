@@ -209,7 +209,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const best = Object.entries(S.rules || {}).sort((a, b) => b[1].total - a[1].total)[0];
     const signers = [];
     (UW.TEAMS || []).slice().sort((a, b) => ((S.opps[b.id] || {}).rivalry || 0) - ((S.opps[a.id] || {}).rivalry || 0)).slice(0, 4).forEach(t => {
-      const M = UW.MANAGERS && UW.MANAGERS[t.id];
+      const M = UW.mgrOf ? UW.mgrOf(S, t.id) : UW.MANAGERS && UW.MANAGERS[t.id];
       const nem = (S.opps[t.id] || { starters: [] }).starters.find(sp => sp.nemesis || (sp.hist && sp.hist.ejected));
       signers.push({ who: nem ? nem.name : M ? M.name : `The ${t.name}`, team: t });
     });
@@ -1024,6 +1024,47 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // The same kind of front page never prints the same picture twice in a row: the nth one is cropped its own way (v23)
   const CROP = ['0 0 240 150', '46 28 176 110', '10 34 158 99', '84 20 150 94'];
+  // What a scorer would write beside a line of the play log (v27): [letters, class], or null when it isn't a plate appearance.
+  // Balls in play use the broadcast's own reading of the line, so the mark, the camera and the words always agree.
+  const POS = { P: '1', C: '2', '1B': '3', '2B': '4', '3B': '5', SS: '6', LF: '7', LFs: '7', LW: '7', CF: '8', CFs: '8', CW: '8', RF: '9', RFs: '9', RW: '9' };
+  ART.scoreMark = e => {
+    if (e.t === 'hr') return ['HR', 'hr'];
+    if (e.t === 'hrthem') return ['HR', 'hr them'];
+    if (e.t !== 'pbp') return null;
+    const s = String(e.text || '').replace(/<[^>]+>/g, ''), has = r => r.test(s);
+    if (has(/\b(Ball|Called strike)\.|fouled (off|straight back)|swung on and missed/)) return null; // the pitch-by-pitch before the result
+    if (has(/on an error/)) return ['E', 'on'];
+    if (has(/hit by a pitch|takes one for the team/)) return ['HBP', 'on'];
+    if (has(/\bwalks?\b|ball four|four straight balls/)) return ['BB', 'on'];
+    if (has(/called strike three|goes down looking|strikes out looking|caught looking|borderline strike three|freezes on|frozen by|called third strike|punched out/)) return ['K', 'k looking'];
+    if (has(/strikes out|strike three|goes down|whiffs|\bfans\b|waves at|swings through|swing and a miss/)) return ['K', 'k'];
+    const p = UW.BCAST && UW.BCAST.classify ? UW.BCAST.classify(s) : null;
+    if (!p) return null;
+    if (/^[123]B$/.test(p.kind)) return [p.kind, 'hit b' + p.kind[0]];
+    if (p.kind === 'DP') return p.fc ? ['FC', 'out'] : ['DP', 'out'];
+    const n = POS[p.at];
+    if (p.kind === 'GB') return [n ? (n === '3' ? '3U' : n + '-3') : 'GO', 'out'];
+    return [(p.kind === 'LO' ? 'L' : n && +n < 7 ? 'P' : 'F') + (n || ''), 'out'];
+  };
+
+  // The people who post about your games (v27), keyed by handle: a colored disc and the one thing they never shut up about
+  ART.fan = (handle, size) => {
+    const K = '#1f1b16', P = '#f8f1df', R = '#b8241b', G = '#e3ae2a', N = '#8a5a2e';
+    const o = (d, f, w) => `<path d="${d}" fill="${f || 'none'}" stroke="${K}" stroke-width="${w || 1.8}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const l = (d, k, w) => `<path d="${d}" fill="none" stroke="${k || K}" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const F = {
+      DugoutDiaries: ['#c9b489', o('M12 9H29V31H12Z', '#23508e') + o('M12 9H16V31H12Z', '#16325c') + l('M20 15H26M20 19H26', P, 1.6)],
+      BleacherCreature: ['#5f9d5c', o('M9 33Q8 12 20 11Q32 12 31 33Z', '#7b4fa0') + o('M12 13L10 6L17 11M28 13L30 6L23 11', '#7b4fa0') + `<circle cx="20" cy="19" r="4.500" fill="#fff" stroke="${K}" stroke-width="1.600"/><circle cx="20" cy="19.500" r="1.800" fill="${K}"/>` + o('M14 27H26L24 30L22 27L20 30L18 27L16 30Z', '#fff', 1.2)],
+      StatsNerd88: ['#8fbfd6', `<circle cx="13.500" cy="20" r="5.500" fill="#fff" stroke="${K}" stroke-width="2.400"/><circle cx="26.500" cy="20" r="5.500" fill="#fff" stroke="${K}" stroke-width="2.400"/>` + l('M19 20H21M8 19L4 17M32 19L36 17', K, 2.2) + l('M11 22L13 19L15 20.500M24 21.500L26 19.500L28.500 18', R, 1.4)],
+      OldSchoolOscar: ['#d9cba8', o('M9 20Q9 9 20 9Q31 9 31 20Z', '#6d6a62') + o('M7 20Q20 15 35 21Q34 25 28 23.500Q18 21 7 23Z', '#57544d') + l('M14 28Q20 31 26 28', K, 2)],
+      DirtbagFaithful: [G, o('M14 33V20Q9 19 10 15Q12 12 16 15V6Q18 3 20.500 6V14H26Q30 15 29 20V33Z', R) + `<text x="22" y="28" text-anchor="middle" font-family="IBM Plex Sans Condensed, sans-serif" font-weight="800" font-size="10" fill="#fff">1</text>`],
+      UmpWatch: ['#a3abb3', o('M5 20Q20 6 35 20Q20 34 5 20Z', '#fff') + `<circle cx="20" cy="20" r="6" fill="#26314a" stroke="${K}" stroke-width="1.600"/><circle cx="22" cy="18" r="1.800" fill="#fff"/>`],
+      TradPurist: ['#e8d9c0', o('M20 20L7 12V28Z', '#26314a') + o('M20 20L33 12V28Z', '#26314a') + o('M16.500 16H23.500V24H16.500Z', '#3b4a6b')],
+      HotDogHank: ['#e59a8c', `<g transform="rotate(-24 20 20)">${o('M5 17Q5 12 10 12H30Q35 12 35 17V23Q35 28 30 28H10Q5 28 5 23Z', '#dcb67c')}${o('M3 20Q3 16 7 16H33Q37 16 37 20Q37 24 33 24H7Q3 24 3 20Z', '#a8432f')}${l('M8 20Q11 16.500 14 20T20 20T26 20T32 20', G, 2.2)}</g>`]
+    }[String(handle).replace('@', '')] || ['#d9cba8', l('M14 16V18M26 16V18M14 25Q20 29 26 25', K, 2.4)];
+    return `<svg class="fan-art" viewBox="0 0 40 40" width="${size || 34}" height="${size || 34}" aria-hidden="true"><circle cx="20" cy="20" r="18.500" fill="${F[0]}" stroke="${N}" stroke-width="1.500"/>${F[1]}</svg>`;
+  };
+
   ART.photoCrop = (kind, n) => ART.newsPhoto(kind).replace('viewBox="0 0 240 150"', `viewBox="${CROP[(n || 0) % 4]}"`);
 
   // The nine where they actually stand: faces on a diamond, for the side of the Game Plan (v22).
@@ -1061,7 +1102,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const dee = rep.malice >= 1.5 ? pickH([`It's ${m} runs, Marty. Runs count.`, `Show me where in the rulebook it says they can't. Page number.`, `The ${T.name} lost their heads. That's on them.`, `Psychology is part of the sport. Always has been.`, `If your pitcher can't handle a long stare, that's a scouting problem.`, `They're not cheating. They're reading the room. Loudly.`, `Every team does this. These guys just write it down.`], key + 'd')
       : rep.win ? pickH([`A win's a win. Write it down.`, `They beat the ${T.name} straight up. Relax.`, `See? They can play. That's the scary part.`, `The quiet ones are the setup, Marty.`, `Put it in the standings. It counts the same.`, `Clean win. Somebody tell the commissioner, he'll faint.`], key + 'd')
       : pickH([`They'll be back. And they'll be worse.`, `Down ${rep.score.them}-${rep.score.us}. Expect retaliation.`, `One loss. They have a notebook full of answers.`, `The ${T.name} poked the bear. Bad idea.`, `Write this down: next series gets ugly.`, `They lose like they win. Annoyingly.`], key + 'd');
-    const bust = (name, color, line, cls) => `<div class="pundit ${cls}">${ART.managerBust(name, color, 54)}<div><div class="pn">${esc(name)}</div><div class="pl">“${esc(line)}”</div></div></div>`;
+    const bust = (name, color, line, cls) => `<div class="pundit ${cls}">${ART.managerBust(name, color, 54)}<div><div class="pn">${esc(name)}</div><div class="pl">“${esc(UW.curl(line))}”</div></div></div>`;
     return `<div class="postshow"><div class="ps-head"><span>THE POSTGAME SHOW</span><span class="live">LIVE</span></div>
       ${bust('Marty Kessler', '#6b5a44', marty, 'a')}${bust('Dee Fontaine', '#23508e', dee, 'b')}</div>`;
   };

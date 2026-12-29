@@ -514,6 +514,107 @@ test('RB-07: Story Campaign queues Chapter 1 (prologue) immediately on Day 0', (
     'Chapter 1 (prologue) missing on Day 0: ' + JSON.stringify(S.events));
 });
 
+// ----------------------------------------------------------------- v27: logic audit
+test('a save keeps its punctuation, and tonight\'s umpire, across a reload', () => {
+  const S = UW.newState('T', 'villain', 'short');
+  S.headlines.unshift({ day: 0, text: 'Skipper says "that\'s baseball" & leaves' });
+  S.nextUmp = UW.UMPIRES.find(u => u.name.includes('"')).name;
+  S.umps[S.nextUmp] = { games: 1, grudge: 40 };
+  const before = UW.curl(S.headlines[0].text), ump = S.nextUmp;
+  UW.slot = 3; UW.save(S);
+  const L = UW.load(3);
+  assert(L.headlines[0].text === before, `text changed: ${L.headlines[0].text}`);
+  assert(L.nextUmp === ump && UW.Game.create(L, { auto: true }).ump.name === ump, 'a different umpire turned up');
+  UW.save(L); assert(UW.load(3).headlines[0].text === before, 'a second reload changed it again');
+  assert(UW.curl(`"He said 'no comment.' That's it"`) === '“He said ‘no comment.’ That’s it”', 'quotes: ' + UW.curl(`"He said 'no comment.' That's it"`));
+  assert(UW.umpByName('Eustace Hawk Pell').name === ump, 'an umpire from an older save is not recognised');
+  localStorage.removeItem('unwritten-save-v2-s3'); UW.slot = 1;
+});
+
+test('an invented rule stays with its career, and a removed pack does not break one', () => {
+  const A = UW.newState('A', 'villain', 'short'); A.rp = 30;
+  const two = Object.keys(UW.RULES).filter(id => UW.usable(A, id)).slice(0, 2);
+  assert(!UW.authorRule(A, two[0], two[1], 'Mine'), 'could not invent');
+  const id = Object.keys(A.customRules)[0];
+  const B = UW.newState('B', 'villain', 'short');
+  assert(!UW.RULES[id] && !B.rules[id], 'the rule leaked into a new career');
+  B.rp = 30; const mine = Object.keys(UW.RULES).filter(x => UW.usable(B, x)).slice(0, 2);
+  assert(!UW.authorRule(B, mine[0], mine[1], 'Yours') && UW.usable(B, Object.keys(B.customRules)[0]), 'a rule paid for in the second career is unusable');
+  UW.ensureTeams(A); UW.registerCustom(A); assert(UW.RULES[id].name === 'Mine', 'the first career lost its rule');
+  // a career that used a pack rule after the pack is gone
+  A.rules.pack_gone = { status: 'known', uses: 2, total: 2 }; A.plan.push('pack_gone'); A.roster[0].rules = ['pack_gone'];
+  UW.registerCustom(A);
+  assert(!A.plan.includes('pack_gone') && !A.roster[0].rules.length && !A.rules.pack_gone, 'the missing rule is still assigned');
+  UW.registerCustom(UW.newState('C', 'villain', 'short'));
+});
+
+test('the box score has everyone who batted, and the scoreboard agrees with it (80 games)', () => {
+  let subs = 0;
+  for (let k = 0; k < 4; k++) {
+    const S = UW.newState('T', ['villain', 'analyst', 'mach', 'villain'][k], 'full');
+    S.roster[0].arch = 'hothead'; Object.keys(S.rules).forEach(id => { if (UW.RULES[id].kind === 'batter') { S.rules[id].status = 'known'; S.roster.forEach((p, i) => { if (i % 3 === 0 && p.rules.length < 2) p.rules.push(id); }); } });
+    for (let i = 0; i < 20 && S.phase === 'office'; i++) {
+      resolveEvents(S, rnd); let used = false;
+      const g = UW.Game.create(S, {}); let n = 0;
+      while (!g.done && n++ < 4000) {
+        if (g.pending) UW.Game.decide(g, rnd(g.pending.options).id);
+        if (!used && g.inning > 5) used = UW.Game.manage(g, 'pinch');
+        UW.Game.step(g);
+      }
+      if (g.pending) UW.Game.decide(g);
+      const rep = UW.Game.apply(S, g), sum = f => rep.box.reduce((a, b) => a + b[f], 0);
+      assert(sum('h') === g.hits.us, `box has ${sum('h')} hits, the scoreboard ${g.hits.us}`);
+      assert(rep.box.filter(b => !b.sub).length === 9, 'not nine starters'); subs += rep.box.filter(b => b.sub).length;
+      assert(new Set(rep.box.map(b => b.name)).size === rep.box.length, 'two men share a name');
+      g.log.forEach(e => { assert(!/[!?]\.$/.test(e.text), `double stop: ${e.text}`); if (e.t === 'pbp') assert(/[^a-z]$/i.test(e.text), `no full stop: ${e.text}`); });
+      // nobody wins a walk-off by more than the winning run unless it left the park
+      const last = g.log.filter(e => e.inn === g.inning && !e.top), home = g.home ? 'us' : 'them', away = g.home ? 'them' : 'us';
+      if (g.inning >= 9 && g.outs < 3 && g.score[home] > g.score[away] + 1) assert(last.some(e => /^hr/.test(e.t)) || last.length === 0, `walk-off by ${g.score[home] - g.score[away]}`);
+      const day = S.day - 1; if (S.phase === 'office') assert(S.headlines[0].day === day, `tonight's story is dated ${S.headlines[0].day}, not ${day}`);
+    }
+  }
+  assert(subs > 40, 'no substitutes were seen');
+});
+
+test('a message about a player who has left is dropped, and hearings come back every season', () => {
+  const S = UW.newState('T', 'villain', 'short');
+  S.roster.forEach(p => { if (p.arch === 'none') p.arch = 'pest'; }); S.pitchers.forEach(p => { if (p.arch === 'none') p.arch = 'pest'; });
+  S.events = [{ type: 'objector', ctx: {} }, { type: 'tradeDemand', ctx: { id: 'nobody' } }];
+  UW.migrate(S); assert(!S.events.length, 'a stuck message survived loading');
+  S.lastHearing = 14; S._celebrated = true; S.phase = 'offseason'; S.outcome = 'missed'; UW.startOffseason && UW.startOffseason(S); UW.nextSeason(S);
+  assert(!S.lastHearing && !S._celebrated, 'last season\'s dates carried over');
+  S.day = 2; S.lastHearing = 14; S.heat = 69; resolveEvents(S);
+  let g, tries = 0; do { S.heat = 69; S.investigation = null; S.lastHearing = 14; g = UW.Game.create(S, { auto: true }); UW.Game.simToEnd(g); g.heatGain = 20; UW.Game.apply(S, g); } while (!S.investigation && ++tries < 6 && S.phase === 'office');
+  assert(S.investigation, 'no hearing after a late one last season');
+});
+
+test('the last out does not leave a question open, except how to enjoy a walk-off homer', () => {
+  let ended = 0;
+  for (let i = 0; i < 60; i++) {
+    const S = UW.newState('T', 'villain', 'full');
+    const g = UW.Game.create(S, { seed: 900 + i });
+    // two outs in our last turn at bat, five runs down, and an umpire who has nearly had enough
+    Object.assign(g, { inning: 9, top: !g.home, outs: 2, needHalf: false, moments: 0 });
+    g.score.us = 0; g.score.them = 5; g.ump.pat = 10; g.asked.ump = false;
+    for (let n = 0; n < 40 && !g.done; n++) { if (g.pending) UW.Game.decide(g, g.pending.def); UW.Game.step(g); }
+    if (!g.done) continue;
+    ended++;
+    assert(!g.pending || g.pending.kind === 'homer', `the game is over but still asks: ${g.pending && g.pending.kind}`);
+  }
+  assert(ended > 20, 'games ended: ' + ended);
+});
+
+test('calling off the dogs covers your next turn at bat, home or away', () => {
+  [true, false].forEach(home => {
+    const S = UW.newState('T', 'villain', 'short'); S.series[0].home = home;
+    const g = UW.Game.create(S, { auto: true }); const batting = () => g.top !== home;
+    let n = 0; while (!(g.inning === 3 && !batting() && !g.needHalf) && n++ < 900) UW.Game.step(g);
+    UW.Game.signal(g, 'cool'); const from = g.inning; let safe = 0, seen = -1;
+    while (!g.done && n++ < 2000 && g.inning < from + 4) { UW.Game.step(g); if (batting() && !g.needHalf && seen !== g.inning) { seen = g.inning; if (g.cool > 0) safe++; } }
+    assert(safe === 2, `${home ? 'home' : 'away'}: covered ${safe} of your turns at bat, not 2`);
+  });
+});
+
 // ----------------------------------------------------------------- report
 console.log(results.join('\n'));
 console.log(`\n${pass} passed, ${fail} failed`);

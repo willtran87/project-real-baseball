@@ -52,8 +52,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     rosin: ['{b} picks up the rosin bag. Puts it down. Picks it up again.', '{b} shakes off four signs, then steps off.',
       '{b} calls his catcher out to discuss, as far as anyone can tell, lunch.'],
     signs: ['Your runner on second touches his helmet. Then his belt. Then his helmet.', 'Your runner on second appears to be doing semaphore.'],
-    runup: ['{b} steals second while you\'re up {n}. The crowd boos. Your coach claps.', '{b} swings 3-0 while you\'re up {n}. Sacrilege.',
-      '{b} takes an extra base on a routine play while you\'re up {n}. Their manager throws his hat.']
+    runup: ['{b} steals second while you\'re up {n}. The crowd boos. Your coach claps.', '{b} takes off for second while you\'re up {n}. Sacrilege.',
+      '{b} breaks for second on the first move while you\'re up {n}. Their manager throws his hat.']
   };
 
 })();

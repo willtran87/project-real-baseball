@@ -27,7 +27,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ===========================================================================
   UW.assistantRun = S => {
     const A = S.assistant || {};
-    if (!A.on) return [];
+    if (!A.on || S.phase === 'over' || S.phase === 'offseason') return [];
     const did = [];
     // optional events get the first (default) answer; mandatory ones stay with you
     const MAND = ['hearing', 'hearing2', 'unlock', 'identity', 'crisis', 'tradeDemand', 'story', 'storyEnd', 'dynasty', 'deadline', 'allstar'];
@@ -286,7 +286,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     d('feed', []); d('customRules', {}); d('card', null);
     d('settings', { off: {} }); d('assistant', { on: false }); d('gameLog', []); d('shame', []); d('counters', {});
     d('leagueChanges', []); d('coach', 'ray');
-    UW.allPlayers(S).forEach(p => { if (p.mood === undefined) p.mood = 60; if (!p.age) p.age = 27; if (p.salary === undefined) p.salary = 0.4; if (p.years === undefined) p.years = 1; if (p.careerTrig === undefined) p.careerTrig = 0; });
+    Object.keys(UW.RULES).forEach(id => { if (!S.rules[id] && !UW.RULES[id].custom && !UW.RULES[id].pack) S.rules[id] = { status: 'locked', uses: 0, total: 0 }; });
+    if (!Number.isFinite(S.morale)) S.morale = 60;
+    if (UW.dropStaleEvents) UW.dropStaleEvents(S);
+    UW.allPlayers(S).forEach(p => { if (!Number.isFinite(p.mood)) p.mood = 60; if (!p.age) p.age = 27; if (p.salary === undefined) p.salary = 0.4; if (p.years === undefined) p.years = 1; if (p.careerTrig === undefined) p.careerTrig = 0; });
     Object.values(S.opps || {}).forEach(O => { O.resist = O.resist || {}; O.grudges = O.grudges || {}; (O.starters || []).forEach(sp => { sp.known = sp.known || []; sp.hist = sp.hist || { faced: 0, ejected: 0, chased: 0, beaned: 0, ire: 0 }; }); });
     S.v = UW.SAVE_VERSION;
     return S;
@@ -363,7 +366,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // counters for the ladder
     S.counters = S.counters || {};
     g.events.forEach(e => {
-      if (['pitcherEjected', 'pitcherMeltdown'].includes(e.type)) S.counters.ejections = (S.counters.ejections || 0) + 1;
+      if (['pitcherEjected', 'pitcherMeltdown', 'brawl'].includes(e.type)) S.counters.ejections = (S.counters.ejections || 0) + 1;
       if (e.type === 'buntNoHit') S.counters.buntNH = (S.counters.buntNH || 0) + 1;
     });
     // Hall of Shame
@@ -388,6 +391,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // story & duels
     storyBeats(S);
     if (S.phase === 'over') recordDuel(S);
+    if (S.phase === 'over' && S.scenario && S.scenarioResult === 'failed' && UW.scenarioStatus(S).done) { S.scenarioResult = 'won'; UW.award(S, 'scn_' + S.scenario, rep); }
   });
 
   UW.hooks.newSeason.push(S => {

@@ -27,15 +27,18 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.Game.manage = (g, id) => {
     if (!UW.Game.canManage(g, id)) return false;
     UW.Game.record(g, 'manage', id);
+    return g.api.seeded(() => manageGame(g, id)); // from the game's own dice, so a replay sends up the same man
+  };
+  function manageGame(g, id) {
     if (id === 'pinch') {
       g.used.pinch = true;
-      g.pinch = UW.makeBatter({ name: 'PH ' + pick(UW.LAST), contact: 55, power: 55, speed: 50, bench: true });
+      g.pinch = g.api.sub({ contact: 55, power: 55, speed: 50 });
       g.api.log('pbp', `You call on ${g.pinch.name} off the bench.`);
     } else if (id === 'hitrun') { g.hitRun = true; g.api.log('pbp', 'The hit-and-run is on.'); }
     else if (id === 'ibb') { g.ibbNext = true; }
     else if (id === 'pull') { g.api.log('pbp', 'You make the walk to the mound yourself.'); g.api.pullOurPitcher(); }
     return true;
-  };
+  }
 
   // ===========================================================================
   // 2. Showdown at-bats (pitch-by-pitch flavor, real odds shifts)
@@ -86,7 +89,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.cardOn = (S, id) => !!(S.card && S.card.id === id && S.card.sIdx === S.sIdx && S.card.phase === S.phase);
 
   UW.hooks.create.push((S, g) => {
-    g.used = {};
+    g.used = {}; g.intern = UW.cardOn(S, 'intern');
     // v18: the den. Once you're truly the villain (villainy 70+), your home crowd has decided who you are,
     // and the visiting starter hears about it before the first pitch. Only committed villainy earns this.
     if (g.home && !S.exhibition && (S.villainy || 0) >= 70) {
@@ -275,20 +278,29 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ===========================================================================
   UW.authorCost = 8;
   UW.registerCustom = S => {
+    const mine = S.customRules || {}, packs = UW.PACK_RULES || {};
+    Object.keys(UW.RULES).forEach(id => { const r = UW.RULES[id]; if ((r.custom && !mine[id]) || (r.pack && !packs[id] && !S.rules[id])) delete UW.RULES[id]; });
     Object.entries(S.customRules || {}).forEach(([id, def]) => {
       if (!/^[a-z0-9_]{1,32}$/i.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) return;
       const clean = UW.cleanRuleDef(def, { custom: true });
       if (!clean) return;
       UW.RULES[id] = clean;
-      if (!S.rules[id]) S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: true, mult: 1 };
+      if (!S.rules[id] || S.rules[id].status === 'locked') S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: true, mult: 1 };
     });
     Object.entries(UW.PACK_RULES || {}).forEach(([id, def]) => {
       if (!/^[a-z0-9_]{1,32}$/i.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) return;
       const clean = UW.cleanRuleDef(def);
       if (!clean) return;
       UW.RULES[id] = clean;
-      if (!S.rules[id]) S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: false, tests: 0, mult: +(0.8 + Math.random() * 0.45).toFixed(2), how: 'pack', found: { season: S.season || 1, day: S.day } };
+      if (!S.rules[id] || S.rules[id].status === 'locked') S.rules[id] = { status: 'known', uses: 0, total: 0, confirmed: false, tests: 0, mult: +(0.8 + Math.random() * 0.45).toFixed(2), how: 'pack', found: { season: S.season || 1, day: S.day } };
     });
+    const gone = Object.keys(S.rules).filter(id => !UW.RULES[id]);
+    if (gone.length) {
+      gone.forEach(id => delete S.rules[id]);
+      UW.allPlayers(S).forEach(p => (p.rules = p.rules.filter(r => !gone.includes(r)))); S.plan = S.plan.filter(r => !gone.includes(r));
+      if (S.investigation && gone.includes(S.investigation.rule)) S.investigation = null;
+      S.events = S.events.filter(e => !(e.ctx && gone.includes(e.ctx.rule)));
+    }
   };
   UW.authorRule = (S, a, b, name) => {
     S.customRules = S.customRules || {};
@@ -388,6 +400,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     S.teamNames[id] = { city: UW.cleanPlain(city, 24) || UW.teamById(id).city, name: UW.cleanPlain(name, 24) || UW.teamById(id).name, color: UW.cleanColor(color, UW.teamById(id).color) };
     UW.ensureTeams(S);
   };
+  UW.mgrOf = (S, id) => (S.mgrOverride || {})[id] || (UW.MANAGERS || {})[id] || null; // a randomized league has its own
   function randomizeLeague(S) {
     const tempers = Object.keys(UW.TEMPERS);
     const tacticPool = ['umpire', 'inside', 'chirp', 'sweet', 'chorus', 'admire'];
@@ -410,7 +423,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   function prospect(S) {
     const r = UW.makeBatter({ pos: pick(UW.POSITIONS), contact: randint(40, 52), power: randint(38, 54), speed: randint(45, 75), arch: 'none' });
     r.age = randint(18, 20); r.salary = 0.15; r.years = 3; r.mood = 60; r.careerTrig = 0; r.potential = randint(1, 3); r.prospect = true;
-    return r;
+    return UW.distinctName(S, r);
   }
   const LEANS = {
     villains: ['showboat', 'pest', 'instigator', 'diva'], analysts: ['iceman', 'veteran', 'opportunist', 'squeaky'],
@@ -512,9 +525,10 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   UW.hooks.afterGame.push((S, g, rep) => {
     // box score
-    rep.box = g.lineup.filter(p => g.box0[p.id]).map(p => {
-      const a = g.box0[p.id], b = p.stats;
-      return { name: p.name, arch: p.arch, pa: b.pa - a.pa, h: b.h - a.h, hr: b.hr - a.hr, bb: b.bb - a.bb, k: b.k - a.k, ire: Math.round(b.ire - a.ire) };
+    const zero = { pa: 0, h: 0, hr: 0, bb: 0, k: 0, ire: 0 };
+    rep.box = [...g.cast].sort((x, y) => x[1].slot - y[1].slot).map(([p, how]) => {
+      const a = g.box0[p.id] || zero, b = p.stats;
+      return { name: p.name, sub: !!how.sub, arch: p.arch, pa: b.pa - a.pa, h: b.h - a.h, hr: b.hr - a.hr, bb: b.bb - a.bb, k: b.k - a.k, ire: Math.round(b.ire - a.ire) };
     });
     g.events.filter(e => e.type === 'retaliation').forEach(e => { const p = UW.allPlayers(S).find(x => x.name === e.who); if (p) p.stats.hbp = (p.stats.hbp || 0) + 1; });
     rep.actors = Object.assign({}, g.gameTrig);
@@ -532,7 +546,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     R.winsSeason = Math.max(R.winsSeason, S.standings.us.w);
     R.bansSeason = Math.max(R.bansSeason, S.bansThisSeason || 0);
     // intern card bonus
-    if (UW.cardOn(S, 'intern')) S.rp += 1;
+    if (g.intern) S.rp += 1;
     // rain-called games
     if (g.events.some(e => e.type === 'rainCalled')) headline(S, `${S.teamName} win rain-shortened game; their grounds crew "could not locate the tarp"`);
     // drafts at each new series
@@ -578,6 +592,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Ironman: an abandoned game is finished automatically with the same seed
   UW.resumeIronman = S => {
     if (!S.ironman || !S.gameInProgress) return null;
+    if (S.gameInProgress.pregame) S.pregame = S.gameInProgress.pregame; // what you'd set up before the first pitch still counts
     const g = UW.Game.create(S, { auto: true, seed: S.gameInProgress.seed });
     UW.Game.simToEnd(g);
     S.gameInProgress = null;

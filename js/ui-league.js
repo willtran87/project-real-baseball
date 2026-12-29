@@ -14,7 +14,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<h3 class="mt">Tape room <span class="muted small">clips from tonight's broadcast</span></h3><div class="clips-row">${list.map((c, i) => `<figure class="clip-fig"><video src="${esc(c.url)}" muted loop playsinline preload="metadata" onmouseenter="this.play()" onmouseleave="this.pause()"></video>
       <figcaption>${esc(c.label)} <a class="tiny-link" href="${esc(c.url)}" download="unwritten-${esc(tag)}-${i + 1}.webm">Save clip</a></figcaption></figure>`).join('')}</div>`;
   }  function farmHTML() {
-    if (!(S.farm || []).length) return '';
+    if (!(S.farm || []).length || UW.isOff(S, 'farm')) return '';
     return `<div class="card mt"><h3>The farm <span class="muted small">prospects develop every game; their personality is shaped by your identity</span></h3>
       <div class="fit"><table class="stack farm"><tr><th>Prospect</th><th>Age</th><th>Con/Pow/Spd</th><th>Ceiling</th><th>Becomes</th><th>Replace</th><th></th></tr>
       ${S.farm.map(p => `<tr><td class="head">${UW.FX.playerFace(p, 22)} ${esc(p.name)}</td><td class="num" data-l="Age">${p.age}</td><td data-l="Con/Pow/Spd">${rt(p.contact)}/${rt(p.power)}/${rt(p.speed)}</td>
@@ -48,9 +48,9 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<div class="card mt reelcard"><h3>The season on tape <span class="muted small">${list.length} clip${list.length === 1 ? '' : 's'} from this session's broadcasts</span></h3>
       <div class="reel"><video class="reel-player" muted playsinline controls data-reel='${esc(JSON.stringify(list.map(c => ({ u: c.url, l: c.label, g: c.tag.split('-')[1] }))))}'></video><div class="reel-cap" aria-live="polite"></div></div></div>`;
   }  function tradesHTML() {
-    const closed = S.deadlinePassed && S.phase === 'office';
+    const closed = S.phase !== 'office' || S.deadlinePassed;
     return `<h2 style="margin-top:28px">Trade block</h2>
-      <p class="small muted" style="margin-top:-4px">${closed ? '<b>The trade deadline has passed.</b> ' : `Deadline after game ${Math.floor(UW.totalGames(S) * 2 / 3)}. `}Teams that hate you charge a "rivalry tax." At 80+ rivalry they won't take your calls.</p>
+      <p class="small muted" style="margin-top:-4px">${closed ? '<b>The trade deadline has passed.</b> ' : `Deadline after game ${Math.floor(UW.totalGames(S) * 2 / 3)}. `}Teams that hate you charge a “rivalry tax.” At 80+ rivalry they won't take your calls.</p>
       <div class="card"><div class="fit"><table class="trades"><tr><th>Team</th><th>Player</th><th>Ratings</th><th>Archetype</th><th>Age</th><th>Salary</th><th>For</th><th></th></tr>
       ${UW.TEAMS.map(t => (S.tradeBlock[t.id] || []).map(p => {
         const list = p.kind === 'bat' ? S.roster : S.pitchers;
@@ -198,7 +198,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           <div class="small muted">Both buy tickets. The Faithful love chaos; traditionalists leave when you're awful to people.</div>
         </div>
         <div class="card mt"><h3>Sponsors</h3>
-          ${sp.length ? sp.map(k => `<div class="siderow sign">${UW.ART.sponsorSign(k)}<div class="small"><b>${UW.SPONSORS[k].name}</b><br>${U.money(UW.SPONSORS[k].pay)} a game. ${UW.SPONSORS[k].desc}</div></div>`).join('') : '<div class="small muted">No sponsors. Nobody wants to be associated with you.</div>'}
+          ${sp.length ? sp.map(k => `<div class="siderow sign">${UW.ART.sponsorSign(k)}<div class="small"><b>${UW.SPONSORS[k].name}</b><br>${U.money(UW.sponsorPay(S, k))} a game. ${UW.SPONSORS[k].desc}</div></div>`).join('') : '<div class="small muted">No sponsors. Nobody wants to be associated with you.</div>'}
         </div>
         <div class="card mt"><h3>Umpires who know you</h3>
           ${umps.length ? umps.map(([n, u]) => `<div class="siderow">${UW.ART.umpFace(n, 38)}<div class="small"><b>${esc(n)}</b> <span class="muted">${u.games} game${u.games === 1 ? '' : 's'}</span><div class="grudge"><span>grudge</span><div class="mini"><i style="width:${Math.max(0, Math.min(100, Math.round(u.grudge)))}%;background:#c2281d"></i></div><b>${Math.round(u.grudge)}</b></div></div></div>`).join('') : '<div class="small muted">No history yet.</div>'}
@@ -298,7 +298,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       <div>
         ${leadersHTML()}
         <div class="card mt"><h3>Season highlights</h3>
-          ${S.highlights.length ? `<ul class="clips">${S.highlights.slice(-10).reverse().map(h => `<li><span class="d">S${h.season} G${h.day}</span>${esc(h.text)}</li>`).join('')}</ul>` : '<div class="small muted">Nothing memorable yet. Work on that.</div>'}
+          ${S.highlights.length ? `<ul class="clips">${S.highlights.slice(-10).reverse().map(h => `<li><span class="d">S${h.season} G${h.day}</span>${esc(UW.curl(h.text))}</li>`).join('')}</ul>` : '<div class="small muted">Nothing memorable yet. Work on that.</div>'}
         </div>
       </div>
     </div>`;
@@ -377,11 +377,11 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           <div class="endbig">${S.written.length}<small>official rule${S.written.length === 1 ? '' : 's'} written because of you</small></div>
           ${S.written.length ? S.written.map(w => `<div class="small endrule">${esc(w.text)}</div>`).join('') : `<div class="small muted">The rulebook survived the year unchanged. ${fired ? 'You did not.' : 'There is always next season.'}</div>`}</div>
       </div>
-      ${S.highlights && S.highlights.filter(h => h.season === S.season).length ? `<div class="card mt"><h3>Season ${S.season} recap</h3><div class="montage">${S.highlights.filter(h => h.season === S.season).slice(-8).map((h, i) => `<div class="reel" style="animation-delay:${i * 0.9}s"><span class="d">G${h.day}</span> ${esc(h.text)}</div>`).join('')}</div></div>` : ''}
+      ${S.highlights && S.highlights.filter(h => h.season === S.season).length ? `<div class="card mt"><h3>Season ${S.season} recap</h3><div class="montage">${S.highlights.filter(h => h.season === S.season).slice(-8).map((h, i) => `<div class="reel" style="animation-delay:${i * 0.9}s"><span class="d">G${h.day}</span> ${esc(UW.curl(h.text))}</div>`).join('')}</div></div>` : ''}
       <div class="mt flexrow" style="justify-content:center"><button class="ghost" data-act="share">📋 Copy season card</button><button class="ghost" data-act="savepng" data-k="season">${UW.ART.ui('download', 15)} Save as image</button></div>
       ${reelHTML()}
       <div class="card mt"><h3>The yearbook <span class="muted small">signed by people who hate you</span></h3>${UW.ART.yearbook(S)}</div>
-      <div class="card mt"><h3>Season in headlines</h3><ul class="clips two">${S.headlines.slice(0, 12).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ul></div>
+      <div class="card mt"><h3>Season in headlines</h3><ul class="clips two">${S.headlines.slice(0, 12).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(UW.curl(h.text))}</li>`).join('')}</ul></div>
       ${S.scenario ? `<div class="ban-notice mt" style="text-align:center"><h3>Scenario: ${UW.SCENARIOS[S.scenario].name} — ${S.scenarioResult === 'won' ? '🏆 COMPLETE' : 'FAILED'}</h3><div class="small">${UW.scenarioStatus(S).progress}</div></div>` : ''}
       <div class="card mt endowner">${UW.ART.portrait('owner', fired ? 'rage' : S.outcome === 'champion' ? 'smug' : 'calm', '', 84)}<div><h3>The owner</h3>${meter('Owner patience', S.career.patience, 'comp', S.career.fired ? 'FIRED' : '')}
         <div class="small">${S.career.fired ? '<b>You\'ve been fired.</b> Your notebook has been confiscated "for review."' : `Legacy points to spend: <b>${S.legacyPts}</b>. Titles: <b>${S.career.titles}</b>.`}</div></div></div>
@@ -399,7 +399,15 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<div class="ledger mt"><h3>The ledger</h3>${money.length ? `<ul class="lg-sums">${money.map(r => `<li class="${r.m[1][0] === '+' ? 'plus' : 'less'}">${UW.ART.playArt(r.m[1].includes('$') ? 'pg_money' : 'pg_rp', 26)}<b>${esc(r.m[1])}</b><span>${esc(what(r))}</span></li>`).join('')}</ul>` : ''}
       ${rest.length ? `<ul class="lg-notes">${rest.map(r => `<li>${UW.ART.playArt((NOTE_ART.find(x => x[0].test(r.n)) || [0, 'intel_file'])[1], 26)}<span>${esc(r.n.replace(/^[^\w+−-]+/, ''))}</span></li>`).join('')}</ul>` : ''}</div>`;
   }
-  const said = (face, who, role, text, cls) => `<div class="qcard ${cls || ''}">${face}<div><div class="pn">${esc(who)}${esc(role)}</div><div class="pl">${esc(text)}</div></div></div>`;
+  // Our side of the box score (v27): faces, quiet zeros, and a total that matches the scoreboard
+  function boxHTML(box) {
+    const cols = [['pa', 'PA'], ['h', 'H'], ['hr', 'HR'], ['bb', 'BB'], ['k', 'K'], ['ire', 'Ire']], best = Math.max(...box.map(b => b.ire));
+    const cell = (b, k) => `<td class="num ${!b[k] ? 'zero' : (k === 'hr' || (k === 'h' && b.h >= 3) || (k === 'ire' && b.ire === best)) ? 'hot' : ''}">${b[k] || 0}</td>`;
+    return `<table class="box v27"><tr><th>Batter</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr>
+        ${box.map(b => `<tr><td>${UW.FX.playerFace(UW.allPlayers(S).find(p => p.name === b.name) || { id: b.name, name: b.name, arch: b.arch }, 24, '#b8241b')}${esc(b.name)}${b.sub ? ' <small>sub</small>' : ''}</td>${cols.map(c => cell(b, c[0])).join('')}</tr>`).join('')}
+        <tr class="tot"><td>Total</td>${cols.map(c => `<td class="num">${box.reduce((a, b) => a + (b[c[0]] || 0), 0)}</td>`).join('')}</tr></table>`;
+  }
+  const said = (face, who, role, text, cls) => `<div class="qcard ${cls || ''}">${face}<div><div class="pn">${esc(who)}${esc(role)}</div><div class="pl">${esc(UW.curl(text))}</div></div></div>`;
 
   function postHTML(rep) {
     const T = UW.teamById(rep.opp);
@@ -417,8 +425,8 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       <div class="broadsheet">
         <figure class="photo">${UW.ART.newsPhoto(photo0[0], photo0[2])}<figcaption class="caption">${photo0[1]}</figcaption></figure>
         <div class="story">${story.map((t, i) => `<p${i === 0 ? ' class="lede"' : ''}>${esc(whole(t))}</p>`).join('')}
-          ${pq ? `<blockquote class="pull">“${esc(pq.text)}”<cite>— ${esc(pq.who)}</cite></blockquote>` : ''}
-          ${rep.column ? `<p class="column"><b>The column:</b> ${esc(rep.column)}</p>` : ''}</div>
+          ${pq ? `<blockquote class="pull">“${esc(UW.curl(pq.text))}”<cite>— ${esc(pq.who)}</cite></blockquote>` : ''}
+          ${rep.column ? `<p class="column"><b>The column:</b> ${esc(UW.curl(rep.column))}</p>` : ''}</div>
       </div></div>
       <div class="finalrow">${UW.ART.crest({ id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' }, 58)}<div><div class="final ${rep.win ? 'w' : 'l'}">${rep.win ? 'WIN' : 'LOSS'} ${rep.score.us}–${rep.score.them}</div><div class="fr-vs">vs ${esc(T.name)}${rep.series ? ` · <b>Series ${rep.series.won ? 'won' : 'lost'} ${rep.series.w}-${rep.series.l}</b>` : ''}</div></div>${UW.ART.crest(T, 58)}
         <div class="pgstats">${[['pg_ire', rep.ire, 'Ire'], ['pg_heat', '+' + rep.heat, 'Heat'], ['pg_incident', incidents, incidents === 1 ? 'Incident' : 'Incidents']].map(([a, v, l]) => `<div>${UW.ART.playArt(a, 36)}<b>${v}</b><span>${l}</span></div>`).join('')}</div></div>
@@ -440,8 +448,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       ${(rep.confirmed || []).length ? `<div class="mt small">${rep.confirmed.map(id => `<span class="chip">🔬 Confirmed: ${esc(R(id).name)} ×${S.rules[id].mult.toFixed(2)}</span>`).join(' ')}</div>` : ''}
       ${(rep.learned || []).length ? `<div class="mt small">${rep.learned.map(id => `<span class="chip">📓 Learned from the enemy: ${esc(R(id).name)}</span>`).join(' ')}</div>` : ''}
       ${(rep.achievements || []).length ? `<div class="ach-pop mt">${rep.achievements.map(achLine).join('')}</div>` : ''}
-      ${(rep.box || []).length ? `<details class="mt"><summary><b>Box score</b></summary><table class="box"><tr><th>Batter</th><th>PA</th><th>H</th><th>HR</th><th>BB</th><th>K</th><th>Ire</th></tr>
-        ${rep.box.map(b => `<tr><td>${esc(b.name)}</td><td class="num">${b.pa}</td><td class="num">${b.h}</td><td class="num">${b.hr}</td><td class="num">${b.bb}</td><td class="num">${b.k}</td><td class="num">${b.ire}</td></tr>`).join('')}</table></details>` : ''}
+      ${(rep.box || []).length ? `<details class="mt"><summary><b>Box score</b></summary>${boxHTML(rep.box)}</details>` : ''}
       ${(rep.quotes || []).length ? `<h3 class="mt">In the clubhouse</h3><div class="qcards">${rep.quotes.map(q => said(UW.FX.playerFace(UW.allPlayers(S).find(p => p.name === q.who) || { id: q.who, name: q.who, arch: q.arch }, 50, '#b8241b'), q.who, '', q.text)).join('')}
         ${rep.oppQuote ? said(UW.ART.managerBust(rep.oppQuote.who, T.color, 46), rep.oppQuote.who, `, ${T.name}`, rep.oppQuote.text, 'opp') : ''}</div>
         ${!rep.statementDone ? `<h3 class="mt">Your team statement</h3><div class="stmts">${[['back', 'stm_back', 'We stand by our guys.'], ['sorry', 'opt_sorry', 'We apologize.'], ['none', 'stm_none', 'No comment.']].map(([id, a, t]) => `<button class="ghost" data-act="statement" data-id="${id}">${UW.ART.playArt(a, 34)}<b>“${t}”</b></button>`).join('')}</div>` : ''}` : ''}
@@ -449,7 +456,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       <div class="mt flexrow">${lastReplay ? '<button class="ghost tiny" data-act="replay">▶ Watch the replay</button>' : ''}<button class="ghost tiny" data-act="savepng" data-k="front">${UW.ART.ui('download', 14)} Save front page as image</button><button class="ghost tiny" data-act="print">Print the paper</button></div>
       <div id="clips">${clipsHTML(`${S.season || 1}-${S.day}`)}</div>
       ${rep.headlines.length > 1 ? '<h3 class="mt">Also in the papers</h3>' : ''}
-      ${rep.headlines.slice(1).map(h => `<div class="paper-clip">${esc(h)}</div>`).join('')}
+      ${rep.headlines.slice(1).map(h => `<div class="paper-clip">${esc(UW.curl(h))}</div>`).join('')}
       ${ledgerHTML(rep.notes)}
       <div class="mt"><button class="big" data-act="closeModal">${S.phase === 'over' ? 'See how it ended →' : 'Back to the office →'}</button></div>`;
   }

@@ -30,7 +30,7 @@
   const TIPS = {
     'Ire': 'How angry the opposing pitcher is. Above ~26 he may throw at your hitters; grudges lower that bar.',
     'Composure': 'Below 75 he starts leaking walks, wild pitches and hanging pitches. Ire drains it.',
-    'tilt': 'How worked up the opposing team is. High tilt: more strikeouts and errors, but at 70+ they rally.',
+    'tilt': 'How worked up the opposing team is. High tilt: more strikeouts and errors, but past 75 they rally.',
     'YOUR tilt': 'How worked up YOUR team is. Opponents\' dirty tricks raise it: more strikeouts and errors for you. Ice Men dampen it.',
     'Umpire patience': 'Every complaint costs patience. At zero, someone is ejected and the zone turns against you.',
     'Rivalry': 'Grows with every bit of ire you generate against this team. High rivalry: they start games tilted and play dirtier.',
@@ -38,10 +38,12 @@
     'Owner patience': 'Missing goals and the playoffs costs patience. At zero, you are fired.'
   };
 
-  const esc = s => UW.escHtml(s);
+  const esc = s => UW.escHtml(s).replace(/ &quot;(\w+)&quot; /g, ' “$1” '); // Lou “Pinch” Pagano; the saved name keeps its plain quotes, faces are drawn from it
+  const headlineHTML = t => esc(UW.curl(t)).replace(/\d+-\d+/g, '<span class="nb">$&</span>'); // a score never splits across two lines
   const R = id => UW.RULES[id];
   const findPlayer = id => UW.allPlayers(S).find(p => p.id === id);
-  const persist = () => S && !S.exhibition && UW.save(S);
+  const persist = () => { if (S && !S.exhibition) { UW.save(S); try { localStorage.setItem('uw-last-slot', String(UW.slot)); } catch (e) { /* ignore */ } } };
+  const typedTeam = () => UW.cleanPlain((document.getElementById('teamName') || {}).value, 32) || 'Port Hollis Dirtbags';
   let view = (() => { try { return localStorage.getItem('uw-view') || 'broadcast'; } catch (e) { return 'broadcast'; } })();
   let assistantLog = [];
   let briefingLog = [];
@@ -56,7 +58,7 @@
     if (!msg) return;
     const t = document.getElementById('toast');
     const plain = String(msg).replace(/<br\s*\/?>/gi, '\n');
-    t.innerHTML = esc(plain).replace(/\n/g, '<br>');
+    t.innerHTML = esc(UW.curl(plain)).replace(/\n/g, '<br>');
     t.classList.add('show');
     clearTimeout(toast._t);
     toast._t = setTimeout(() => t.classList.remove('show'), Math.max(3200, plain.length * 55)); // long enough to read
@@ -133,6 +135,9 @@
     else if (S.phase === 'over') app.innerHTML = endHTML();
     else if (S.phase === 'offseason') app.innerHTML = offseasonHTML();
     else {
+      if (!modal && S.assistant && S.assistant.on && (S.actions > 0 || S.events.length)) { // before drawing, so the page shows what was done
+        const did = UW.assistantRun(S); if (did.length) { assistantLog = did.slice(0, 8); persist(); }
+      }
       const key = tab + '/' + (subtab[tab] || '');
       const turn = lastTabKey && lastTabKey !== key && !inVT;
       lastTabKey = key;
@@ -141,7 +146,6 @@
     }
     if (UW.ART && UW.ART.countUp) UW.ART.countUp(app);
     if (S && !G && !modal && S.events.length && S.phase !== 'offseason' && (S.phase !== 'over' || S.events.some(e => e.type === 'storyEnd'))) {
-      if (S.assistant && S.assistant.on) assistantLog = UW.assistantRun(S).concat(assistantLog).slice(0, 8);
       if (S.events.length) { modal = { type: 'briefing' }; briefingLog = []; }
     }
     if (document.body && document.body.className !== undefined) {
@@ -176,8 +180,9 @@
     const ach = UW.achievements();
     const scen = Object.entries(UW.SCENARIOS).filter(([, sc]) => !sc.ladder);
     const mode = (act, ico, name, sub, extra) => `<button class="mode" data-act="${act}" ${extra || ''}><span class="ico">${UW.ART.playArt(ico, 46)}</span><span><b>${name}</b><span>${sub}</span></span></button>`;
+    const whenOf = sv => ({ playoffs: 'playoffs', offseason: 'offseason', over: 'season over' })[sv.phase] || `game ${sv.day + 1}`;
     const crestOf = (sv, size) => UW.ART.crest({ id: 'us', name: sv.teamName.split(' ').pop(), city: sv.teamName, color: '#b8241b' }, size);
-    const coachId = UW.coachUnlocked(UW.newOpts.coach || 'ray') ? UW.newOpts.coach || 'ray' : 'ray';
+    const wantCoach = newCareerOpts.coach || UW.newOpts.coach || 'ray', coachId = UW.coachUnlocked(wantCoach) ? wantCoach : 'ray';
     const pick = (act, id, on, name, hint) => `<button class="ghost tiny ${on ? 'on' : ''}" data-act="${act}" data-id="${id}" aria-pressed="${!!on}" title="${esc(hint || '')}">${name}</button>`;
     // a challenge card: its picture, what it asks, and where you stand with it
     const quest = (id, d, kicker, name, open, foot) => { const won = !!ach['scn_' + id]; return `<div class="scn ${won ? 'done' : ''} ${open ? '' : 'shut'}">${UW.ART.playArt(id, 58)}
@@ -215,16 +220,16 @@
             <dt>Coach</dt><dd><div class="coaches">${Object.entries(UW.COACHES).map(([id, c]) => { const ok = UW.coachUnlocked(id), a = UW.ACHIEVEMENTS[c.unlock], nm = c.name.split(',')[0]; return `<button class="coachpick ${coachId === id ? 'on' : ''}" data-act="coach" data-id="${id}" aria-pressed="${coachId === id}" aria-label="${esc(nm)}${ok ? '' : `, locked. ${esc(a.desc)}`}" title="${esc(ok ? c.perk : `${c.perk} To unlock: ${a.desc}`)}" ${ok ? '' : 'disabled'}>${UW.ART.playArt(id, 50)}<span>${esc(nm.replace(/^Coach |^Dr\. | ".*"/g, ''))}</span></button>`; }).join('')}</div>
               <div class="small say"><b>${esc(UW.COACHES[coachId].name)}.</b> ${esc(UW.COACHES[coachId].perk)}</div></dd>
             <dt>Extras</dt><dd class="nbtoggles">
-              <label><input type="checkbox" data-act="opt" data-id="randomLeague" ${newCareerOpts.randomLeague ? 'checked' : ''}><span><b>Randomized league</b> New names, colors and strengths.</span></label>
+              <label><input type="checkbox" data-act="opt" data-id="randomLeague" ${newCareerOpts.randomLeague ? 'checked' : ''}><span><b>Randomized league</b> New pitchers, tactics and manager styles.</span></label>
               <label><input type="checkbox" data-act="opt" data-id="ironman" ${newCareerOpts.ironman ? 'checked' : ''}><span><b>Ironman</b> Leave mid-game and your coach finishes it for you.</span></label></dd></dl>
           <div class="slots">${saves.map(({ n, S: sv }) => `<div class="slot ${sv ? 'used' : ''}"><div class="small muted">SLOT ${n}</div>
-            ${sv ? `${crestOf(sv, 34)}<b>${esc(sv.teamName)}</b><div class="small muted">Season ${sv.season || 1} · game ${sv.day + 1} · ${sv.standings.us.w}-${sv.standings.us.l}${sv.career && sv.career.titles ? ` · ${sv.career.titles}🏆` : ''}${sv.story ? ' · story' : sv.scenario ? ' · challenge' : sv.daily ? ' · daily' : ''}</div>
+            ${sv ? `${crestOf(sv, 34)}<b>${esc(sv.teamName)}</b><div class="small muted">Season ${sv.season || 1} · ${whenOf(sv)} · ${sv.standings.us.w}-${sv.standings.us.l}${sv.career && sv.career.titles ? ` · ${sv.career.titles}🏆` : ''}${sv.story ? ' · story' : sv.scenario ? ' · challenge' : sv.daily ? ' · daily' : ''}</div>
               <div class="flexrow mt"><button class="tiny" data-act="continue" data-n="${n}">Continue</button><button class="tiny ghost" data-act="delslot" data-n="${n}" aria-label="Delete slot ${n}">✕</button></div>`
               : `<div class="small muted">Empty</div><button class="tiny mt" data-act="new" data-n="${n}">Start here →</button>`}</div>`).join('')}</div>
         </div>
         <div>
-          ${(() => { const sv = saves.find(x => x.S); return sv ? `<div class="card resume clip"><div class="small muted">PICK UP WHERE YOU LEFT OFF</div>
-            <div class="flexrow" style="flex-wrap:nowrap">${crestOf(sv.S, 40)}<div><b>${esc(sv.S.teamName)}</b><div class="small muted">Season ${sv.S.season || 1} · game ${sv.S.day + 1} · ${sv.S.standings.us.w}-${sv.S.standings.us.l}</div></div>
+          ${(() => { const sv = saves.find(x => x.S && x.n === +localStorageGet('uw-last-slot')) || saves.find(x => x.S); return sv ? `<div class="card resume clip"><div class="small muted">PICK UP WHERE YOU LEFT OFF</div>
+            <div class="flexrow" style="flex-wrap:nowrap">${crestOf(sv.S, 40)}<div><b>${esc(sv.S.teamName)}</b><div class="small muted">Season ${sv.S.season || 1} · ${whenOf(sv.S)} · ${sv.S.standings.us.w}-${sv.S.standings.us.l}</div></div>
             <button class="right" data-act="continue" data-n="${sv.n}">Continue →</button></div></div>` : ''; })()}
           <div class="modes">
             ${mode('story', 'story', 'Story', `The Unwritten Act${ach.scn_story ? ' ✓' : ''}`)}
@@ -300,7 +305,7 @@
           ${(S.heatHist || []).length > 1 ? UW.ART.spark(S.heatHist.slice(-14), 70, 16, '#a3520c') : `<div class="heatbar"><i style="width:${Math.min(100, S.heat)}%"></i></div>`}</div>
       </div>
     </div>
-    <div class="subline small muted">Coach: ${UW.COACHES[S.coach || 'ray'].name} · Villainy ${Math.round(S.villainy)} · Clubhouse mood ${Math.round(S.morale)} · Payroll ${U.money(UW.payroll(S))} · ${S.actions}/2 office actions left</div>`;
+    <div class="subline small muted">Coach: ${UW.COACHES[S.coach || 'ray'].name.replace(/^Coach /, '')} · Villainy ${Math.round(S.villainy)} · Clubhouse mood ${Math.round(S.morale)} · Payroll ${U.money(UW.payroll(S))} · ${S.actions}/2 office actions left</div>`;
   }
   const stat = (v, k) => `<div class="stat"><div class="v ${bumped(k, v)}" ${fromOf(k, v)}>${v}</div><div class="k">${k}</div></div>`;
   // header numbers tick from where they were to where they are now
@@ -423,7 +428,7 @@
               <span>Traditionalism ×${T.tradition}</span>
             </div>
             ${meter('Rivalry', O.rivalry, 'tilt', O.rivalry >= 40 ? 'They hate you' : '')}
-            ${UW.MANAGERS[oppId] ? `<div class="small mgr-line">${UW.ART.managerBust(UW.MANAGERS[oppId].name, T.color, 40)}<div><b>Manager:</b> ${UW.MANAGERS[oppId].name} <span class="chip">${UW.MANAGERS[oppId].label}</span> ${UW.MANAGERS[oppId].note}</div></div>` : ''}
+            ${UW.mgrOf(S, oppId) ? `<div class="small mgr-line">${UW.ART.managerBust(UW.mgrOf(S, oppId).name, T.color, 40)}<div><b>Manager:</b> ${UW.mgrOf(S, oppId).name} <span class="chip">${UW.mgrOf(S, oppId).label}</span> ${UW.mgrOf(S, oppId).note}</div></div>` : ''}
           </div>
           <div class="tn-go">
             <div class="small"><b>Tonight's tactics:</b> ${active.length ? active.map(id => `<span class="chip">${esc(R(id).name)}</span>`).join('') : '<span class="muted">None. You\'re just... playing baseball?</span>'}
@@ -464,14 +469,20 @@
               })()}
             </div>
           </div>
-          ${race && S.day >= Math.floor(UW.totalGames(S) * 0.5) ? `<div class="card mt race ${race.final ? 'final' : ''}"><h3>${race.final ? '🏁 Final week' : 'The playoff race'}</h3><div><b>#${race.rank}</b> · ${race.line}</div></div>` : ''}
+          ${race && S.day >= Math.floor(UW.totalGames(S) * 0.5) ? `<div class="card mt race ${race.final ? 'final' : ''}"><h3>${race.final ? '🏁 Final week' : 'The playoff race'}</h3>${raceBars()}<div class="race-line"><b>#${race.rank}</b> · ${race.line}</div></div>` : ''}
           ${UW.featureOn(S, 'career') && S.goals ? goalsHTML() : ''}
-          <div class="card mt">
+          <div class="card mt clipcard">
             <h3>Press clippings</h3>
-            <ul class="clips">${S.headlines.slice(0, 6).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ul>
+            <ul class="clips scraps">${S.headlines.slice(0, S.headlines.length > 6 ? 7 : S.headlines.length - (S.headlines.length > 1 && S.headlines.length % 2 ? 0 : S.headlines.length > 1 ? 1 : 0)).map((h, i) => `<li class="${i ? '' : 'lead'}"><span class="pv-shot" aria-hidden="true">${UW.ART.photoCrop(UW.ART.photoKind(h.text, S.teamName), i)}</span><span><span class="d">Game ${h.day + 1}</span>${headlineHTML(h.text)}</span></li>`).join('')}</ul>
           </div>
         </div>
       </div>`;
+  }
+
+  // Everyone's wins, best record first, with the playoff line where it falls (v27)
+  function raceBars() {
+    const rows = UW.standingsSorted(S), spots = Math.min(4, rows.length), top = Math.max(1, ...rows.map(r => r.w));
+    return `<div class="racebars" role="img" aria-label="${esc(rows.map((r, i) => `${i + 1}. ${r.name} ${r.w}-${r.l}`).join(', '))}">${rows.map((r, i) => `${i === spots ? '<span class="race-cut"><span>Playoff line</span></span>' : ''}<div class="rcol ${r.id === 'us' ? 'us' : ''}"><b>${r.w}–${r.l}</b><i style="height:${Math.round(8 + 56 * r.w / top)}px"></i>${UW.ART.crest(r.id === 'us' ? { id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' } : UW.teamById(r.id), 30)}</div>`).join('')}</div>`;
   }
 
   // The four playoff teams, drawn as a bracket. The other semifinal stays sealed until you have won yours.
@@ -527,7 +538,7 @@
     const P = S.career.patience, thin = P <= 25;
     return `<div class="card mt goals"><h3>The owner's goals</h3><div class="goalgrid"><div class="goal-owner">${UW.ART.portrait('owner', thin ? 'angry' : P >= 60 ? 'smug' : 'neutral', undefined, 72)}${meter('Owner patience', P, 'comp', thin ? 'running out' : '')}</div>
       <ul>${S.goals.map(id => { const G0 = UW.OWNER_GOALS[id], ok = !!G0.check(S), [v, note] = far[id] ? far[id]() : [0, '']; return `<li class="${ok ? 'ok' : ''}"><span class="tick" aria-hidden="true">${ok ? '✓' : ''}</span><div><b>${G0.name}</b><span class="sr-only">${ok ? ' (on track)' : ' (not yet)'}</span><div class="far"><i style="width:${(ok ? 100 : U.clamp(v, 0, .97) * 100).toFixed(0)}%"></i></div><span class="small muted">${ok && id === 'sweep' ? 'Done' : note}</span></div></li>`; }).join('')}</ul></div>
-      <div class="small muted">Judged at the end of the season. Each one you meet earns 7 patience, and each one you miss costs 5.</div></div>`;
+      <div class="small muted">Judged at the end of the season. Each one you meet earns 7 patience, and each one you miss costs ${({ nightmare: '6.5', rookie: '3.5' })[S.difficulty] || '5'}.</div></div>`;
   }
 
   function projKey() { return S.day + '|' + JSON.stringify(UW.allPlayers(S).map(p => p.rules)) + JSON.stringify(S.plan) + UW.nextStarter(S).known.join(); }
@@ -570,7 +581,7 @@
     const notable = UW.notableTags(sp);
     const unknown = notable.filter(t => !sp.known.includes(t)).length;
     const rows = sp.known.map(t => [t, sp.triggers[t]]).sort((a, b) => b[1] - a[1]);
-    return `${mug}<div class="nm">${esc(sp.name)} <span class="nick">"${esc(sp.nick)}"</span> ${nem}</div>
+    return `${mug}<div class="nm">${esc(sp.name)} <span class="nick">“${esc(sp.nick)}”</span> ${nem}</div>
       <div class="small">Temperament: <b>${UW.TEMPERS[sp.temper].label}</b> · Composure <b>${sp.comp}</b> · Stuff ${sp.stuff} · Control ${sp.control}</div>
       <div class="mt">${rows.map(([t, m]) => `<div class="trig ${m >= 1.4 ? 'hot' : m <= 0.6 ? 'cold' : ''}">
         <span>${UW.TAGS[t]}</span><span class="bar"><i style="width:${Math.min(100, m / 2.3 * 100)}%"></i></span>
@@ -656,7 +667,7 @@
           ${Object.keys(S.copied).length ? `<div class="small mt out">Copycats active: ${Object.keys(S.copied).map(id => esc(R(id).name)).join(', ')} — opponents use these on your pitchers. Ice Men are immune; Hotheads suffer 50% more.</div>` : ''}
         </div>
         ${projHTML()}
-        <div class="mt"><button class="ghost" data-act="project">Run the numbers on this plan</button></div>
+        <div class="mt"><button class="ghost" data-act="project">Run the numbers on this plan${UW.projectCost(S) ? ' (1 RP)' : ''}</button></div>
       </div>
       <div class="planside">
         ${lineupCardHTML()}
@@ -794,7 +805,7 @@
   // Umpire, clubhouse, career, offseason, achievements
   // =========================================================================
   function umpHTML() {
-    const u = UW.UMPIRES.find(x => x.name === S.nextUmp);
+    const u = UW.umpByName(S.nextUmp);
     if (!u) return '';
     const mem = (S.umps || {})[u.name] || { grudge: 0, games: 0 };
     return `<div class="small mt ump-line">${UW.ART.umpFace(u.name, 40)}<div><b>Tonight's umpire:</b> ${esc(u.name)} — ${esc(u.note)}
@@ -816,13 +827,14 @@
     homer: ['Gone. Now what?', { admire: 'lab_humiliation', subtle: 'lab_pace', head: 'hitrun' }],
     rally: ['They\'re in Rally Mode', { ride: 'opt_stay', cool: 'cool', pour: 'opt_gas' }],
     rain: ['Rain delay', { stall: 'opt_tarp', play: 'opt_bat' }],
+    showdown: ['Showdown', { take: 'opt_stay', protect: 'opt_bat', sit: 'fuse' }],
     error: ['They booted it', { rub: 'assault', classy: 'opt_tip' }]
   };
   function decisionHTML(q) {
     const [title, icons] = CALLS[q.kind] || ['Your call', {}];
-    const text = q.text.replace(/^[^<\w]*(<b>(PRESSURE POINT|TROUBLE ON THE MOUND):<\/b>)?\s*/, ''); // the heading already says it
-    return `<div class="decision"><div class="dec-top">${CALLS[q.kind] ? UW.ART.ruleArt('call_' + q.kind, 'call') : ''}<div class="dec-head"><div class="muted small">THE GM'S CALL</div><h3>${title}</h3></div><div class="q">${text}</div></div>
-        <div class="opts">${q.options.map((o, i) => `<button data-act="decide" data-id="${o.id}" class="${o.id === q.def ? 'def' : ''}">${UW.ART.playArt(icons[o.id] || 'opt_stay', 40)}<b class="ol"><kbd>${i + 1}</kbd> ${o.label}</b><span>${o.desc}</span>${o.odds ? `<em class="odds">${o.odds}</em>` : ''}</button>`).join('')}</div>
+    const text = q.text.replace(/^[^<\w]*(<b>(PRESSURE POINT|TROUBLE ON THE MOUND|SHOWDOWN):<\/b>)?\s*/, ''); // the heading already says it
+    return `<div class="decision"><div class="dec-top">${CALLS[q.kind] ? UW.ART.ruleArt('call_' + q.kind, 'call') : ''}<div class="dec-head"><div class="muted small">THE GM'S CALL</div><h3>${UW.print(title)}</h3></div><div class="q">${UW.print(text)}</div></div>
+        <div class="opts">${q.options.map((o, i) => `<button data-act="decide" data-id="${o.id}" class="${o.id === q.def ? 'def' : ''}">${UW.ART.playArt(icons[o.id] || 'opt_stay', 40)}<b class="ol"><kbd>${i + 1}</kbd> ${UW.print(o.label)}</b><span>${UW.print(o.desc)}</span>${o.odds ? `<em class="odds">${o.odds}</em>` : ''}</button>`).join('')}</div>
       </div>`;
   }
 
@@ -890,10 +902,33 @@
       <div class="mt flexrow"><button data-act="saveeditor">Save</button><button class="ghost" data-act="closeModal">Cancel</button></div>`;
   }
 
+  // One line of the play log (v27): a scorer's mark in the gutter for each batter, and a bar with the running score for each half-inning
+  function logRow(e, g) {
+    const d = document.createElement('div'), them = e.top === g.home, mark = UW.ART.scoreMark(e); // visitors bat in the top
+    d.className = [e.t].concat(mark ? mark[1].split(' ').filter(x => x !== 'them').map(x => 'mk-' + x) : [], them ? 'by-them' : []).join(' ');
+    if (mark && d.setAttribute) d.setAttribute('data-m', mark[0]);
+    const half = e.t === 'inning' && /^(Top|Bottom) (\S+) — (.+) batting$/.exec(e.text), last = e.t === 'inning' && /^FINAL/.test(e.text);
+    if (half || last) { // how the half that just ended went
+      const b = g._bar, r = b && (g.line[b.side][b.inn - 1] || 0);
+      if (r && b.el.insertAdjacentHTML) b.el.insertAdjacentHTML('beforeend', `<span class="ib-runs">${r} run${r === 1 ? '' : 's'}</span>`);
+      g._bar = null;
+    }
+    if (half) {
+      const sum = (side, n) => (g.line[side] || []).slice(0, n).reduce((a, x) => a + (x || 0), 0), away = g.home ? 'them' : 'us', home = g.home ? 'us' : 'them';
+      const code = side => esc(UW.ART.code(side === 'us' ? S.teamName : `${g.T.city} ${g.T.name}`));
+      d.innerHTML = `${UW.ART.crest(them ? g.T : { id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' }, 22)}<b>${half[1]} ${half[2]}</b><small>${esc(half[3])} batting</small><span class="ib-score">${code(away)} ${sum(away, e.top ? e.inn - 1 : e.inn)} · ${code(home)} ${sum(home, e.inn - 1)}</span>`;
+      g._bar = { el: d, side: them ? 'them' : 'us', inn: e.inn };
+    } else {
+      if (e.t === 'inning') d.className += last ? ' last' : ' first';
+      d.innerHTML = UW.print(e.text).replace(/^(Umpire|Scouting note|Starting|Opposing manager|Weather):/, '<span class="lbl">$1</span>'); // engine text is generated from our own data
+    }
+    return d;
+  }
+
   const HANDLES = ['@DugoutDiaries', '@BleacherCreature', '@StatsNerd88', '@OldSchoolOscar', '@DirtbagFaithful', '@UmpWatch', '@TradPurist', '@HotDogHank'];
   function feedFor(e) {
     const el = document.getElementById('feed');
-    if (!el || !G) return;
+    if (!el || !G || UW.isOff(S, 'feed')) return;
     const t = e.text.replace(/<[^>]+>/g, '');
     let post = null;
     if (e.t === 'hr') post = ['this is the most disrespectful home run I have ever seen and I love it', 'GONE. the pitcher is staring at the dugout. he knows.'];
@@ -906,16 +941,17 @@
     const fc = document.getElementById('feedcard'); if (fc) fc.hidden = false; // the card appears with its first reaction
     const d = document.createElement('div');
     d.className = 'post';
-    d.innerHTML = `<b>${UW.util.pick(HANDLES)}</b> ${esc(UW.util.pick(post))}`;
+    const who = UW.util.pick(HANDLES);
+    d.innerHTML = `${UW.ART.fan(who)}<div><b>${who}</b><small>${e.top ? 'top' : 'bottom'} of the ${UW.util.ordinal(e.inn)}</small><p>${esc(UW.util.pick(post))}</p></div>`;
     el.insertBefore(d, el.firstChild);
     while (el.childNodes && el.childNodes.length > 6) el.removeChild(el.lastChild);
   }
 
   const TUTORIAL = [
-    'Welcome to your first game. The <b>scoreboard</b> is up top. Your job is not to win at baseball — it\'s to make their pitcher <b>lose his mind</b>.',
+    'Welcome to your first game. This is the <b>scoreboard</b>. Your job is not to win at baseball — it\'s to make their pitcher <b>lose his mind</b>.',
     'This is their <b>pitcher\'s face</b>. Watch the <b>Ire</b> meter rise as your rules fire, and his <b>Composure</b> fall. Below 75 composure, he starts walking people and hanging pitches.',
     'Every run you get because he was rattled is a <b>malice run</b>. That\'s your score. It pops up gold when it happens.',
-    'On the left: <b>Your call</b> (once per game, at the top of your half-inning), <b>Coach\'s signals</b>, and <b>Manage</b>. When the game pauses with a decision, the numbers are the odds. Ready? Play ball.'
+    'These are your levers. <b>Your call</b>: three plays, each usable once a game, at the top of your half-inning. Then <b>Coach\'s signals</b> and <b>Manage</b>. When the game pauses with a decision, the numbers are the odds. Ready? Play ball.'
   ];
   function showCoach() {
     const el = document.getElementById('coach');
@@ -926,7 +962,7 @@
     // spotlight the thing this step is about, and dim the rest
     const target = document.querySelector && document.querySelector(['#sb', '#dos', view === 'broadcast' ? '.bcastcard' : '#fieldsvg', '#sig'][tutStep]);
     if (target && target.classList) { target.classList.add('spot'); el.classList.add('spotting'); if (target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: UW.FX.reducedMotion ? 'auto' : 'smooth' }); }
-    el.innerHTML = `<div class="coach-bubble" role="dialog" aria-label="Coach">${UW.ART.character('coach', 'smug', 72)}<div><b>Coach:</b> ${TUTORIAL[tutStep]}<div class="mt"><button class="tiny" data-act="coachnext">${tutStep === TUTORIAL.length - 1 ? 'Play ball →' : 'Next →'}</button> <button class="tiny ghost" data-act="coachskip">Skip tutorial</button></div></div></div>`;
+    el.innerHTML = `<div class="coach-bubble" role="dialog" aria-label="Coach">${UW.ART.character('coach', 'smug', 72)}<div><div class="cb-top">Coach<span class="cb-dots" role="img" aria-label="Step ${tutStep + 1} of ${TUTORIAL.length}">${TUTORIAL.map((_, i) => `<i class="${i <= tutStep ? 'on' : ''}"></i>`).join('')}</span></div><p>${TUTORIAL[tutStep]}</p><div class="mt cb-btns"><button class="tiny" data-act="coachnext">${tutStep === TUTORIAL.length - 1 ? 'Play ball →' : 'Next →'}</button> <button class="tiny ghost" data-act="coachskip">Skip tutorial</button></div></div></div>`;
   }
 
   // =========================================================================
@@ -935,7 +971,7 @@
   function renderGameShell() {
     G._lastIre = G.oppP.ire; G._lastStep = -1; G._lastLi = G.li;
     app.innerHTML = `<div class="hdr"><div class="team">${esc(S.teamName)} ${G.home ? 'vs' : 'at'} ${esc(G.T.city)} ${esc(G.T.name)}
-        <small>${S.phase === 'playoffs' ? UW.roundName(S) : `Game ${S.day + 1} · Series game ${UW.seriesInfo(S).game} of 3`} · Umpire ${esc(G.ump.name)}</small></div></div>
+        <small>${G.isReplay ? 'Replay · ' : ''}${G.S.phase === 'playoffs' ? UW.roundName(G.S) : `Game ${G.S.day + 1} · Series game ${UW.seriesInfo(G.S).game} of 3`} · Umpire ${esc(G.ump.name)}</small></div></div>
       <div class="game mt">
         <div class="scoreboard" id="sb"></div>
         <div class="sr-only" id="bcast-say" aria-live="polite"></div>
@@ -985,10 +1021,11 @@
     };
     G._prevCells = G._prevCells || {};
     const cellHTML = (side, i) => { const v = cell(side, i), k = side + i, ch = v !== '' && G._prevCells[k] !== undefined && G._prevCells[k] !== v; G._prevCells[k] = v; return v === '' ? '' : `<span class="cellv ${ch ? 'flip' : ''}">${v}</span>`; };
-    const row = side => `<tr><td class="tm">${nm(side)}</td>${Array.from({ length: innings }, (_, i) => `<td>${cellHTML(side, i)}</td>`).join('')}
+    const gone = i => (i < innings - 9 ? ' early' : ''); // a small board has room for nine: extra innings push the first ones off
+    const row = side => `<tr><td class="tm">${nm(side)}</td>${Array.from({ length: innings }, (_, i) => `<td class="in${gone(i)}">${cellHTML(side, i)}</td>`).join('')}
       <td class="r">${g.score[side]}</td><td>${g.hits[side]}</td><td>${g.errs[side]}</td></tr>`;
     const B = g.bases;
-    document.getElementById('sb').innerHTML = `<table><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>R</th><th>H</th><th>E</th></tr>
+    document.getElementById('sb').innerHTML = `<table><tr><th></th>${Array.from({ length: innings }, (_, i) => `<th class="in${gone(i)}">${i + 1}</th>`).join('')}<th>R</th><th>H</th><th>E</th></tr>
       ${row(away)}${row(home)}</table>
       <div class="sit">
         <div class="diamond"><i class="b2 ${B[1] ? 'on' : ''}"></i><i class="b3 ${B[2] ? 'on' : ''}"></i><i class="b1 ${B[0] ? 'on' : ''}"></i></div>
@@ -1002,16 +1039,16 @@
     const sp = g.oppStarter;
     const knownHot = P.starter && sp.scouted ? sp.known.filter(t => sp.triggers[t] >= 1.4).map(t => UW.TAGS[t].split(' (')[0]) : [];
     document.getElementById('dos').innerHTML = `<div class="dos-head">${UW.ART.moodFace(P, P.ire, P.comp, 70, g.T.color)}<div><div class="muted small">OPPOSING PITCHER${P.starter ? '' : ' (RELIEF)'}${P.starter && sp.nemesis ? ' · <span class="pen">NEMESIS</span>' : ''}</div>
-      <div class="nm">${esc(P.name)}${P.nick && !P.name.includes(P.nick) ? ` <span class="nick">"${esc(P.nick)}"</span>` : ''}</div>
+      <div class="nm">${esc(P.name)}${P.nick && !P.name.includes(P.nick) ? ` <span class="nick">“${esc(P.nick)}”</span>` : ''}</div>
       <div class="mood">${moodOf(P.ire)}</div></div></div>
       ${view !== 'broadcast' ? `<div class="gauge-wrap">${UW.ART.gauge(P.ire, P.comp, 150)}</div>` : ''}
-      ${meter('Ire', P.ire, 'ire', P.ire >= 55 ? 'may retaliate' : '')}
+      ${meter('Ire', P.ire, 'ire', P.ire >= 26 ? 'may retaliate' : '')}
       ${meter('Composure', P.comp, 'comp', P.comp < 25 ? 'cracking' : P.comp < 75 ? 'leaking runs' : '')}
       <div class="small muted">Batters faced ${P.bf}/${P.stamina}${P.starter ? (knownHot.length ? ' · Triggers: ' + knownHot.join(', ') : sp.scouted ? ' · No known triggers' : ' · Unscouted') : ''}</div>`;
 
     const umpPct = g.ump.hostile ? 0 : g.ump.pat / g.ump.max * 100;
     document.getElementById('fld').innerHTML = `<div class="flexrow" style="flex-wrap:nowrap;margin-bottom:4px">${UW.ART.umpFace(g.ump.name, 46, g.ump.hostile ? 5 : umpPct)}<div class="small"><b>${esc(g.ump.name)}</b><br><span class="muted">${g.ump.hostile ? 'Hostile.' : umpPct < 40 ? 'Losing patience.' : 'Tolerating you.'}</span></div></div>
-      ${meter(g.T.name + ' tilt', g.tilt, 'tilt', g.tilt >= 70 ? 'RALLY MODE' : g.tilt >= 50 ? 'pressing' : '')}
+      ${meter(g.T.name + ' tilt', g.tilt, 'tilt', g.rally ? 'RALLY MODE' : g.tilt >= 50 ? 'pressing' : '')}
       ${meter('Umpire patience', g.ump.hostile ? 0 : g.ump.pat / g.ump.max * 100, 'ump', g.ump.hostile ? 'HOSTILE' : g.ump.grudge >= 50 ? 'holds a grudge' : '')}
       ${meter('YOUR tilt', g.ourTilt, 'ours', g.ourTilt >= 60 ? 'losing it' : g.ourTilt >= 30 ? 'rattled' : '')}
       <div class="flexrow small">
@@ -1030,7 +1067,7 @@
     const callOpen = Object.keys(UW.PLAYS).some(id => UW.Game.canCall(g, id)), callsLeft = Object.keys(UW.PLAYS).filter(id => !(g.playsUsed || {})[id]).length;
     document.getElementById('sig').innerHTML = `<h3>Your call <span class="muted small">top of your half-inning, once each</span></h3>
       <div class="small ${callOpen ? 'pen' : 'muted'}" style="margin:-2px 0 6px">${g.done ? 'Game over.' : callOpen ? 'Open now: pick one before the first pitch.' : callsLeft ? `Opens at the top of your next half-inning (${callsLeft} left).` : 'All used this game.'}</div>
-      <div class="calls">${Object.entries(UW.PLAYS).map(([id, p]) => { const used = (g.playsUsed || {})[id]; return `<button class="${g.halfPlay === id ? 'on' : ''} ${used ? 'used' : ''}" data-act="call" data-id="${id}" title="${esc(p.desc)}" ${UW.Game.canCall(g, id) ? '' : 'disabled'}>${UW.ART.playArt(id, 38)}<b>${p.name}</b>${used ? `<small>${g.halfPlay === id ? 'On now' : 'Used'}</small>` : ''}</button>`; }).join('')}</div>
+      <div class="calls">${Object.entries(UW.PLAYS).map(([id, p]) => { const used = (g.playsUsed || {})[id]; return `<button class="${g.halfPlay === id ? 'on' : ''} ${used ? 'used' : ''}" data-act="call" data-id="${id}" title="${esc(p.desc)}" ${UW.Game.canCall(g, id) && !g.isReplay ? '' : 'disabled'}>${UW.ART.playArt(id, 38)}<b>${p.name}</b>${used ? `<small>${g.halfPlay === id ? 'On now' : 'Used'}</small>` : ''}</button>`; }).join('')}</div>
       <h3 class="mt">Coach's signals <span class="muted small">${g.signals} left</span></h3>
       <div class="signals">${Object.entries(UW.SIGNALS).map(([id, s]) => `<button data-act="signal" data-id="${id}" ${g.signals <= 0 || g.done || g.isReplay ? 'disabled' : ''}>${UW.ART.playArt(id, 36)}<b>${s.name}</b><span>${s.desc}</span></button>`).join('')}</div>
       <h3 class="mt">Manage</h3>
@@ -1090,11 +1127,8 @@
     const atBottom = G._stick !== false;
     for (; G._shown < g.log.length; G._shown++) {
       const e = g.log[G._shown];
-      const d = document.createElement('div');
-      d.className = e.t;
-      d.innerHTML = e.text;  // engine text is generated from our own data
+      logEl.appendChild(logRow(e, g));
       feedFor(e);
-      logEl.appendChild(d);
       if (G._fxReady) UW.FX.onLog(e, document.getElementById('fieldsvg'));
     }
     G._fxReady = true;
@@ -1141,19 +1175,19 @@
         if (fresh.some(e => e.t === 'combo')) UW.BCAST.event('banner', { text: 'NOTEBOOK DISCOVERY', color: '#c9a51c' });
         if (!G._tapeShown) {
           G._tapeShown = true;
-          const first = S.phase === 'playoffs' ? S.playoff.w + S.playoff.l === 0 : UW.seriesInfo(S).game === 1;
+          const first = !g.isReplay && (S.phase === 'playoffs' ? S.playoff.w + S.playoff.l === 0 : UW.seriesInfo(S).game === 1);
           if (first && !g.isReplay) {
             const them = S.standings[g.T.id] || { w: 0, l: 0 }, us = S.standings.us;
             G._tapeUntil = Date.now() + 4600;
             UW.FX.play('sting');
             UW.BCAST.event('tape', { title: S.phase === 'playoffs' ? `${UW.roundName(S).toUpperCase()} · GAME 1` : 'SERIES OPENER · TALE OF THE TAPE',
               nameA: S.teamName, recA: `${us.w}-${us.l}`, colorA: '#8f1d16', gmA: UW.ART.manager(UW.ART.managerLevel(S), 60), gmNameA: 'Your GM',
-              gmB: UW.MANAGERS[g.T.id] ? UW.ART.managerBust(UW.MANAGERS[g.T.id].name, g.T.color, 60) : '', gmNameB: UW.MANAGERS[g.T.id] ? UW.MANAGERS[g.T.id].name : '', crestA: UW.ART.crest({ id: 'us', name: S.teamName.split(' ').pop(), city: S.teamName, color: '#b8241b' }, 96),
+              gmB: g.mgr ? UW.ART.managerBust(g.mgr.name, g.T.color, 60) : '', gmNameB: g.mgr ? UW.curl(g.mgr.name) : '', crestA: UW.ART.crest({ id: 'us', name: S.teamName.split(' ').pop(), city: S.teamName, color: '#b8241b' }, 96),
               nameB: `${g.T.city} ${g.T.name}`, recB: `${them.w}-${them.l}`, colorB: UW.BCAST.clash(g.T.color || '#25508f', '#b8241b') ? '#2c3445' : (g.T.color || '#25508f'), crestB: UW.ART.crest(g.T, 96), rivalry: (S.opps[g.T.id] || {}).rivalry || 0 });
           }
         }
         const ace = g.oppStarter;
-        if (ace.ace && g.oppP.starter && !G._aceShown && !(G._tapeUntil && Date.now() < G._tapeUntil)) { G._aceShown = true; UW.BCAST.event('card', { title: `${ace.name}`, sub: `"${ace.nick}" — ace`, body: ace.bio }); }
+        if (ace.ace && g.oppP.starter && !G._aceShown && !(G._tapeUntil && Date.now() < G._tapeUntil)) { G._aceShown = true; UW.BCAST.event('card', { title: `${ace.name}`, sub: `“${ace.nick}” — ace`, body: ace.bio }); }
       }
     }
     if (view === 'broadcast' && g.done && !G._endFx) { G._endFx = true; if (g.win && g.home && !g.top) { UW.BCAST.event('walkoff'); UW.FX.play('organ'); buzz([30, 30, 30, 30, 80]); } }
@@ -1216,9 +1250,10 @@
     const tick = () => {
       timer = null;
       if (!G) return;
-      if (paused || G.pending) { timer = setTimeout(tick, 150); return; }
+      if (paused || (G.pending && !G.isReplay)) { timer = setTimeout(tick, 150); return; }
       const before = G.log.length;
-      UW.Game.step(G);
+      UW.Game.step(G); // in a replay this also gives the recorded answer to a waiting decision
+      if (G.isReplay && G.pending && !(G.replay || []).some(r => r.type === 'decide')) UW.Game.decide(G, G.pending.def);
       updateGame();
       if (G.done && !G.pending) return;
       timer = setTimeout(tick, nextDelay(before));
@@ -1246,6 +1281,7 @@
     G = null;
     proj = null;
     persist();
+    if (lastReplay) lastReplay.rep = rep; // ending a replay comes back to this page
     modal = { type: 'post', rep };
     tab = 'office';
     render();
@@ -1287,7 +1323,7 @@
     if (modal.type === 'settings') body = settingsHTML();
     if (modal.type === 'styleguide') body = styleGuideHTML();
     if (modal.type === 'pcard') body = playerCardHTML(modal.id);
-    if (modal.type === 'papers') body = `<div class="masthead">THE DAILY BOX SCORE <span>ALL THE NEWS ABOUT YOU</span></div>${(S.headlines || []).slice(0, 12).map((h, i) => i === 0 ? `<div class="frontpage"><div class="photo">${UW.ART.newsPhoto(UW.ART.photoKind(h.text, S.teamName))}</div><div><div class="big-head">${esc(h.text)}</div></div></div>` : `<div class="paper-clip"><span class="small muted">G${h.day + 1}</span> ${esc(h.text)}</div>`).join('') || '<p class="pen">Nothing about you yet. Enjoy it.</p>'}<div class="mt"><button data-act="closeModal">Fold the paper</button></div>`;
+    if (modal.type === 'papers') body = `<div class="masthead">THE DAILY BOX SCORE <span>ALL THE NEWS ABOUT YOU</span></div>${(S.headlines || []).slice(0, 12).map((h, i) => i === 0 ? `<div class="frontpage"><div class="photo">${UW.ART.newsPhoto(UW.ART.photoKind(h.text, S.teamName))}</div><div><div class="big-head">${headlineHTML(h.text)}</div></div></div>` : `<div class="paper-clip"><span class="small muted">G${h.day + 1}</span> ${headlineHTML(h.text)}</div>`).join('') || '<p class="pen">Nothing about you yet. Enjoy it.</p>'}<div class="mt"><button data-act="closeModal">Fold the paper</button></div>`;
     if (modal.type === 'fax') body = `<h2>📠 League notices</h2>${!S.investigation && !UW.modsOf(S).length ? `<div class="faxidle">${UW.ART.fax(200)}<p class="pen">The fax machine is quiet. Suspiciously quiet.</p></div>`
       : `<div class="faxwin">${UW.ART.fax(220).replace('NO NEWS', 'NOTICE')}<div class="faxroll">${S.investigation ? `<div class="faxsheet case">${UW.ART.exhibit('hearing', {})}<div><b>Under investigation</b><br>The league is looking into ${esc(R(S.investigation.rule).name)}.</div></div>` : ''}${UW.modsOf(S).map(m => { const n = m.until - S.day; return `<div class="faxsheet"><div>${esc(m.text)}<div class="small">${m.permanent ? 'Permanent' : `${n} game${n === 1 ? '' : 's'} left`}</div></div></div>`; }).join('')}</div></div>`}<div class="small muted mt">Rules written because of you: ${S.written.length}</div><div class="mt"><button data-act="closeModal">Close</button></div>`;
     if (modal.type === 'exhibition') body = exhibitionHTML();
@@ -1296,7 +1332,7 @@
     if (modal.type === 'achievements') body = achievementsHTML();
     if (modal.type === 'previously' && S) { const st = S.standings.us; body = `<div class="previously">${UW.ART.crest({ id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' }, 72)}<div class="pv-kicker">Previously, on</div><div class="pv-team">${esc(S.teamName)}</div>
       <div class="pv-line">Season ${S.season || 1} · <b>${st.w}-${st.l}</b> · ${S.malice.toFixed(1)} malice runs · heat ${Math.round(S.heat)} · ${S.written.length} rule${S.written.length === 1 ? '' : 's'} written about you</div>
-      <ol class="pv-heads">${S.headlines.slice(0, 3).map((h, i) => `<li><span class="pv-shot" aria-hidden="true">${UW.ART.photoCrop(UW.ART.photoKind(h.text, S.teamName), i)}</span><span><span class="d">Game ${h.day + 1}</span>${esc(h.text)}</span></li>`).join('')}</ol>
+      <ol class="pv-heads">${S.headlines.slice(0, 3).map((h, i) => `<li><span class="pv-shot" aria-hidden="true">${UW.ART.photoCrop(UW.ART.photoKind(h.text, S.teamName), i)}</span><span><span class="d">Game ${h.day + 1}</span>${headlineHTML(h.text)}</span></li>`).join('')}</ol>
       <button class="big red" data-act="closeModal">Previously is over. Continue →</button></div>`; }
     if (modal.type === 'yearbook') body = `<h2>The yearbook</h2>${UW.ART.yearbook(S)}<div class="mt flexrow"><button data-act="closeModal">Close the yearbook</button><button class="ghost" data-act="print">Print it</button></div>`;
     if (modal.type === 'hall') body = hallHTML();
@@ -1317,13 +1353,13 @@
     const evs = S.events;
     const title = S.phase === 'playoffs' ? 'Playoff briefing' : `Morning briefing — Game ${S.day + 1}`;
     return `<div class="muted small">${esc(S.teamName.toUpperCase())} · FRONT OFFICE</div><h2>☕ ${title}</h2>
-      ${assistantLog.length ? `<div class="paper-clip small"><b>Your assistant handled:</b><br>${assistantLog.map(esc).join('<br>')}</div>` : ''}
-      ${briefingLog.length ? `<div class="small mt">${briefingLog.map(m => `✔ ${m}`).join('<br>')}</div>` : ''}
+      ${assistantLog.length ? `<div class="paper-clip small"><b>Your assistant handled:</b><br>${assistantLog.map(m => esc(UW.curl(m))).join('<br>')}</div>` : ''}
+      ${briefingLog.length ? `<div class="small mt">${briefingLog.map(m => `✔ ${UW.print(m)}`).join('<br>')}</div>` : ''}
       ${evs.map((ev, i) => { const E = UW.EVENTS[ev.type], c = ev.ctx || {}; return `<div class="brief-item">
         <div class="small muted">${({ hearing: 'LEAGUE OFFICE', hearing2: 'LEAGUE OFFICE', story: 'STORY', storyEnd: 'STORY', draft: 'SERIES PREP', presser: 'PRESS', unlock: 'COACH', identity: 'COACH', crisis: 'CRISIS', dynasty: 'OWNER' })[ev.type] || 'CLUBHOUSE'}</div>
         <div class="who">${(([who, ex]) => UW.ART.portrait(who, ex, UW.ART.poseFor(ev.type), 84))(UW.ART.speakerFor(ev.type))}${UW.ART.exhibit(ev.type, c)}</div><div>
-        <h3>${E.title(S, c)}</h3><div class="small">${E.text(S, c)}</div>
-        <div class="opts mt">${E.options(S, c).map(o => `<button data-act="bevent" data-i="${i}" data-id="${o.id}" ${o.disabled ? 'disabled' : ''}>${o.label}${o.desc ? `<span>${o.desc}</span>` : ''}</button>`).join('')}</div></div></div>`; }).join('')}
+        <h3>${UW.print(E.title(S, c))}</h3><div class="small">${UW.print(E.text(S, c))}</div>
+        <div class="opts mt">${E.options(S, c).map(o => `<button data-act="bevent" data-i="${i}" data-id="${o.id}" ${o.disabled ? 'disabled' : ''}>${UW.print(o.label)}${o.desc ? `<span>${UW.print(o.desc)}</span>` : ''}</button>`).join('')}</div></div></div>`; }).join('')}
       ${evs.length ? '' : '<div class="mt"><button class="big" data-act="closeModal">To the office →</button></div>'}`;
   }
 
@@ -1509,8 +1545,8 @@
     if (el && el.dataset.chg === 'voice') { UW.FX.setVoiceName(el.value); UW.FX.say('This is your announcer.'); }
     if (el && el.dataset.chg === 'exhib') {
       exhib[el.dataset.id] = el.value;
-      const them = modalRoot.querySelector('.ex-them'), foe = UW.BASE_TEAMS.find(t => t.id === exhib.opp);
-      if (them && foe) them.innerHTML = `${UW.ART.crest(foe, 72)}<b>${esc(foe.name)}</b>`;
+      renderModal(); // the poster, the blurb and the explanations all follow the choice
+      const again = modalRoot.querySelector && modalRoot.querySelector(`[data-chg="exhib"][data-id="${el.dataset.id}"]`); if (again && again.focus) again.focus();
     }
     if (el && el.dataset.chg === 'restore' && el.files && el.files[0]) {
       const fr = new FileReader();
@@ -1550,8 +1586,9 @@
       if (o) { logAct({ act: 'decide', id: o.id }); UW.Game.decide(G, o.id); updateGame(); }
     }
     if (G && e.key === ' ' && e.target === document.body) { e.preventDefault(); paused = !paused; updateGame(); }
-    const typing = e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '');
-    if (!typing && e.key === 'Escape' && modal && !['briefing', 'event'].includes(modal.type)) { modal = null; render(); }
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+P prints, it doesn't play
+    const typing = e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '') && !/^(checkbox|radio|button|color)$/.test(e.target.type || '');
+    if (!typing && e.key === 'Escape' && modal && !['briefing', 'event'].includes(modal.type)) { modal = null; if (S && S.exhibition && !G) S = null; render(); }
     if (!typing && (e.key === 'p' || e.key === 'P') && S && !G && !modal && S.phase !== 'over' && S.phase !== 'offseason') onClick({ target: { closest: () => ({ dataset: { act: 'play' }, disabled: false }) }, preventDefault() {} });
     if (!typing && (e.key === 's' || e.key === 'S') && G && !G.pending) onClick({ target: { closest: () => ({ dataset: { act: 'step' }, disabled: false }) }, preventDefault() {} });
   });
@@ -1599,7 +1636,7 @@
     logAct(d);
     if (d.act === 'opt') { newCareerOpts[d.id] = el.checked; return; }
     if (d.act === 'toggle') { S.settings = S.settings || { off: {} }; S.settings.off[d.id] = !el.checked; persist(); return; }
-    if (d.act === 'assist') { S.assistant = S.assistant || {}; S.assistant[d.id] = el.checked; persist(); if (d.id === 'on' && el.checked) { assistantLog = UW.assistantRun(S); render(); } return; }
+    if (d.act === 'assist') { S.assistant = S.assistant || {}; S.assistant[d.id] = el.checked; persist(); if (d.id === 'on' && el.checked) { assistantLog = UW.assistantRun(S); persist(); render(); } return; }
     if (d.act === 'auto') {
       autoDecide = el.checked;
       try { localStorage.setItem('uw-auto', autoDecide ? '1' : '0'); } catch (err) { /* ignore */ }
@@ -1610,7 +1647,7 @@
     switch (d.act) {
       case 'phil': newPhil = d.id; break;
       case 'scenario': {
-        const name = (document.getElementById('teamName').value || '').replace(/[<>&"]/g, '').trim() || 'Port Hollis Dirtbags';
+        const name = typedTeam();
         if (!pickFreeSlot()) return;
         UW.newOpts = Object.assign({}, newCareerOpts);
         S = UW.newScenario(d.id, name); tab = 'office'; modal = { type: 'intro' }; persist(); break;
@@ -1641,7 +1678,7 @@
       }
       case 'len': newLen = d.id; break;
       case 'new': {
-        const name = (document.getElementById('teamName').value || '').replace(/[<>&"]/g, '').trim() || 'Port Hollis Dirtbags';
+        const name = typedTeam();
         if (d.n) UW.slot = +d.n;
         UW.newOpts = Object.assign({}, newCareerOpts);
         S = UW.newState(name, newPhil, newLen, newDiff);
@@ -1660,7 +1697,7 @@
       case 'delslot': if (typeof confirm !== 'function' || confirm('Delete this save? This cannot be undone.')) { const sv = UW.load(+d.n); if (sv) UW.addToHall(sv, 'retired'); UW.clearSave(+d.n); } break;
       case 'diff': newDiff = d.id; break;
       case 'daily': {
-        const name = (document.getElementById('teamName').value || '').replace(/[<>&"]/g, '').trim() || 'Port Hollis Dirtbags';
+        const name = typedTeam();
         if (!pickFreeSlot()) return;
         S = UW.newDaily(name); tab = 'office'; modal = { type: 'intro' }; persist();
         toast(`Daily challenge: same league and roster as everyone else today. Saved in slot ${UW.slot}.`);
@@ -1672,12 +1709,14 @@
       case 'rm': UW.FX.reducedMotion = !UW.FX.reducedMotion; try { localStorage.setItem('uw-rm', UW.FX.reducedMotion ? '1' : '0'); } catch (err) { /* ignore */ } document.body.classList.toggle('rm', UW.FX.reducedMotion); break;
       case 'share': {
         const st = S.standings.us;
-        const txt = S.daily ? UW.dailyShare(S) : `UNWRITTEN — ${esc(S.teamName)}, Season ${S.season || 1}\n${st.w}-${st.l} · ${({ champion: '🏆 Champion', lost: UW.lostSemi(S) ? 'Semifinalist' : '🥈 Runner-up', missed: '❌ Missed playoffs' })[S.outcome] || ''}\n${S.malice.toFixed(1)} malice runs · villainy ${Math.round(S.villainy)} · ${S.written.length} rules written because of me`;
+        const txt = S.daily && (S.season || 1) === 1 ? UW.dailyShare(S) : `UNWRITTEN — ${S.teamName}, Season ${S.season || 1}\n${st.w}-${st.l} · ${({ champion: '🏆 Champion', lost: UW.lostSemi(S) ? 'Semifinalist' : '🥈 Runner-up', missed: '❌ Missed playoffs' })[S.outcome] || ''}\n${S.malice.toFixed(1)} malice runs · villainy ${Math.round(S.villainy)} · ${S.written.length} rules written because of me`;
         try { navigator.clipboard.writeText(txt); toast('Copied to clipboard.'); } catch (err) { toast(txt); }
         return;
       }
       case 'quit': persist(); S = null; modal = null; stopTimer(); G = null; break;
-      case 'reset': UW.addToHall(S, S && S.career && S.career.fired ? 'fired' : 'retired'); UW.clearSave(); S = null; modal = null; break;
+      case 'reset':
+        if (!(S && S.career && S.career.fired) && typeof confirm === 'function' && !confirm('End this career? It goes to the Hall of GMs, and the save in this slot is deleted.')) return;
+        UW.addToHall(S, S && S.career && S.career.fired ? 'fired' : 'retired'); UW.clearSave(); S = null; modal = null; break;
       case 'tab': if (tab !== d.tab) vtNext = true; setTab(d.tab); break;
       case 'sub': if (subtab[tab] !== d.id) vtNext = true; subtab[tab] = d.id; break;
       case 'call': if (UW.Game.callPlay(G, d.id)) updateGame(); return;
@@ -1698,6 +1737,7 @@
         break;
       }
       case 'project': {
+        if (proj && proj.key === projKey()) { toast('Nothing has changed since the last run.'); return; }
         const cost = UW.projectCost(S);
         if (S.rp < cost) { toast('Projections cost 1 RP (free for Analysts or with Composure Analytics).'); return; }
         S.rp -= cost;
@@ -1719,7 +1759,7 @@
         UW.BCAST.clipTag = `${S.season || 1}-${S.day + 1}`;
         zoomToGame();
         lastReplay = { pre, seed: G.seed, auto: autoDecide, rec: null };
-        if (S.ironman) { S.gameInProgress = { seed: G.seed }; persist(); }
+        if (S.ironman) { S.gameInProgress = { seed: G.seed, pregame: JSON.parse(pre).pregame || null }; persist(); }
         paused = false;
         render();
         if (S.tutorial && S.season === 1 && S.day === 0 && !S.scenario && !S.daily && !autoDecide) { tutStep = 0; paused = true; showCoach(); }
@@ -1739,7 +1779,7 @@
         UW.ensureTeams(S);
         return;
       }
-      case 'closereplay': stopTimer(); G = null; render(); return;
+      case 'closereplay': stopTimer(); G = null; if (lastReplay && lastReplay.rep) modal = { type: 'post', rep: lastReplay.rep }; render(); return;
       case 'statement': if (S.lastGame) { toast(UW.teamStatement(S, d.id)); modal.rep.statementDone = true; persist(); } break;
       case 'promote': toast(UW.promote(S, d.id, document.getElementById('fm-' + d.id).value)); persist(); break;
       case 'author': {
@@ -1751,7 +1791,7 @@
       case 'voice': UW.FX.toggleVoice(); if (G) { updateGame(); return; } break;
       case 'narrate': narrate = !narrate; try { localStorage.setItem('uw-narrate', narrate ? '1' : '0'); } catch (err) { /* ignore */ } break;
       case 'samplepack': toast(UW.loadPack(UW.SAMPLE_PACK) || 'Sample pack installed. Its rules appear in new careers (and this one).'); if (S) UW.registerCustom(S); break;
-      case 'clearpacks': UW.clearPacks(); toast('Rule packs removed (new careers only).'); break;
+      case 'clearpacks': UW.clearPacks(); toast('Rule packs removed. After a reload their rules leave existing careers too.'); break;
       case 'pause': paused = !paused; updateGame(); return;
       case 'speed': speed = d.s; try { localStorage.setItem('uw-speed', speed); } catch (err) { /* ignore */ } startTimer(); updateGame(); return;
       case 'step': paused = true; if (G.pending) return; UW.Game.step(G); updateGame(); return;
@@ -1762,7 +1802,7 @@
       case 'closeModal':
         if (modal && modal.type === 'post' && !UW.FX.reducedMotion && !modal._folding) {
           const m = modalRoot.querySelector && modalRoot.querySelector('.modal');
-          if (m && m.classList && typeof m.animate === 'function') { modal._folding = true; m.classList.add('folding'); setTimeout(() => { modal = null; newPin = true; render(); }, 520); return; }
+          if (m && m.classList && typeof m.animate === 'function') { modal._folding = true; m.classList.add('folding'); setTimeout(() => { modal = null; newPin = true; if (S && S.exhibition && !G) S = null; render(); }, 520); return; }
         }
         vtNext = true; modal = null; if (S && S.exhibition && !G) { S = null; } break;
       case 'bevent': {
@@ -1804,6 +1844,7 @@
       case 'rpick': rulePick = rulePick === d.id ? null : d.id; render(); return;
       case 'rslot': {
         const kinds = String(d.kinds || '').split(','), arr = d.pid === 'plan' ? S.plan : findPlayer(d.pid).rules, cur = arr[+d.slot];
+        if (rulePick && !UW.usable(S, rulePick)) { rulePick = null; toast('The league has banned that one.'); render(); return; }
         if (rulePick && kinds.includes(R(rulePick).kind)) { setSlot(d.pid, +d.slot, rulePick); return; }
         if (rulePick) { toast(`${R(rulePick).name} doesn't go there.`); return; }
         if (cur) { setSlot(d.pid, +d.slot, ''); return; }
@@ -1839,20 +1880,20 @@
       case 'paper': UW.setCosmetic(d.id); break;
       case 'coach': UW.newOpts = Object.assign({}, UW.newOpts, { coach: d.id }); newCareerOpts.coach = d.id; break;
       case 'story': {
-        const name = (document.getElementById('teamName').value || '').replace(/[<>&"]/g, '').trim() || 'Port Hollis Dirtbags';
+        const name = typedTeam();
         if (!pickFreeSlot()) return;
         S = UW.newStory(name); tab = 'office'; persist(); break;
       }
       case 'exhibition': modal = { type: 'exhibition' }; break;
       case 'startexhib': {
-        const name = ((document.getElementById('teamName') || {}).value || '').replace(/[<>&"]/g, '').trim() || 'Port Hollis Dirtbags';
+        const name = typedTeam();
         S = UW.newExhibition(name, exhib.opp, exhib.kit, exhib.diff); modal = null; tab = 'office';
         onClick({ target: { closest: () => ({ dataset: { act: 'play' }, disabled: false }) }, preventDefault() {} });
         return;
       }
       case 'playcode': {
         codeInput = (document.getElementById('codeIn').value || '').trim().toUpperCase();
-        const name = (document.getElementById('teamName').value || '').replace(/[<>&"]/g, '').trim() || 'Port Hollis Dirtbags';
+        const name = typedTeam();
         if (!UW.parseCode(codeInput)) { toast('That code doesn\'t look right. Format: UNW-XXXXXX-0S1N'); render(); return; }
         if (!pickFreeSlot()) return;
         S = UW.newFromCode(codeInput, name); tab = 'office'; persist();

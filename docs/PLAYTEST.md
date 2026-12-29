@@ -35,6 +35,6 @@ infield, amateur-looking players) was found by a person looking, not by a check.
 
 ## Collecting the data
 
-Title screen → **Playtest report** copies a summary of the tester's session (what they clicked,
-how long games took, any errors) to the clipboard. Paste it with your notes. Three to five testers
+Title screen → **Playtest report** opens a summary of the tester's session (what they clicked,
+how long games took, any errors). Press **Copy** there and paste it with your notes. Three to five testers
 will surface most of the big problems.
