@@ -338,36 +338,34 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     const nems = [];
     UW.TEAMS.forEach(t => S.opps[t.id].starters.forEach(sp => sp.nemesis && nems.push(sp.name)));
     if (!S._celebrated) { S._celebrated = true; setTimeout(() => { if (S && S.outcome === 'champion') UW.ART.confetti(); else if (S && S.career && S.career.fired) UW.ART.pinkSlip(S.teamName); }, 300); }
+    const fired = S.career && S.career.fired, look = S.outcome === 'champion' ? ['parade', '#e3ae2a', S.teamName] : fired ? ['firedDesk', '#b8241b', 'Clear out your desk.'] : S.outcome === 'lost' ? ['runnersUp', '#aab4bb', 'Second place. First in the notebook.'] : ['missedOut', '#5b86b0', 'See you in spring.'];
+    const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     return `${S.outcome === 'champion' && !S._trophySeen ? `<div class="title-moment" role="dialog" aria-label="Champions"><div class="tm-inner">${UW.ART.trophy(170)}
         <div class="tm-head">${UW.ART.lettered('CHAMPIONS', { color: '#e3ae2a' })}</div><div class="pen">${esc(S.teamName)}</div><div class="small">Season ${S.season || 1} · ${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about you</div>
         <div class="flexrow mt" style="justify-content:center"><button data-act="savepng" data-k="season">${UW.ART.ui('download', 15)} Save the front page</button><button class="ghost" data-act="trophyok">Continue</button></div></div></div>` : ''}
     <div class="end">
-      <div class="end-art${S.outcome === 'champion' || (S.career && S.career.fired) ? '' : ' quiet'}">${S.outcome === 'champion' ? UW.ART.parade(S) : S.career && S.career.fired ? UW.ART.firedDesk(S) : UW.ART.titleHero()}</div>
-      ${S.outcome === 'champion' || (S.career && S.career.fired) ? `<h1 class="lettered-h">${UW.ART.lettered(titles[0].replace(/\.$/, ''), { color: S.outcome === 'champion' ? '#e3ae2a' : '#b8241b', sub: S.outcome === 'champion' ? S.teamName : 'Clear out your desk.' })}<span class="sr-only">${titles[0]}</span></h1>` : `<h1 class="pen">${titles[0]}</h1>`}
+      <div class="end-art">${UW.ART[look[0]](S)}</div>
+      <h1 class="lettered-h">${UW.ART.lettered(titles[0].replace(/\.$/, ''), { color: look[1], sub: look[2] })}<span class="sr-only">${titles[0]}</span></h1>
       <p style="text-align:center;font-size:18px">${titles[1]}</p>
       <div class="grid g3 mt">
-        <div class="card"><h3>The record</h3>
-          <div>Regular season: <b>${st.w}-${st.l}</b></div>
-          ${S.playoff ? `<div>Championship Series: <b>${S.playoff.w}-${S.playoff.l}</b></div>` : ''}
-          <div>Malice runs: <b>${S.malice.toFixed(1)}</b></div>
-          <div>Villainy: <b>${Math.round(S.villainy)}</b> · Budget: <b>${U.money(S.money)}</b></div></div>
-        <div class="card"><h3>The notebook</h3>
-          <div>Rules executed: <b>${totalUses}</b> times</div>
-          <div>Favorite: <b>${best && best[1].total ? esc(R(best[0]).name) : '—'}</b></div>
-          <div>Combos discovered: <b>${UW.COMBOS.filter(c => S.combos[c.id]).length}/${UW.COMBOS.length}</b></div>
-          <div>Nemeses made: <b>${nems.length}</b>${nems.length ? ` <span class="small">(${nems.map(esc).join(', ')})</span>` : ''}</div></div>
-        <div class="card"><h3>Your legacy</h3>
-          <div>Official rules written because of you: <b>${S.written.length}</b></div>
-          ${S.written.map(w => `<div class="small" style="font-style:italic;margin-top:4px">${esc(w.text)}</div>`).join('')}</div>
+        <div class="card endcard"><h3>${UW.ART.crest({ id: 'us', name: S.teamName.split(' ').pop(), city: S.teamName, color: '#b8241b' }, 34)}The record</h3>
+          <div class="endbig">${st.w}–${st.l}<small>regular season</small></div>
+          <dl>${S.playoff ? row('Championship Series', `${S.playoff.w}–${S.playoff.l}`) : ''}${row('Malice runs', S.malice.toFixed(1))}${row('Villainy', Math.round(S.villainy))}${row('Budget', U.money(S.money))}</dl></div>
+        <div class="card endcard"><h3>${UW.ART.actionArt('notebook2', 38)}The notebook</h3>
+          <div class="endbig">${totalUses}<small>rules executed</small></div>
+          <dl>${row('Favorite', best && best[1].total ? esc(R(best[0]).name) : 'None yet')}${row('Combos discovered', `${UW.COMBOS.filter(c => S.combos[c.id]).length} of ${UW.COMBOS.length}`)}${row('Nemeses made', nems.length)}</dl>${nems.length ? `<div class="small muted">${nems.map(esc).join(', ')}</div>` : ''}</div>
+        <div class="card endcard"><h3>${UW.ART.actionArt('archives', 38)}Your legacy</h3>
+          <div class="endbig">${S.written.length}<small>official rule${S.written.length === 1 ? '' : 's'} written because of you</small></div>
+          ${S.written.length ? S.written.map(w => `<div class="small endrule">${esc(w.text)}</div>`).join('') : `<div class="small muted">The rulebook survived the year unchanged. ${fired ? 'You did not.' : 'There is always next season.'}</div>`}</div>
       </div>
       ${S.highlights && S.highlights.filter(h => h.season === S.season).length ? `<div class="card mt"><h3>Season ${S.season} recap</h3><div class="montage">${S.highlights.filter(h => h.season === S.season).slice(-8).map((h, i) => `<div class="reel" style="animation-delay:${i * 0.9}s"><span class="d">G${h.day}</span> ${esc(h.text)}</div>`).join('')}</div></div>` : ''}
       <div class="mt flexrow" style="justify-content:center"><button class="ghost" data-act="share">📋 Copy season card</button><button class="ghost" data-act="savepng" data-k="season">${UW.ART.ui('download', 15)} Save as image</button></div>
       ${reelHTML()}
       <div class="card mt"><h3>The yearbook <span class="muted small">signed by people who hate you</span></h3>${UW.ART.yearbook(S)}</div>
-      <div class="card mt"><h3>Season in headlines</h3><ul class="clips">${S.headlines.slice(0, 12).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ul></div>
+      <div class="card mt"><h3>Season in headlines</h3><ul class="clips two">${S.headlines.slice(0, 12).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ul></div>
       ${S.scenario ? `<div class="ban-notice mt" style="text-align:center"><h3>Scenario: ${UW.SCENARIOS[S.scenario].name} — ${S.scenarioResult === 'won' ? '🏆 COMPLETE' : 'FAILED'}</h3><div class="small">${UW.scenarioStatus(S).progress}</div></div>` : ''}
-      <div class="card mt"><h3>The owner</h3>${meter('Owner patience', S.career.patience, 'comp', S.career.fired ? 'FIRED' : '')}
-        <div class="small">${S.career.fired ? '<b>You\'ve been fired.</b> Your notebook has been confiscated "for review."' : `Legacy points to spend: <b>${S.legacyPts}</b>. Titles: <b>${S.career.titles}</b>.`}</div></div>
+      <div class="card mt endowner">${UW.ART.portrait('owner', fired ? 'rage' : S.outcome === 'champion' ? 'smug' : 'calm', '', 84)}<div><h3>The owner</h3>${meter('Owner patience', S.career.patience, 'comp', S.career.fired ? 'FIRED' : '')}
+        <div class="small">${S.career.fired ? '<b>You\'ve been fired.</b> Your notebook has been confiscated "for review."' : `Legacy points to spend: <b>${S.legacyPts}</b>. Titles: <b>${S.career.titles}</b>.`}</div></div></div>
       <div class="mt" style="text-align:center">
         ${!S.career.fired && !S.scenario ? `<button class="big red" data-act="offseason">Go to the offseason →</button> ` : ''}
         <button class="big ${S.career.fired || S.scenario ? 'red' : 'ghost'}" data-act="reset">${S.career.fired ? 'Start a new career' : 'New career'}</button></div>

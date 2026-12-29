@@ -2,6 +2,19 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v22: season endings, Game Plan and the yearbook
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Season endings** | Runners-up and missing the playoffs have their own scenes and lettered headlines, like winning and getting fired already did: the other team's celebration seen from your dugout, and a padlocked ballpark in October. The season's numbers are easier to read, and the owner has a portrait. |
+| **Game Plan** | Every player type has an emblem, in the batting order, the rotation and an illustrated guide that marks the types on your club. A small diamond shows who plays where. The lineup card is signed by your coach. |
+| **Yearbook** | A team photo every season, built from your actual roster. Repeated front pages are cropped differently, and the signatures fill their page. |
+| **League editor** | Each team shows its crest and jersey, and both change as you type or pick a color. |
+| **Settings** | Systems and the assistant use the same switches as everything else. Notebook papers are shown as samples. |
+| **Fixed** | On phones, the portrait and crest covered the team name in the page header (new in v21). Keyboard hints in Settings were too faint. |
+
 ## v21: the Manager view, the trophy case and the offseason
 
 No rules, balance or save changes.
