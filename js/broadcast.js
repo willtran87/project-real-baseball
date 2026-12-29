@@ -96,7 +96,13 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Photo mode: hold the frame, hide the graphics, move the camera, save a PNG
   B.photo = { on: false, zoom: 1, dx: 0, dy: 0 };
   B.photoMove = (dz, dx, dy) => { const P0 = B.photo; P0.zoom = clamp(P0.zoom + dz, 1, 2.6); P0.dx = clamp(P0.dx + dx, -300, 300); P0.dy = clamp(P0.dy + dy, -160, 160); if (state) draw(true); };
-  B.photoSave = () => new Promise(res => { if (!state) return res(null); draw(true); state.cv.toBlob(b => res(b), 'image/png'); });
+  B.photoSave = () => new Promise(res => {
+    if (!state) return res(null);
+    B.photo.saving = true; draw(true); B.photo.saving = false;
+    const cv = state.cv, out = document.createElement('canvas'); out.width = cv.width; out.height = portrait ? Math.round(H * DPR) : cv.height; // a phone's caption strip isn't part of the picture
+    out.getContext('2d').drawImage(cv, 0, 0); draw(true);
+    out.toBlob(b => res(b), 'image/png');
+  });
   const LIFE = { card: 3600, tape: 4600, freeze: 2900, banner: 1600, react: 2600, float: 1600, brawl: 3200, eject: 2700, walkoff: 4200, hr: 8400, hit: 2200, dugout: 2000, kdirt: 1400 };
   B.event = (type, data) => {
     if (!state) return;
@@ -1210,6 +1216,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       grade(c, g, tense, night);
       c.restore();
       if (portrait) { rect(c, 0, H, GW, GH - H, '#0c1410'); rect(c, 0, H, GW, 3, '#b8241b'); }
+      if (B.photo.on) { photoFrame(c, g); if (B.audit) auditEnd(c); return; } // every camera leaves its graphics out of a photo
       grp('cam');
       const label = cam.replay ? 'REPLAY · THE TURN AT SECOND' : { high: 'CAM 3 · HIGH HOME', blimp: 'THE BLIMP', dugout: cam.label || 'CAM 5 · DUGOUT' }[cam.kind];
       c.font = '700 11px "IBM Plex Sans", sans-serif'; const lw = c.measureText(label).width;
@@ -1507,7 +1514,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       const p = hrPath(k); ellipse(c, p[0], p[1], 4, 4, '#fff');
     }
     grp('float'); st.floats = st.floats.filter(f => t - f.t < 1600);
-    st.floats.forEach(f => { const k = rmNow ? .3 : (t - f.t) / 1600; c.save(); c.globalAlpha = Math.min(1, (1 - k) * 2.5); c.font = '900 30px "Playfair Display", Georgia, serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(f.text, f.x, 250 - k * 90); c.fillStyle = f.color; c.fillText(f.text, f.x, 250 - k * 90); c.restore(); });
+    (B.photo.on ? [] : st.floats).forEach(f => { const k = rmNow ? .3 : (t - f.t) / 1600; c.save(); c.globalAlpha = Math.min(1, (1 - k) * 2.5); c.font = '900 30px "Playfair Display", Georgia, serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(f.text, f.x, 250 - k * 90); c.fillStyle = f.color; c.fillText(f.text, f.x, 250 - k * 90); c.restore(); });
     // the ejection call, in the umpire's own handwriting
     if (ej) {
       grp('eject'); const k = rmNow ? 1 : Math.min(1, (t - st.eject.t) / (MO().slam));
@@ -1535,14 +1542,30 @@ var UW = globalThis.UW = globalThis.UW || {};
       c.fillStyle = 'rgba(244,242,236,.95)'; c.fillRect(-tw / 2 - 22, -fs, tw + 44, fs * 1.55); c.strokeStyle = '#b8241b'; c.lineWidth = 6; c.strokeRect(-tw / 2 - 22, -fs, tw + 44, fs * 1.55);
       c.fillStyle = '#b8241b'; c.textAlign = 'center'; c.fillText(st.freeze.text, 0, fs * .1); c.restore();
     }
-    if (!B.photo.on) graphics(c, g, t);
-    else { c.font = '600 11px "IBM Plex Sans", sans-serif'; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText('UNWRITTEN · PHOTO MODE', 14, GH - 12); }
+    if (!B.photo.on) graphics(c, g, t); else photoFrame(c, g);
     if (B.audit) auditEnd(c);
     // the white flash of contact
     if (st.stop && !rmNow && t >= st.stop.at && t < st.stop.at + st.stop.dur + 90) rect(c, 0, 0, GW, GH, `rgba(255,255,255,${.14 * (1 - (t - st.stop.at) / (st.stop.dur + 90))})`);
   }
 
   // ------------------------------------------------------------------ broadcast graphics package
+  // Photo mode (v26): a credit in the corner, and a viewfinder you see but the saved picture doesn't
+  function photoFrame(c, g) {
+    const w = GW, h = portrait ? H : GH, y = h - 13;
+    c.save(); c.textAlign = 'left'; c.lineJoin = 'round';
+    c.font = '900 15px "Playfair Display", Georgia, serif'; c.strokeStyle = 'rgba(12,20,14,.8)'; c.lineWidth = 4; c.fillStyle = '#f6f1de';
+    c.strokeText('UNWRITTEN', 16, y); c.fillText('UNWRITTEN', 16, y);
+    const x2 = 16 + c.measureText('UNWRITTEN').width + 10, credit = `${String((g.S || {}).teamName || 'You')} ${g.home ? 'vs' : 'at'} ${g.T.name} · Game ${((g.S || {}).day || 0) + 1}`;
+    c.font = '600 12px "IBM Plex Sans", sans-serif'; c.strokeText(credit, x2, y); c.fillText(credit, x2, y);
+    if (!B.photo.saving) {
+      const m = 22, L = 34; c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 3; c.lineCap = 'square';
+      c.beginPath();
+      [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m - 16, 1, -1], [w - m, h - m - 16, -1, -1]].forEach(([x, yy, a, b]) => { c.moveTo(x + L * a, yy); c.lineTo(x, yy); c.lineTo(x, yy + L * b); });
+      const cy = (h - 16) / 2; c.moveTo(w / 2 - 9, cy); c.lineTo(w / 2 + 9, cy); c.moveTo(w / 2, cy - 9); c.lineTo(w / 2, cy + 9); c.stroke();
+    }
+    c.restore();
+  }
+
   function graphics(c, g, t) {
     const st = state;
     const rmG = rm();
@@ -1703,12 +1726,12 @@ var UW = globalThis.UW = globalThis.UW || {};
       });
       font('900', 46, '"Playfair Display", Georgia, serif'); c.fillStyle = '#e3ae2a'; c.textAlign = 'center'; c.fillText('VS', GW / 2, portrait ? 160 : 200);
       const pw = Math.min(440, GW - 40);
-      rect(c, GW / 2 - pw / 2, 316, pw, 54, '#f4f2ec');
+      rect(c, GW / 2 - pw / 2 + 4, 284, pw, 56, 'rgba(0,0,0,.35)'); rect(c, GW / 2 - pw / 2, 280, pw, 56, '#f4f2ec'); rect(c, GW / 2 - pw / 2, 280, pw, 4, '#e3ae2a');
       let fs2 = 16; font('400', fs2, '"Special Elite", monospace'); while (fs2 > 10 && c.measureText(T0.title || 'SERIES OPENER').width > pw - 20) { fs2 -= 1; font('400', fs2, '"Special Elite", monospace'); }
-      c.fillStyle = '#1f1b16'; c.fillText(T0.title || 'SERIES OPENER', GW / 2, 338);
+      c.fillStyle = '#1f1b16'; c.fillText(T0.title || 'SERIES OPENER', GW / 2, 303);
       const rv = clamp(T0.rivalry || 0, 0, 100), rw = pw - 80;
-      rect(c, GW / 2 - rw / 2, 348, rw, 10, '#d8ccb0'); rect(c, GW / 2 - rw / 2, 348, rw * rv / 100, 10, '#b8241b');
-      font('600', 11); c.fillStyle = '#5b5246'; c.fillText(`RIVALRY ${Math.round(rv)}`, GW / 2, 368);
+      font('600', 12); c.fillStyle = '#5b5246'; c.textAlign = 'left'; c.fillText('Rivalry', GW / 2 - rw / 2, 325); c.textAlign = 'right'; c.fillText(String(Math.round(rv)), GW / 2 + rw / 2, 325);
+      rect(c, GW / 2 - rw / 2 + 56, 316, rw - 88, 10, '#d8ccb0'); rect(c, GW / 2 - rw / 2 + 56, 316, (rw - 88) * rv / 100, 10, '#b8241b');
       c.textAlign = 'left'; c.restore();
     }
   }

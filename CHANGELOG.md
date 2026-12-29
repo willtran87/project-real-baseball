@@ -2,6 +2,20 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v26: the big decision, the postgame page and photo mode
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Decisions during a game** | Every decision has a headline, an illustration of the moment, and a picture for each answer. On phones it slides up over the controls, and on tablets it opens right under the broadcast instead of below every other panel. |
+| **Postgame** | The final score stands between the two crests, with ire, heat and incidents beside it. Rules show their pictures, clubhouse quotes have faces, your team statement is three cards, and money and research points line up in a ledger. |
+| **Inventing a rule** | A picture made of half of each rule you combine, which changes as you choose. Your inventions keep that picture everywhere. |
+| **Photo mode** | A viewfinder, controls under the picture instead of on top of it, and a credit line with the matchup and game number. On phones the saved photo leaves out the empty strip. |
+| **Hall of GMs and "Previously, on"** | Brass plaques with the record, titles and rules written. Last time's headlines have their photos. |
+| **Broadcast** | The opposing pitcher wears his team's cap on his card. The "Tale of the tape" panel no longer covers the score. |
+| **Fixed** | Opening Photo mode from the high camera, the dugout or the blimp left the scoreboard and captions in the picture. A nickname already in a pitcher's name was printed twice. Scores in the newspaper story could split across two lines. A player could say "a win's a win" after a loss. |
+
 ## v25: the research lab, the owner's goals and the small windows
 
 No rules, balance or save changes.

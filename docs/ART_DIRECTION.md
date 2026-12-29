@@ -156,6 +156,14 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **Jerseys** squeeze a long team name to the width of the chest. Don't shorten it.
 - **Small windows** open with `.winhead`: a picture, the title and one sentence.
 
+## Decisions, postgame and photo mode (v26)
+
+- **Decisions** are laid out by `decisionHTML`. A new kind passed to `ask()` needs a headline and an emblem per answer in `CALLS`, and a scene `call_<kind>` beside the rulebook plates in `art2.js`. Our players wear the red, theirs are halftone grey.
+- **On phones** a decision takes the place of the controls. **On tablets** the controls and the decision come straight after the broadcast.
+- **Invented rules** are drawn by `ART.hybrid(a, b)`. `ART.ruleArt` finds the two parents in the rule's description, so keep the "equal parts A and B" wording.
+- **The ledger** splits notes that start with an amount from the rest. A new kind of note can get an emblem in `NOTE_ART`.
+- **Photo mode** never draws graphics. A new camera must check `B.photo.on` and call `photoFrame` before it draws any. The viewfinder is left out of the saved file.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).

@@ -444,7 +444,8 @@ var UW = globalThis.UW = globalThis.UW || {};
       enforcer: ['"Nobody touches my guys."', '"I\'m not mad. You\'d know if I was mad."'],
       mole: ['"No comment. I was never here."'], opportunist: ['"He was rattled. I noticed. That\'s my whole thing."']
     };
-    return pick(A[p.arch] || A.none);
+    const said = pick(A[p.arch] || A.none);
+    return !rep.win && /But a win's a win/.test(said) ? '"I don\'t love everything we\'re doing. Tonight it didn\'t even work."' : said; // after the draw, so the seeded sequence is untouched
   }
   const OPP_QUOTES = {
     oldschool: ['"There\'s a right way to play this game, and they have never heard of it."', '"I\'ve already called the league office. Twice."'],

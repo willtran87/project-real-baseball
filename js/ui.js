@@ -803,12 +803,38 @@
 
 
 
+  // The card that stops the game (v26): a heading and a picture per kind of decision (ART.ruleArt 'call_<kind>'), an emblem per answer
+  const CALLS = {
+    pressure: ['Pressure point', { push: 'assault', steady: 'opt_stay', ease: 'cool' }],
+    mound: ['Trouble on the mound', { visit: 'opt_visit', stay: 'opt_stay', pen: 'pull' }],
+    edge: ['He\'s ready to throw at someone', { push: 'fuse', stew: 'lab_pace', back: 'cool' }],
+    bunt: ['Bunt on a no-hitter?', { bunt: 'lab_sacred', swing: 'opt_bat' }],
+    agitator: ['Late and close', { send: 'jockey', no: 'opt_bat' }],
+    stall: ['Runners in scoring position', { stall: 'lab_pace', pull: 'pull', stay: 'opt_stay' }],
+    response: ['They hit one of yours', { take: 'opt_base', hitback: 'opt_plunk', charge: 'opt_fist' }],
+    ump: ['The umpire is nearly done with you', { keep: 'jockey', apologize: 'opt_sorry' }],
+    homer: ['Gone. Now what?', { admire: 'lab_humiliation', subtle: 'lab_pace', head: 'hitrun' }],
+    rally: ['They\'re in Rally Mode', { ride: 'opt_stay', cool: 'cool', pour: 'opt_gas' }],
+    rain: ['Rain delay', { stall: 'opt_tarp', play: 'opt_bat' }],
+    error: ['They booted it', { rub: 'assault', classy: 'opt_tip' }]
+  };
+  function decisionHTML(q) {
+    const [title, icons] = CALLS[q.kind] || ['Your call', {}];
+    const text = q.text.replace(/^[^<\w]*(<b>(PRESSURE POINT|TROUBLE ON THE MOUND):<\/b>)?\s*/, ''); // the heading already says it
+    return `<div class="decision"><div class="dec-top">${CALLS[q.kind] ? UW.ART.ruleArt('call_' + q.kind, 'call') : ''}<div class="dec-head"><div class="muted small">THE GM'S CALL</div><h3>${title}</h3></div><div class="q">${text}</div></div>
+        <div class="opts">${q.options.map((o, i) => `<button data-act="decide" data-id="${o.id}" class="${o.id === q.def ? 'def' : ''}">${UW.ART.playArt(icons[o.id] || 'opt_stay', 40)}<b class="ol"><kbd>${i + 1}</kbd> ${o.label}</b><span>${o.desc}</span>${o.odds ? `<em class="odds">${o.odds}</em>` : ''}</button>`).join('')}</div>
+      </div>`;
+  }
+
   function hallHTML() {
     const h = UW.hall();
+    const day = d => /^\d{4}-\d\d-\d\d$/.test(d || '') ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : String(d || '');
+    const ended = x => { const r = String(x.reason || 'retired'); return r.charAt(0).toUpperCase() + r.slice(1); };
+    const flags = n => n ? `<div class="gm-flags">${Array(Math.min(n, 3)).fill('<i aria-hidden="true"></i>').join('')}<b>${n} title${n === 1 ? '' : 's'}</b></div>` : '<div class="gm-flags none">No titles</div>';
     return `<h2>Hall of GMs</h2>
       ${h.length ? `<div class="gmhall">${h.slice(0, 12).map(x => `<figure class="gmframe ${/fired/i.test(x.reason || '') ? 'fired' : ''}">
           <div class="gm-pic">${UW.ART.manager(Math.max(0, Math.min(4, Math.floor((x.malice || 0) / 12 + (x.written || 0) * .6))), 96)}</div>
-          <figcaption><div class="gm-team">${esc(x.team)}</div><div class="small">${x.seasons} season${x.seasons === 1 ? '' : 's'} · ${x.w}-${x.l} · ${x.titles || 0} title${x.titles === 1 ? '' : 's'}</div><div class="small muted">${esc(String(x.reason || ''))}${x.date ? ' · ' + esc(x.date) : ''}</div></figcaption></figure>`).join('')}</div>
+          <figcaption><div class="gm-team">${esc(x.team)}</div><div class="gm-rec">${x.w}–${x.l}</div>${flags(x.titles || 0)}<div class="small">${x.seasons} season${x.seasons === 1 ? '' : 's'} · ${x.written || 0} rule${x.written === 1 ? '' : 's'} written</div><div class="small gm-end">${esc(ended(x))}${x.date ? '<br>' + esc(day(x.date)) : ''}</div></figcaption></figure>`).join('')}</div>
         <details class="mt"><summary class="small">The full record (table)</summary><table><tr><th>Team</th><th>Seasons</th><th>Record</th><th>Titles</th><th>Rules written</th><th>Malice</th><th>How it ended</th></tr>
         ${h.map(x => `<tr><td>${esc(x.team)}<div class="small muted">${UW.PHILOSOPHIES[x.phil] ? UW.PHILOSOPHIES[x.phil].name : ''} · ${(UW.DIFF[x.difficulty] || UW.DIFF.gm).name}</div></td><td class="num">${x.seasons}</td><td>${x.w}-${x.l}</td><td class="num">${x.titles}</td><td class="num">${x.written}</td><td class="num">${x.malice}</td><td>${x.reason === 'fired' ? 'Fired' : 'Retired'} <span class="small muted">${esc(x.date)}</span></td></tr>`).join('')}</table>
 </details>`
@@ -845,12 +871,15 @@
   function authorHTML() {
     const usable = Object.keys(UW.RULES).filter(id => UW.usable(S, id));
     const mine = Object.keys(S.customRules || {});
-    return `<div class="card mt author"><h3>✍️ Invent a rule <span class="muted small">${UW.authorCost} RP · ${mine.length}/3 inventions</span></h3>
-      <div class="small">Combine two rules you know into something new. It fires every time you bat. When the league bans it, they'll have to write your name for it into the rulebook.</div>
-      <div class="flexrow mt"><select id="au-a">${usable.map(id => `<option value="${esc(id)}">${esc(R(id).name)}</option>`).join('')}</select> +
-        <select id="au-b">${usable.map((id, i) => `<option value="${esc(id)}" ${i === 1 ? 'selected' : ''}>${esc(R(id).name)}</option>`).join('')}</select>
-        <input type="text" id="au-name" class="small-input" placeholder="Name it" maxlength="40">
-        <button class="tiny" data-act="author" ${mine.length >= 3 || S.rp < UW.authorCost ? 'disabled' : ''}>Invent</button></div></div>`;
+    const opts = n => usable.map((id, i) => `<option value="${esc(id)}" ${i === n ? 'selected' : ''}>${esc(R(id).name)}</option>`).join('');
+    const short = S.rp < UW.authorCost, full = mine.length >= 3, few = usable.length < 2;
+    return `<div class="card mt author"><h3>Invent a rule <span class="muted small">${UW.authorCost} RP · ${mine.length} of 3 invented</span></h3>
+      <div class="inv"><div class="inv-pic" id="au-pic">${UW.ART.hybrid(usable[0], usable[1] || usable[0])}</div>
+        <div class="inv-form"><p class="small">Combine two rules you know into something new. It fires every time you bat. When the league bans it, they'll have to write your name for it into the rulebook.</p>
+          <label><span>Half of this</span><select id="au-a">${opts(0)}</select></label><label><span>Half of that</span><select id="au-b">${opts(1)}</select></label>
+          <label class="inv-name"><span>What you'll call it</span><input type="text" id="au-name" placeholder="Name it" maxlength="40"></label>
+          <button data-act="author" ${full || few || short ? 'disabled' : ''}>Invent</button>${full ? '<p class="small muted">Your notebook only has room for three.</p>' : few ? '<p class="small muted">You need two rules the league still allows.</p>' : short ? `<p class="small muted">You have ${S.rp} RP.</p>` : ''}</div></div>
+      ${mine.length ? `<div class="inv-list">${mine.map(id => `<figure>${UW.ART.ruleArt(id, 'team')}<figcaption>${esc(R(id).name)}</figcaption></figure>`).join('')}</div>` : ''}</div>`;
   }
 
   const edLook = t => UW.ART.crest(t, 46) + UW.ART.jersey(t, true, 52);
@@ -911,11 +940,11 @@
         <div class="scoreboard" id="sb"></div>
         <div class="sr-only" id="bcast-say" aria-live="polite"></div>
         <div class="card bcastcard"><canvas id="bcast" width="960" height="400" role="img" aria-label="Broadcast view of the field"></canvas>
-          <div class="photobar" id="photobar" hidden role="toolbar" aria-label="Photo mode">
-            <button class="tiny" data-act="pz" data-d="-1" aria-label="Zoom out">−</button><button class="tiny" data-act="pz" data-d="1" aria-label="Zoom in">+</button>
-            <button class="tiny" data-act="pm" data-x="40" data-y="0" aria-label="Pan left">←</button><button class="tiny" data-act="pm" data-x="-40" data-y="0" aria-label="Pan right">→</button>
-            <button class="tiny" data-act="pm" data-x="0" data-y="30" aria-label="Pan up">↑</button><button class="tiny" data-act="pm" data-x="0" data-y="-30" aria-label="Pan down">↓</button>
-            <button class="tiny red" data-act="psave">Save photo</button><button class="tiny ghost" data-act="pexit">Done</button></div></div>
+          <div class="photobar" id="photobar" hidden role="toolbar" aria-label="Photo mode"><span class="pb-set"><b>Zoom</b>
+            <button class="tiny ghost" data-act="pz" data-d="-1" aria-label="Zoom out">−</button><button class="tiny ghost" data-act="pz" data-d="1" aria-label="Zoom in">+</button></span><span class="pb-set"><b>Move</b>
+            <button class="tiny ghost" data-act="pm" data-x="40" data-y="0" aria-label="Pan left">←</button><button class="tiny ghost" data-act="pm" data-x="-40" data-y="0" aria-label="Pan right">→</button>
+            <button class="tiny ghost" data-act="pm" data-x="0" data-y="30" aria-label="Pan up">↑</button><button class="tiny ghost" data-act="pm" data-x="0" data-y="-30" aria-label="Pan down">↓</button></span>
+            <span class="pb-set right"><button class="tiny red" data-act="psave">Save photo</button><button class="tiny ghost" data-act="pexit">Done</button></div></div>
         <div class="clipboard">
           <div class="card fieldcard"><div id="fieldsvg"></div></div>
           <div class="card dossier mt" id="dos"></div>
@@ -972,9 +1001,8 @@
     const P = g.oppP;
     const sp = g.oppStarter;
     const knownHot = P.starter && sp.scouted ? sp.known.filter(t => sp.triggers[t] >= 1.4).map(t => UW.TAGS[t].split(' (')[0]) : [];
-    document.getElementById('dos').innerHTML = `<div class="muted small">OPPOSING PITCHER${P.starter ? '' : ' (RELIEF)'}${P.starter && sp.nemesis ? ' · <span class="pen">NEMESIS</span>' : ''}</div>
-      <div class="flexrow" style="flex-wrap:nowrap">${UW.ART.moodFace(P, P.ire, P.comp, 64)}<div>
-      <div class="nm">${esc(P.name)}${P.nick ? ` <span class="nick">"${esc(P.nick)}"</span>` : ''}</div>
+    document.getElementById('dos').innerHTML = `<div class="dos-head">${UW.ART.moodFace(P, P.ire, P.comp, 70, g.T.color)}<div><div class="muted small">OPPOSING PITCHER${P.starter ? '' : ' (RELIEF)'}${P.starter && sp.nemesis ? ' · <span class="pen">NEMESIS</span>' : ''}</div>
+      <div class="nm">${esc(P.name)}${P.nick && !P.name.includes(P.nick) ? ` <span class="nick">"${esc(P.nick)}"</span>` : ''}</div>
       <div class="mood">${moodOf(P.ire)}</div></div></div>
       ${view !== 'broadcast' ? `<div class="gauge-wrap">${UW.ART.gauge(P.ire, P.comp, 150)}</div>` : ''}
       ${meter('Ire', P.ire, 'ire', P.ire >= 55 ? 'may retaliate' : '')}
@@ -996,7 +1024,7 @@
         ${g.O.counter ? `<span class="chip" title="${esc(UW.COUNTERS[g.O.counter])}">countering ${UW.TAGS[g.O.counter].split(' (')[0].toLowerCase()}</span>` : ''}
       </div>
       <div class="ourarm"><div class="muted small">Your pitcher</div>
-        <div class="flexrow" style="flex-wrap:nowrap">${UW.ART.moodFace(g.ourP.src || g.ourP, 0, g.ourP.comp, 46)}<div class="small"><b>${esc(g.ourP.name)}</b><br><span class="muted">${g.ourP.starter ? `Batters faced ${g.ourP.bf}/${g.ourP.stamina}` : 'In relief'}</span></div></div>
+        <div class="flexrow" style="flex-wrap:nowrap">${UW.ART.moodFace(g.ourP.src || g.ourP, 0, g.ourP.comp, 46, '#b8241b')}<div class="small"><b>${esc(g.ourP.name)}</b><br><span class="muted">${g.ourP.starter ? `Batters faced ${g.ourP.bf}/${g.ourP.stamina}` : 'In relief'}</span></div></div>
         ${meter('Composure', g.ourP.comp, 'comp', g.ourP.comp < g.ourP.base - 8 ? 'rattled' : '')}</div>`;
 
     const callOpen = Object.keys(UW.PLAYS).some(id => UW.Game.canCall(g, id)), callsLeft = Object.keys(UW.PLAYS).filter(id => !(g.playsUsed || {})[id]).length;
@@ -1055,11 +1083,7 @@
     if (gameEl) gameEl.classList.toggle('tense', !!g.pending);
     const dec = document.getElementById('dec');
     dec.setAttribute('aria-live', 'assertive');
-    dec.innerHTML = g.pending ? `<div class="decision">
-        <div class="muted small">THE GM'S CALL</div>
-        <div class="q">${g.pending.text}</div>
-        <div class="opts">${g.pending.options.map((o, i) => `<button data-act="decide" data-id="${o.id}" class="${o.id === g.pending.def ? 'def' : ''}"><kbd>${i + 1}</kbd> ${o.label}<span>${o.desc}</span>${o.odds ? `<em class="odds">${o.odds}</em>` : ''}</button>`).join('')}</div>
-      </div>` : '';
+    dec.innerHTML = g.pending ? decisionHTML(g.pending) : '';
 
     const logEl = document.getElementById('log');
     if (!logEl._wired) { logEl._wired = true; G._stick = true; if (logEl.addEventListener) logEl.addEventListener('scroll', () => { if (G) G._stick = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 50; }); }
@@ -1272,7 +1296,7 @@
     if (modal.type === 'achievements') body = achievementsHTML();
     if (modal.type === 'previously' && S) { const st = S.standings.us; body = `<div class="previously">${UW.ART.crest({ id: 'us', name: String(S.teamName).split(' ').pop(), city: S.teamName, color: '#b8241b' }, 72)}<div class="pv-kicker">Previously, on</div><div class="pv-team">${esc(S.teamName)}</div>
       <div class="pv-line">Season ${S.season || 1} · <b>${st.w}-${st.l}</b> · ${S.malice.toFixed(1)} malice runs · heat ${Math.round(S.heat)} · ${S.written.length} rule${S.written.length === 1 ? '' : 's'} written about you</div>
-      <ol class="pv-heads">${S.headlines.slice(0, 3).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ol>
+      <ol class="pv-heads">${S.headlines.slice(0, 3).map((h, i) => `<li><span class="pv-shot" aria-hidden="true">${UW.ART.photoCrop(UW.ART.photoKind(h.text, S.teamName), i)}</span><span><span class="d">Game ${h.day + 1}</span>${esc(h.text)}</span></li>`).join('')}</ol>
       <button class="big red" data-act="closeModal">Previously is over. Continue →</button></div>`; }
     if (modal.type === 'yearbook') body = `<h2>The yearbook</h2>${UW.ART.yearbook(S)}<div class="mt flexrow"><button data-act="closeModal">Close the yearbook</button><button class="ghost" data-act="print">Print it</button></div>`;
     if (modal.type === 'hall') body = hallHTML();
@@ -1479,6 +1503,7 @@
   })();
   // change events come from the page and from modals (Settings lives in a modal)
   const onChange = e => {
+    if (e.target.id === 'au-a' || e.target.id === 'au-b') { document.getElementById('au-pic').innerHTML = UW.ART.hybrid(document.getElementById('au-a').value, document.getElementById('au-b').value); return; }
     const el = e.target.closest('[data-chg]');
     if (el && el.dataset.chg === 'slot') setSlot(el.dataset.pid, +el.dataset.slot, el.value);
     if (el && el.dataset.chg === 'voice') { UW.FX.setVoiceName(el.value); UW.FX.say('This is your announcer.'); }

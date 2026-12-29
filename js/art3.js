@@ -914,6 +914,25 @@ var UW = globalThis.UW = globalThis.UW || {};
       longcon: () => `<g transform="rotate(-12 20 18)">${o('M10 3H29V30H10Z', P)}${t(14.500, 12, 9, R, 'A')}${`<path d="M19.500 23Q13 18 15.500 14Q18 12.500 19.500 15.500Q21 12.500 23.500 14Q26 18 19.500 23Z" fill="${R}"/>`}</g>` + o('M4 47Q4 27 16 24L38 21L44 47Z', D) + o('M14 24.500L39 20.500L40.500 28L15.500 31Z', P, 1.8) + c(35, 25, 1.800, G, 1.2),
       choirboys: () => `<ellipse cx="24" cy="7" rx="13" ry="4" fill="none" stroke="${K}" stroke-width="5.500"/><ellipse cx="24" cy="7" rx="13" ry="4" fill="none" stroke="${G}" stroke-width="2.600"/>` + ball(24, 29, 15) + l('M18 27Q20 25 22 27M26 27Q28 25 30 27', K, 2) + l('M20 34Q24 37 28 34', K, 1.8),
       vendetta: () => o('M4 12H18L21 16H44V43H4Z', T) + o('M9 8H34V36H9Z', P, 1.6) + l('M13 13H29M13 18H25', K, 1.5) + o('M4 21H44V43H4Z', '#cfa25c') + `<g transform="rotate(-9 24 32)">${o('M10 27H38V38H10Z', 'none', 2)}<path d="M10 27H38V38H10Z" fill="${P}" stroke="${R}" stroke-width="2"/>${t(24, 35.500, 7.500, R, 'GRUDGE')}</g>` + c(39, 9, 4, R, 1.6) + l('M39 13V19', K, 1.6),
+      // answers to a decision, and the postgame page (v26)
+      opt_stay: () => o('M10 45Q4 32 7 22Q8 17 12 17.5Q15 18 16 23V12Q16 8 19.5 8Q23 8 23 12V20V10Q23 6 26.5 6Q30 6 30 10V21V13Q30 9.5 33.2 9.5Q36.5 9.5 36.5 13V26Q40 21 44 24Q46 27 43 31L36 45Z', N) + ball(23, 31, 8),
+      opt_visit: () => o('M3 4H33V21H17L11 28V21H3Z', P) + l('M9 10H27M9 15H21', K, 1.8) + o('M15 40Q15 27 28 27Q40 27 40.5 38L47 41Q45 45.5 38 44.5Q26 42 15 44Z', R) + c(29, 34, 2.6, P, 1.4),
+      opt_tip: () => o('M12 47Q10 31 23 31Q36 31 34 47Z', '#e0ac82') + l('M19 40V41.5M27 40V41.5', K, 2.4) + `<g transform="rotate(-20 24 18)">${o('M9 23Q9 9 23 9Q36 9 36 21L46 24Q44 29 37 28Q22 24 9 27Z', R)}</g>` + l('M5 30L2 26M40 36L45 34', K, 2.2),
+      opt_fist: () => o('M9 23Q9 17 14.5 17H36Q42 17 42 23V33Q42 40 35 41V46H17V41Q9 38 9 31Z', '#e0ac82') + l('M18 17V26M26 17V26M34 17V26', K, 1.8) + o('M9 28Q18 24 28 27Q32 30 27 33.5Q20 35 15 33', '#e0ac82', 1.8) + l('M13 11L10 5M25.5 11V3M38 11L41 5', R, 2.6),
+      opt_plunk: () => o('M30 3L33 12L43 8L38 17L47 22L38 26L41 36L32 31L27 40L24 30L15 32L20 24L12 18L22 17L21 7L28 13Z', G) + ball(30, 22, 7.5) + l('M3 45L13 36M3 36L9 31M13 46L20 40', K, 2.2),
+      opt_base: () => o('M4 36L24 26L44 36L24 46Z', P) + l('M12 36L24 30L36 36', S, 1.6) + o('M20 3H28V12H33.5L24 22L14.5 12H20Z', V),
+      opt_gas: () => l('M31 15L43 5', K, 6) + l('M31 15L43 5', D, 2.6) + o('M7 14H31L39 21V45H7Z', R) + o('M11 7H25V14H11Z', D) + l('M14 23L30 39M30 23L14 39', '#7d1710', 3) + o('M43 12Q47 17 43 19Q39 17 43 12Z', G, 1.4),
+      opt_tarp: () => l('M12 3L9 12M23 3L20 12M34 3L31 12M43 8L41 14', B, 2.6) + o('M12 20H44V38H12Z', B) + c(12.5, 29, 9, P) + l('M12.5 29Q12.5 26 15 27Q17.5 30 13 32.5Q7.5 32 8.5 27Q11 22.5 16 24', K, 1.6) + l('M4 43H45', K, 2.2),
+      opt_sorry: () => `<g transform="rotate(-6 24 25)">${o('M5 11H43V40H5Z', P)}${o('M5 11H43V15H5Z', B, 1.6)}${t(24, 27, 10.5, R, 'SORRY')}${l('M12 32.5H36M12 36H27', K, 1.4)}</g>`,
+      opt_bat: () => bat(18, 26, 38) + ball(35, 14, 8.5) + l('M41 26L45 28M36 28L37 33', K, 2),
+      stm_back: () => o('M24 3L42 9V24Q42 38 24 46Q6 38 6 24V9Z', R) + l('M15 24L22 31.5L34 16.5', '#fff', 4.4),
+      stm_none: () => c(24, 24, 20, '#e0ac82') + eyes + l('M13 33H35', K, 2.6) + l('M16 30.5V35.5M20 30.5V35.5M24 30.5V35.5M28 30.5V35.5', K, 1.6) + o('M33 30.5H39V35.5H33Z', G, 1.5),
+      pg_ire: () => l('M12 11Q8 7 12 3M24 9Q20 6 24 2M36 11Q40 7 36 3', R, 2.4) + c(24, 29, 16.5, '#df6a52') + l('M13 21L21 25M35 21L27 25', K, 3) + `<circle cx="19" cy="29" r="2" fill="${K}"/><circle cx="29" cy="29" r="2" fill="${K}"/>` + l('M17 39Q24 33 31 39', K, 2.6),
+      pg_heat: () => o('M17 8Q17 2.5 22 2.5Q27 2.5 27 8V28Q32.5 31 32.5 36.5Q32.5 46 22 46Q11.5 46 11.5 36.5Q11.5 31 17 28Z', P) + c(22, 36.5, 6.5, R, 1.6) + l('M22 33V13', R, 4.4) + l('M32 8H39M32 15H37M32 22H39', K, 2),
+      pg_incident: () => o('M24 2L29 12.5L40 7.5L37 19.5L47 24.5L37 29.5L40 41.5L29 36.5L24 46.5L19 36.5L8 41.5L11 29.5L1 24.5L11 19.5L8 7.5L19 12.5Z', G) + l('M24 16V26', K, 4.6) + `<circle cx="24" cy="33" r="2.6" fill="${K}"/>`,
+      pg_rp: () => o('M19 5H29V17L40 38Q43 45 35 45H13Q5 45 8 38L19 17Z', P) + o('M14 28H34L40 38Q43 45 35 45H13Q5 45 8 38Z', '#7fb2de', 1.6) + l('M16 5H32', K, 3) + c(20, 37, 2.6, '#fff', 1.2) + c(28, 33, 1.8, '#fff', 1.2),
+      pg_money: () => o('M9 18H45V40H9Z', '#7fae7d') + o('M4 11H40V33H4Z', '#a9cfa2') + c(22, 22, 7.5, P, 1.6) + t(22, 26.5, 12.5, '#2f6b3f', '$') + l('M8.5 15.5V28.5M35.5 15.5V28.5', '#4f8a56', 1.6),
+      gavel: () => o('M22 40H46V46H22Z', N) + `<g transform="translate(2.5 4) rotate(38 24 18) translate(3 2.2) scale(.87)">${o('M21.5 24H27.5V50H21.5Z', T, 1.8)}${o('M9 9H40V25H9Z', N)}${o('M6 7H12V27H6Z', T, 1.8)}${o('M37 7H43V27H37Z', T, 1.8)}</g>` + l('M31 36L36 34M40 33V28', K, 2.2),
       inherited: () => o('M5 23H43V45H5Z', '#c79a5b') + o('M5 23L11 16H37L43 23Z', '#a97d44') + o('M13 21L16 6L25 8L22 21Z', P, 1.6) + bat(31, 25, 16) + o('M5 23H43V45H5Z', '#c79a5b') + o('M12 28H36V40H12Z', '#1f3a2b', 1.6) + t(24, 38, 11, '#f7f2df', '4-11'),
       // in-game: your calls, the coach's signals and the manager's moves (v24)
       grind: () => o('M4 8H44V38H4Z', '#1f3a2b') + o('M10 38V45M38 38V45', 'none', 3) + t(24, 30, 20, '#ffd36b', '3-2') + [11, 18, 25].map(x => `<circle cx="${x}" cy="34" r="1.900" fill="#8fd19e"/>`).join('') + [33, 38].map(x => `<circle cx="${x}" cy="34" r="1.900" fill="#ff8a7e"/>`).join(''),
@@ -962,6 +981,18 @@ var UW = globalThis.UW = globalThis.UW || {};
     };
     return A[id] ? `<svg class="act-art play-art" viewBox="0 0 48 48" width="${size || 44}" height="${size || 44}" aria-hidden="true">${A[id]()}</svg>` : id === 'villain' ? ART.archArt('villain', size) : '';
   };
+
+  // An invented rule is half of one trick and half of another, and so is its picture (v26). ART.hybrid draws the pair;
+  // ruleArt uses it for any rule whose description names its two parents.
+  const half = (svg, x) => svg.replace(/^<svg [^>]*>/, `<svg x="${x}" y="0" width="120" height="104" viewBox="60 0 120 104" preserveAspectRatio="xMidYMid slice">`);
+  const plate0 = ART.ruleArt;
+  ART.hybrid = (a, b) => `<svg class="plate" viewBox="0 0 240 104" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${half(plate0(a, (UW.RULES[a] || {}).kind), 0)}${half(plate0(b, (UW.RULES[b] || {}).kind), 120)}<path d="M120 0 L112 18 L127 34 L113 52 L127 70 L113 88 L120 104" fill="none" stroke="#f1ecdc" stroke-width="7"/><path d="M120 0 L112 18 L127 34 L113 52 L127 70 L113 88 L120 104" fill="none" stroke="#1f1b16" stroke-width="2"/></svg>`;
+  ART.parents = id => {
+    const m = /equal parts (.+)\.$/.exec((UW.RULES[id] || {}).desc || ''), ids = m ? Object.keys(UW.RULES).filter(k => k !== id) : [];
+    for (const a of ids) { const b = m[1].startsWith(UW.RULES[a].name + ' and ') && ids.find(k => m[1] === `${UW.RULES[a].name} and ${UW.RULES[k].name}`); if (b) return [a, b]; }
+    return null;
+  };
+  ART.ruleArt = (id, kind) => { const p = UW.RULES[id] && UW.RULES[id].custom && ART.parents(id); return p ? ART.hybrid(p[0], p[1]) : plate0(id, kind); };
 
   // The front page of the newspaper window: a photo that fits the headline (v25)
   const HEADLINE = [[/brawl|benches/i, 'brawl'], [/champion|clinch|playoffs as/i, 'trophy'], [/\bban|rulebook|new rule|fines?\b|investigat|hearing|commissioner|probation|league office/i, 'gavel'], [/ejected|tossed|shown the door/i, 'ejection'], [/chased|pulled in|meltdown|lasts until/i, 'mound'], [/umpire/i, 'argue'], [/sweep|take series from/i, 'celebrate'], [/bunt/i, 'bunt'], [/sign(s|al)|camera/i, 'scandal']];
