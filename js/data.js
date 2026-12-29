@@ -348,7 +348,7 @@ UW.SPONSORS = {
 // League-wide mid-season modifiers
 UW.CRACKDOWNS = [
   { id: 'pace', text: 'PACE-OF-PLAY CRACKDOWN: the league is timing everything. Pace ire −40% for 6 games.', tag: 'pace', mult: 0.6, games: 6 },
-  { id: 'sportsmanship', text: 'SPORTSMANSHIP WEEK: all heat doubled for 4 games. There are posters.', heatMult: 2, games: 4 },
+  { id: 'sportsmanship', text: 'SPORTSMANSHIP WEEK: heat from your rules is doubled for 4 games. There are posters.', heatMult: 2, games: 4 },
   { id: 'umpires', text: 'UMPIRE UNION STATEMENT: umpires are "done being sighed at." Umpire patience −30% for 5 games.', ump: 0.7, games: 5 },
   { id: 'celebrate', text: 'LET THE KIDS PLAY: the league launches a "celebrate the game" campaign. Celebration heat halved for 6 games.', tag: 'celebration', heatTag: 0.5, games: 6 }
 ];
@@ -518,7 +518,7 @@ UW.IDENTITIES = {
 // Proactive calls at the top of your half-inning (each once per game)
 UW.PLAYS = {
   grind:   { name: 'Grind Him Down', desc: 'This half-inning: everyone works deep counts. More walks and strikeouts, +2 ire per PA.' },
-  ambush:  { name: 'Ambush the First Pitch', desc: 'This half-inning: swing early. More hits, no ire at all.' },
+  ambush:  { name: 'Ambush the First Pitch', desc: 'This half-inning: swing early. More hits, fewer strikeouts, and nobody takes Sweet Time.' },
   assault: { name: 'Full Dugout Assault', desc: 'This half-inning: +3 ire and +2 tilt every PA. +1 heat per PA.' }
 };
 

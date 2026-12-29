@@ -324,7 +324,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       const im = img(UW.ART.manager(UW.ART.managerLevel ? UW.ART.managerLevel(g.S) : 0, 60));
       if (ready(im)) c.drawImage(im, x + 4, y + 2, 46, 46);
       c.font = '900 15px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = Math.floor(t / 250) % 2 ? '#ffd36b' : '#ff6b5e'; c.fillText('HOME RUN!', x + 54, y + 30);
-    } else if (g.rally || g.tilt >= 70) {
+    } else if (g.rally) {
       c.font = '900 14px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = Math.floor(t / 300) % 2 ? '#ffd36b' : '#f4f2ec'; c.textAlign = 'center'; c.fillText('MAKE SOME NOISE', x + w / 2, y + 30); c.textAlign = 'left';
     } else {
       c.font = '700 11px "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif'; c.fillStyle = '#ffd36b';
@@ -745,7 +745,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const s = String(text || '').replace(/<[^>]+>/g, ''), has = r => r.test(s);
     let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     let kind = null;
-    if (has(/double play|fielder's choice/)) kind = 'DP';
+    if (has(/double play|fielder.s choice/)) kind = 'DP';
     else if (has(/triple|slides into third/)) kind = '3B';
     else if (has(/\bdoubles?\b|for two|splits the outfielders/)) kind = '2B';
     else if (has(/singles|single\b|bloops|slaps|chops one over|flares|dunks|beats out|seeing-eye|through the hole/)) kind = '1B';
@@ -760,7 +760,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     else if (kind === '1B') at = has(/bunt|\bto short\b|\bto third\b/) ? '3B' : has(/front of the right|shallow right/) ? 'RFs' : has(/short left/) ? 'LFs' : has(/through the hole|left side/) ? 'HOLE' : has(/seeing-eye|right side/) ? 'EYE' : has(/to left|into left|left field/) ? 'LF' : has(/to right|into right/) ? 'RF' : has(/shallow center|over the mound/) ? 'CFs' : has(/down the line/) ? (h % 2 ? 'LL' : 'RL') : has(/slow roller/) ? '3B' : 'CF';
     else if (kind === '2B') at = has(/left(-field)? (corner|line)|third baseman/) ? 'LL' : has(/right(-field)? (corner|line)/) ? 'RL' : has(/left-center/) ? 'LCg' : has(/right-center/) ? 'RCg' : has(/wall in center/) ? 'CW' : has(/gap|splits/) ? (h % 2 ? 'LCg' : 'RCg') : has(/down the line|corner/) ? (h % 2 ? 'LL' : 'RL') : has(/wall/) ? (h % 2 ? 'LW' : 'RW') : 'RCg';
     else at = has(/right(-field)? corner/) ? 'RL' : has(/left-field line/) ? 'LL' : has(/left-center/) ? 'LCg' : has(/right-center/) ? 'RCg' : h % 2 ? 'RL' : 'LCg';
-    return { kind, at, moveUp: has(/runners move up/), fc: has(/fielder's choice/) };
+    return { kind, at, moveUp: has(/runners move up/), fc: has(/fielder.s choice/) };
   };
   // When each thing happens in a play (ms from the cut to CAM 3). The drawing, the umpires and
   // the sounds all read this, so they agree. Runner speed comes from each player's speed rating.
@@ -1286,7 +1286,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const res = (g.S.results || []).slice(-6); let streak = 0; for (let i = res.length - 1; i >= 0 && !res[i].win; i--) streak++;
     const fanBase = ((g.S.fans || {}).faithful || 10) + ((g.S.fans || {}).trad || 50);
     const occ = clamp(.45 + fanBase / 160 - streak * .08 + (g.S.phase === 'playoffs' ? .4 : 0), .3, 1);
-    const rally = g.rally || g.tilt >= 70;
+    const rally = g.rally;
     const waveX = ((secs * 260) % (W + 300)) - 150;
     const hrNow = st.hitKind === 'hr' && st.hitT && t - st.hitT < 3500;
     const standing = (hrNow && st.trot && st.trot.ours === g.home) || (st.brawl && t < st.brawl.until);
@@ -1685,7 +1685,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (Math.floor(t / 400) % 2) { c.fillStyle = '#ff4a3d'; c.beginPath(); c.arc(x + 11, y + h - 12, 4.5, 0, Math.PI * 2); c.fill(); }
       c.restore();
     }
-    if (st.tape && t < st.tape.until) {
+    if (st.tape && t < st.tape.until && !g.done) {
       const T0 = st.tape, set = MO().settle, k = rmG ? 1 : Math.min(1, (t - T0.t) / set), out = rmG ? 0 : Math.max(0, (t - (T0.until - set)) / set);
       grp(k < 1 || out > 0 ? 'anim' : 'tape');
       c.save(); c.globalAlpha = 1 - out;

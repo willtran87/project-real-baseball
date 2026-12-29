@@ -1822,3 +1822,75 @@ body.night .modal.news .act-art, body.night .decision .act-art { background: non
   .game.tense .ctl { visibility: hidden; } .game.tense .gamemain { position: relative; z-index: 41; }
   .game.tense .decision { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; margin: 0; max-height: 72vh; overflow: auto; border-radius: 14px 14px 0 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0, 0, 0, .3); }
 }
+
+/* ---------------------------------------------------------------- v27: the scorebook, the race, the clippings */
+/* the play log is a scorebook page: a scorer's mark in the gutter, and an inning bar that stays put while you scroll */
+.log { padding: 8px 14px 10px; }
+.log > div { position: relative; padding: 3px 0 3px 46px; line-height: 1.42; }
+.log > div[data-m]::before { content: attr(data-m); content: attr(data-m) / ""; position: absolute; left: 0; top: 4px; width: 36px; height: 19px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: var(--r1); font: 700 12px/17px var(--f-cond); text-align: center; color: var(--ink-2); }
+.log > div.mk-k::before { border-color: var(--ink-2); color: var(--ink); }
+.log > div.mk-looking::before { transform: scaleX(-1); }
+.log > div.mk-on::before { border-color: var(--blue); color: var(--blue); }
+.log > div.mk-hit::before, .log > div.mk-hr::before { background: #2c6a3d; border-color: #2c6a3d; color: #fff; }
+.log > div.mk-hit.by-them::before, .log > div.mk-hr.by-them::before { background: #a3271d; border-color: #a3271d; color: #fff; }
+.log > div.mk-hit { font-weight: 600; }
+.log > div.mk-hr { font-weight: 700; }
+.log > .inning { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; gap: 9px; margin: 12px -14px 4px; padding: 6px 14px; background: color-mix(in srgb, var(--ink) 7%, var(--card)); border: solid var(--edge); border-width: 1px 0; font: 400 16px/1.3 var(--f-type); }
+.log > .inning .crest, .log > .inning > svg { flex: none; width: 22px; height: 22px; }
+.log > .inning small { font: 400 13px var(--f-body); color: var(--ink-2); }
+.log > .inning .ib-score { margin-left: auto; font: 600 13px var(--f-cond); color: var(--ink); white-space: nowrap; }
+.log > .inning .ib-runs { font: 700 12px/18px var(--f-cond); padding: 0 7px; border-radius: var(--r1); background: #2c6a3d; color: #fff; white-space: nowrap; }
+.log > .inning.by-them .ib-runs { background: #a3271d; }
+.log > .inning.first, .log > .inning.last { position: static; margin-top: 0; }
+.log > .inning.last { margin-top: 12px; background: #1f1b16; border-color: #1f1b16; color: #f4f2ec; }
+.log > .rule { padding-left: 46px; } .log > .rule::before { content: ''; position: absolute; left: 14px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.log > .big, .log > .combo, .log > .echo { margin: 5px 0; padding: 6px 10px 6px 46px; border-radius: var(--r1); }
+.log > .combo { background: color-mix(in srgb, var(--hi) 62%, var(--card)); }
+.log > .echo { font-size: 14px; }
+.log .lbl { font: 600 12px var(--f-body); color: var(--ink-2); margin-right: 3px; }
+
+/* live reactions: a face for every handle */
+.feed .post { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; font-size: 14px; line-height: 1.35; border-bottom: 1px solid var(--edge); } .feed .post:last-child { border-bottom: 0; }
+.feed .post b { display: inline-block; margin: 0 6px 1px 0; font-size: 13px; } .feed .post small { font-size: 12px; color: var(--ink-2); } .feed .post p { margin: 0; }
+
+/* press clippings: the lead story with its photo, then the rest of the page */
+.clipcard { container-type: inline-size; }
+.office-sub .clips.scraps { columns: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.clips.scraps li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; font: 700 15px/1.32 var(--f-head); }
+.clips.scraps li .d { display: block; margin: 0 0 2px; font-size: 12px; }
+.clips.scraps .pv-shot { height: 52px; padding: 3px; }
+.clips.scraps li.lead { grid-column: 1 / -1; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; padding: 4px 0 14px; font: 900 21px/1.22 var(--f-head); } .clips.scraps li.lead .pv-shot { height: 108px; padding: 5px; }
+@container (max-width: 520px) { .office-sub .clips.scraps { grid-template-columns: minmax(0, 1fr); } }
+.nb { white-space: nowrap; }
+@container (max-width: 360px) { .office-sub .clips.scraps li.lead { grid-template-columns: 118px minmax(0, 1fr); gap: 12px; font-size: 17px; } .office-sub .clips.scraps li.lead .pv-shot { height: 78px; } }
+
+/* the playoff race: everyone's wins, and the line between fourth and fifth */
+.racebars { display: flex; align-items: flex-end; gap: 6px; margin: 4px 0 10px; padding-top: 18px; }
+.rcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 12px var(--f-cond); color: var(--ink-2); text-align: center; }
+.rcol b { font: 900 17px/1 var(--f-head); color: var(--ink); } .rcol i { display: block; width: 100%; max-width: 58px; background: #b9ad93; border-radius: var(--r1) var(--r1) 0 0; }
+.rcol.us i { background: #b8241b; } .rcol.us, .rcol.us b { color: var(--red); font-weight: 700; }
+.race-cut { align-self: stretch; flex: none; width: 0; border-left: 2px dashed var(--red); margin: 0 6px; position: relative; } .race-cut span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 3px; font: 600 12px/1.15 var(--f-body); color: var(--red); white-space: nowrap; }
+.race-line { font-size: 15px; } .race-line b { font-size: 17px; }
+
+/* the box score, set like one */
+.box.v27 { width: 100%; max-width: 640px; margin-top: 8px; } .box.v27 th, .box.v27 td { text-align: right; width: 48px; padding: 5px 8px; font-variant-numeric: tabular-nums; } .box.v27 th:first-child, .box.v27 td:first-child { text-align: left; width: auto; }
+.box.v27 td:first-child { font-weight: 600; } .box.v27 td:first-child svg { vertical-align: -6px; margin-right: 6px; } .box.v27 td small { font-weight: 400; color: #5b5246; }
+.box.v27 td.zero { color: #6b6255; } .box.v27 td.hot { font-weight: 700; color: #a3271d; } .box.v27 tr.tot td { border-top: 2px solid #1f1b16; border-bottom: 0; font-weight: 700; }
+
+/* the coach's tutorial and the toast */
+.coach-bubble .cb-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; font: 700 17px var(--f-head); } .cb-dots { display: inline-flex; gap: 5px; margin-left: auto; } .cb-dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); } .cb-dots i.on { background: var(--red); border-color: var(--red); }
+.coach-bubble p { margin: 0; }
+#toast { width: max-content; max-width: min(520px, calc(100vw - 32px)); box-sizing: border-box; padding: 11px 18px 11px 16px; border-left: 5px solid #e3ae2a; line-height: 1.45; text-align: left; }
+@media (max-width: 760px) { .coach { padding: 14px; } .coach-bubble { grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; padding: 14px; } .coach-bubble > svg { width: 56px; height: 56px; } .coach-bubble > div { display: contents; } .coach-bubble .cb-top { margin: 0; } .coach-bubble p, .coach-bubble .cb-btns { grid-column: 1 / -1; } }
+
+@media (max-width: 600px) {
+  .scoreboard table td, .scoreboard table th { padding: 2px 1px; } .scoreboard table th + th { width: auto; } .scoreboard td .cellv { min-width: 17px; padding: 0 1px; } .scoreboard td.r { padding-left: 5px; } .scoreboard .in { width: 7.4%; } .scoreboard tr > :nth-last-child(-n+2) { min-width: 21px; text-align: center; } .scoreboard .in.early { display: none; }
+  .log > div, .log > .rule { padding-left: 42px; } .log > .big, .log > .combo, .log > .echo { padding-left: 42px; }
+  .log > .inning { padding-left: 14px; font-size: 15px; } .log > .inning small { display: none; }
+  .clips.scraps li.lead { grid-template-columns: 118px minmax(0, 1fr); gap: 12px; font-size: 17px; } .clips.scraps li.lead .pv-shot { height: 78px; }
+  .box.v27 th, .box.v27 td { width: auto; padding: 6px 5px; } .box.v27 td:first-child svg { display: none; }
+}
+body.night .rcol i { background: #6f675a; } body.night .rcol.us i { background: #d2453a; }
+body.hc .log > div[data-m]::before { border-color: #000; color: #000; } body.hc .log > div.mk-hit::before, body.hc .log > div.mk-hr::before { background: #000; color: #fff; } body.hc .log > .inning { background: #fff; border-color: #000; } body.hc .log > .inning.last { background: #000; color: #fff; } body.hc .log > .inning.last .ib-score { color: #fff; }
+body.hc .log > .combo { background: #fff; border: 2px solid #000; } body.hc .rcol i { background: #8a8a8a; } body.hc .rcol.us i { background: #000; } body.hc .rcol, body.hc .rcol b, body.hc .box.v27 td { color: #000; }
+body.rm .flash.show { transform: translate(-50%, -50%) rotate(-6deg); } /* without the slam it must start at its resting size */

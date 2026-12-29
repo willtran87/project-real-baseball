@@ -22,7 +22,18 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.escHtml = escHtml;
   UW.cleanPlain = cleanPlain;
   UW.cleanColor = cleanColor;
-  UW.util = { clamp, pick, randint, chance, money, shuffle, escHtml, cleanPlain, cleanColor };
+  UW.util = { clamp, pick, randint, chance, money, shuffle, escHtml, cleanPlain, cleanColor, ordinal };
+  // Straight quotes become printed ones. Saved text is stored this way too, so a page reads the same before and after a reload.
+  UW.curl = s => String(s == null ? '' : s).replace(/(^|[\s([—–/])"/g, '$1“').replace(/"/g, '”')
+    .replace(/(^|[\s(“])'([^'\n]*[^\s'])'(?=[\s.,!?;:)”]|$)/g, '$1‘$2’').replace(/'/g, '’');
+  // The same for a line that carries tags. The tags are left alone, and a line break starts a new quote.
+  UW.print = html => {
+    const s = String(html == null ? '' : html).replace(/(<\/?[a-z][^>]*>)|&quot;|&#39;/gi, (m, tag) => tag || (m === '&quot;' ? '"' : "'"));
+    const br = t => /^<(br|p|div|li)\b/i.test(t), text = UW.curl(s.replace(/<\/?[a-z][^>]*>/gi, t => (br(t) ? '\n' : ''))); let i = 0;
+    return s.replace(/<\/?[a-z][^>]*>|[^<]+|</gi, m => { if (m[0] !== '<' || m === '<') return text.slice(i, i += m.length); if (br(m)) i++; return m; });
+  };
+  // An umpire's name can come back from an old save with its quotation marks changed or gone
+  UW.umpByName = n => { const k = s => String(s || '').replace(/[^a-z]/gi, '').toLowerCase(); return UW.UMPIRES.find(u => k(u.name) === k(n)); };
 
   // Extension points (career.js, achievements, etc. register here)
   UW.hooks = { newState: [], create: [], afterGame: [], newSeason: [], preOurPA: [], preTheirPA: [], halfStart: [], preMoment: [], fired: [] };
@@ -134,7 +145,8 @@ var UW = globalThis.UW = globalThis.UW || {};
       series: [], sIdx: 0, sGame: 0, results: [], playoff: null, outcome: null, lastGame: null,
       recentTags: [], copied: {}, leagueResist: {}, investigation: null, events: []
     };
-    Object.keys(UW.RULES).forEach(id => (S.rules[id] = { status: 'locked', uses: 0, total: 0 }));
+    // invented rules belong to the career that invented them, and packs are added by registerCustom
+    Object.keys(UW.RULES).filter(id => !UW.RULES[id].custom && !UW.RULES[id].pack).forEach(id => (S.rules[id] = { status: 'locked', uses: 0, total: 0 }));
     ['provocation', 'pace'].forEach(id => applyResearch(S, id));
 
     if (phil === 'villain') { applyResearch(S, 'humiliation'); S.ireMod = 1.1; S.villainy = 20; }
@@ -255,6 +267,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     S.rp -= n.cost;
     applyResearch(S, id);
     if (id === 'composure') scoutNext(S, true);
+    if (id === 'market') { S.faScouted = true; S.fa.forEach(f => (f.price = +(f.price * 0.75).toFixed(2))); } // works on today's pool, not only the next one
     return true;
   };
 
@@ -308,6 +321,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const st = randint(48, 68), ct = randint(46, 68);
     S.fa.push(pitcher({ stuff: st, control: ct, stamina: randint(22, 28), arch: pick(pool),
       price: +((0.4 + Math.max(0, st + ct - 100) * 0.05) * disc).toFixed(2) }));
+    S.fa.forEach(f => UW.distinctName(S, f));
     S.faScouted = !!S.research.market;
   }
   UW.refreshFA = refreshFA;
@@ -371,7 +385,7 @@ var UW = globalThis.UW = globalThis.UW || {};
                   return t ? `${sp.name}: ${UW.TAGS[t]} ${sp.triggers[t] > 1 ? 'sets him off' : 'does nothing for him'}.` : `Dossier opened on ${sp.name}.`; } },
     interview:{ name: 'Interview Free Agents', desc: 'Reveal the psych profiles of the free-agent pool.', can: S => !S.faScouted,
                 run: S => { S.faScouted = true; return 'You asked each free agent what makes them angry. Long answers.'; } },
-    meeting:  { name: 'Clubhouse Meeting', desc: '+15 morale. Explain "the system" again.', can: S => S.morale < 100,
+    meeting:  { name: 'Clubhouse Meeting', desc: '+15 morale. Explain “the system” again.', can: S => S.morale < 100,
                 run: S => { S.morale = clamp(S.morale + 15, 0, 100); return 'The coach drew a diagram of a bat flip. Morale +15.'; } },
     media:    { name: 'Talk Trash to Press', desc: '+6 villainy, +$0.25M, +5 heat, +5 rivalry.', can: () => true,
                 run: S => { S.villainy = clamp(S.villainy + 6, 0, 100); S.money += 0.25; S.heat += 5;
@@ -410,10 +424,26 @@ var UW = globalThis.UW = globalThis.UW || {};
     return last.replace(/[aeiou]/g, v => vowels[(vowels.indexOf(v) + 2) % 5]) + 'berger';
   }
 
-  function benchGuy(o) { return batter(Object.assign({ name: 'Bench: ' + pick(UW.LAST), contact: 44, power: 40, speed: 45, bench: true }, o || {})); }
+  // A substitute's first name is worked out from his last name, not drawn: another draw here would change every replay.
+  function subName(last, S, lineup) {
+    const taken = new Set((S ? UW.allPlayers(S) : []).concat(lineup || []).map(p => p.name));
+    let h = 0; for (const ch of last) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    for (let i = 0; i < UW.FIRST.length; i++) { const n = `${UW.FIRST[(h + i) % UW.FIRST.length]} ${last}`; if (!taken.has(n)) return n; }
+    return last;
+  }
+  // Your players, prospects, free agents and trade targets never share a name: news, quotes and records go by name. The newcomer gets another first name.
+  UW.distinctName = (S, p) => {
+    const all = UW.allPlayers(S).concat(S.farm || [], S.fa || [], (S.offseason || {}).rookies || [], ...Object.values(S.tradeBlock || {})).filter(x => x !== p);
+    if (all.some(x => x.name === p.name)) p.name = subName(p.name.split(' ').pop(), null, all);
+    return p;
+  };
+  const tonight = g => [...g.cast.keys()].concat(g.lineup, g.ourP); // no two men in one game share a name
+  function benchGuy(S, lineup, o) { return batter(Object.assign({ name: subName(pick(UW.LAST), S, lineup), contact: 44, power: 40, speed: 45, bench: true }, o || {})); }
 
   function buildLineup(S) {
-    return S.roster.map(p => (p.injured > 0 || p.suspended > 0 ? benchGuy() : p));
+    const out = [];
+    S.roster.forEach(p => out.push(p.injured > 0 || p.suspended > 0 ? benchGuy(S, out) : p));
+    return out;
   }
   function ourStarterFor(S) {
     for (let i = 0; i < 3; i++) {
@@ -435,6 +465,8 @@ var UW = globalThis.UW = globalThis.UW || {};
   }
 
   UW.Game = {};
+  // g.cool counts down at each top half. Made in the bottom half while they bat, a call would lose a turn before you hit again.
+  const coolFor = (g, n) => n + (!g.top && !weBat(g) ? 1 : 0);
 
   UW.Game.create = function (S, opts) {
     opts = opts || {};
@@ -451,7 +483,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (S.research.composure) { sp.scouted = true; sp.known = UW.notableTags(sp); }
     const lineup = buildLineup(S);
     const ourSP = ourStarterFor(S);
-    const ump = UW.UMPIRES.find(u => u.name === S.nextUmp) || pick(UW.UMPIRES);
+    const ump = UW.umpByName(S.nextUmp) || pick(UW.UMPIRES);
     const umem = (S.umps && S.umps[ump.name]) || { grudge: 0 };
     let umpMod = 1;
     modsOf(S).forEach(m => { if (m.ump) umpMod *= m.ump; });
@@ -468,8 +500,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       ourTilt: 0, oppTactics: (UW.TEAM_TACTICS[oppId] || []).concat((S.extraTactics || {})[oppId] || []), tacticP: 0.25 + O.rivalry / 200, gameTrig: {},
       mgr: (UW.MANAGERS || {})[oppId] || null, heatMult: 1,
       warned: false, brawled: false, signsBurned: false, signals: 3, fuse: 0, cool: 0,
-      instigators: lineup.filter(p => p.arch === 'instigator').length,
-      villain: lineup.some(p => p.arch === 'villain'),
+      cast: new Map(lineup.map((p, i) => [p, { slot: i }])), // everyone who played, for the box score, moods and games played
       active: new Set(), trig: {}, newCombos: [], events: [], log: [], done: false,
       ireTotal: 0, starterIre: 0, heatGain: 0, moraleHit: 0, noHitter: true, needHalf: true, hurt: new Set(), ejected: [],
       credit: new Map(), eventFrac: 0, malice: 0, ireByRule: {}, ireByTag: {}, grudged: new Set(),
@@ -500,6 +531,12 @@ var UW = globalThis.UW = globalThis.UW || {};
       log(g, 'big', `☠ NEMESIS: ${sp.name} has been waiting for this one. He starts at 15 ire and throws inside.`);
     }
 
+    // What kind of night it is counts from the first thing you do, pregame rules included
+    const ours = S.standings.us, theirs = S.standings[oppId] || { w: 0, l: 0 };
+    g.aheadOfUs = (theirs.w - theirs.l) > (ours.w - ours.l);
+    if (S.archRival === oppId) g.heatMult *= 1.2;
+    if (S.phase === 'playoffs') g.heatMult *= 1.5;
+
     // Pregame office rules
     if (g.active.has('story')) {
       fire(g, 'story', null, { text: `This morning's paper: "Source questions ${sp.name}'s commitment, conditioning, marriage."` });
@@ -523,17 +560,15 @@ var UW = globalThis.UW = globalThis.UW || {};
       S.pregame = null;
     }
     if (g.mgr) log(g, 'pbp', `Opposing manager: ${g.mgr.name} (${g.mgr.label}) — ${g.mgr.note}`);
-    const ours = S.standings.us, theirs = S.standings[oppId] || { w: 0, l: 0 };
-    g.aheadOfUs = (theirs.w - theirs.l) > (ours.w - ours.l);
     if (S.identity === 'spoilers' && g.aheadOfUs) log(g, 'rule', `SPOILERS: the ${T.name} are ahead of you in the standings. Ire +20% tonight.`);
     if (S.archRival === oppId) {
-      g.heatMult *= 1.2; addTilt(g, 10); g.ourTilt += 5;
+      addTilt(g, 10); g.ourTilt += 5;
       log(g, 'big', `⚔️ RIVALRY GAME. The ${T.name} are your arch-rivals. Everything matters more tonight (heat ×1.2, they start +10 tilt).`);
       (g.flashes = g.flashes || []).push({ big: 'RIVALRY GAME', small: `vs the ${T.name}`, type: 'rivalry' });
     }
-    if (sp.ace && !sp.hist.faced) log(g, 'big', `★ ACE: ${sp.name} "${sp.nick}". ${sp.bio}`);
+    if (sp.ace && !sp.hist.faced) log(g, 'big', `★ ACE: ${sp.name}${sp.name.includes(sp.nick) ? '' : ` "${sp.nick}"`}. ${sp.bio}`);
     if (S.phase === 'playoffs') {
-      g.heatMult = 1.5; g.ump.pat = Math.round(g.ump.pat * 0.8); g.ump.max = g.ump.pat; g.ump.start = g.ump.pat;
+      g.ump.pat = Math.round(g.ump.pat * 0.8); g.ump.max = g.ump.pat; g.ump.start = g.ump.pat;
       log(g, 'big', `📺 NATIONAL TV. Everything you do tonight is seen by everyone: heat ×1.5, villainy ×2, and ${g.ump.name} is on a short leash.`);
     }
     const stad = S.stadium || {};
@@ -542,7 +577,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (stad.clubhouse) { g.oppP.comp = clamp(g.oppP.comp - 5, 3, 100); log(g, 'rule', `${sp.name} spent the morning in your visiting clubhouse. The one with no hot water. <b>−5 composure</b>`); }
       if ((S.fans || {}).faithful >= 50) { addTilt(g, 4); log(g, 'pbp', `The Dirtbag Faithful are loud tonight.`); }
     } else if (O.rivalry >= 50) {
-      g.ourTilt = 6; log(g, 'warn', `The ${T.city} crowd hates you. Your guys feel it. (+6 your tilt)`);
+      g.ourTilt += 6; log(g, 'warn', `The ${T.city} crowd hates you. Your guys feel it. (+6 your tilt)`);
     }
     g.seed = seed; g.rng = rng; g.stepN = 0; g.rec = []; g.replay = opts.replay ? opts.replay.slice() : null;
     g.api = {
@@ -550,14 +585,18 @@ var UW = globalThis.UW = globalThis.UW || {};
       log: (t, text) => log(g, t, text), ask: (kind, text, options, def, ctx) => ask(g, kind, text, options, def, ctx),
       ireMult: (tag, actor) => ireMult(g, tag, actor), weBat: () => weBat(g), retalChance: (b, ire, pv) => retalChance(g, b, ire, pv),
       forceAdvance: b => forceAdvance(g, b), reach: (b, f) => reach(g, b, f), pushEvt: e => pushEvt(g, e), pullOurPitcher: () => { g.ourP.bf = 999; checkOurPitcher(g); },
-      combo: id => combo(g, id), hasRule: (p, r) => hasRule(g, p, r), estIre: (id, a, m) => estIre(g, id, a, m),
+      seeded: fn => seeded(g, fn), sub: o => benchGuy(S, tonight(g), o), combo: id => combo(g, id), hasRule: (p, r) => hasRule(g, p, r), estIre: (id, a, m) => estIre(g, id, a, m),
       finish: () => { if (!g.done) { endHalfLine(g); finish(g); } }
     };
     runHooks('create', S, g);
     return g;
   }
 
-  function log(g, t, text) { g.log.push({ t, text, inn: g.inning, top: g.top }); }
+  function log(g, t, text) {
+    text = String(text).replace(/([!?])\.$/, '$1'); // "on an error!." is one stop too many
+    if (t === 'pbp' && /[a-z]$/i.test(text)) text += '.';
+    g.log.push({ t, text, inn: g.inning, top: g.top });
+  }
   // Notable events also become full-screen "turning point" stamps in the UI
   const FLASHES = {
     chased: e => ['CHASED!', `${e.who} is gone`], pitcherMeltdown: e => ['MELTDOWN!', `${e.who} ejected`],
@@ -588,7 +627,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (actor.arch === 'diva') m *= 1.8;
     }
     modsOf(S).forEach(md => { if (md.tag && md.tag === tag && md.mult) m *= md.mult; });
-    m *= 1 + 0.15 * g.instigators;
+    m *= 1 + 0.15 * (g.lineup.filter(p => p.arch === 'instigator').length + (g.ourP.starter && g.ourP.arch === 'instigator' ? 1 : 0)); // while he plays
     if (S.identity === 'villains') m *= 1.1;
     if (S.identity === 'analysts') m *= 0.9;
     if (S.identity === 'spoilers' && g.aheadOfUs) m *= 1.2;
@@ -745,6 +784,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // --- scoring & base running ---------------------------------------------
   function reach(g, runner, frac) { if (weBat(g) && runner) g.credit.set(runner, frac || 0); }
   function runScores(g, runner, ctx) {
+    if (ctx !== 'HR' && !g.top && g.inning >= 9 && homeScore(g) > awayScore(g)) { g.credit.delete(runner); return; } // a walk-off ends on the winning run, except on a homer
     if (weBat(g)) {
       g.score.us++;
       const c = 1 - (1 - (g.credit.get(runner) || 0)) * (1 - g.eventFrac);
@@ -915,8 +955,9 @@ var UW = globalThis.UW = globalThis.UW || {};
   function checkOurPitcher(g) {
     const P = g.ourP;
     if (P.bf >= P.stamina) {
-      log(g, 'pbp', `${P.name} hands it to your bullpen.`);
-      g.ourP = { src: null, name: 'Bullpen: ' + pick(UW.LAST), stuff: 54 + (g.S.research.tunnel ? 4 : 0), control: 54,
+      const nw = subName(pick(UW.LAST), g.S, tonight(g));
+      log(g, 'pbp', `${P.name} hands it to your bullpen. ${nw} takes over.`);
+      g.ourP = { src: null, name: nw, stuff: 54 + (g.S.research.tunnel ? 4 : 0), control: 54,
         stamina: 99, bf: 0, starter: false, comp: 70, base: 70, arch: 'none' };
     }
   }
@@ -924,7 +965,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   function subOut(g, p, why) {
     const i = g.lineup.indexOf(p);
     if (i < 0) return;
-    g.lineup[i] = benchGuy();
+    g.lineup[i] = benchGuy(g.S, tonight(g));
     log(g, 'pbp', `${g.lineup[i].name} replaces ${p.name} (${why}).`);
     [0, 1, 2].forEach(k => {
       if (g.bases[k] === p) { g.bases[k] = g.lineup[i]; g.credit.set(g.lineup[i], g.credit.get(p) || 0); g.credit.delete(p); }
@@ -969,6 +1010,8 @@ var UW = globalThis.UW = globalThis.UW || {};
           if (hasRule(g, bat, 'mound')) fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 });
         } else if (o === 'subtle') {
           fire(g, 'admire', bat, { mult: 0.35, heatMult: 0.25, text: `${bat.name} takes one extra, deniable half-second at the plate. Then a slightly-too-slow trot.` });
+        } else if (!label && hasRule(g, bat, 'mound')) { // nobody told him to behave: his assigned rule stands
+          fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 });
         } else {
           log(g, 'pbp', `${bat.name} puts his head down and runs. Respectful. Boring.`);
           moodTo(g, bat, bat.arch === 'showboat' || bat.arch === 'diva' ? -6 : bat.arch === 'none' ? 2 : 0);
@@ -1001,9 +1044,9 @@ var UW = globalThis.UW = globalThis.UW || {};
           log(g, 'rule', `Your coach jogs out and apologizes to ${g.ump.name}. It seems sincere. It is not.`);
         } else log(g, 'pbp', `You keep working ${g.ump.name}. He's glaring now.`);
         break;
-      case 'bunt': g.nextBunt = o === 'bunt'; break;
+      case 'bunt': g.nextBunt = o === 'bunt'; if (label) g.buntCall = g.inning + ':' + o; break;
       case 'rally':
-        if (o === 'cool') { addTilt(g, -25); P.ire = Math.max(0, P.ire - 10); g.cool = Math.max(g.cool, 1); log(g, 'rule', `🧊 You call off the dogs. Your dugout studies its shoes.`); }
+        if (o === 'cool') { addTilt(g, -25); P.ire = Math.max(0, P.ire - 10); g.cool = Math.max(g.cool, coolFor(g, 1)); log(g, 'rule', `🧊 You call off the dogs. Your dugout studies its shoes.`); }
         else if (o === 'pour') { g.fuse = 3; addTilt(g, 5); log(g, 'rule', `🔥 You pour gasoline on it. Next three hitters: sell it.`); }
         else log(g, 'pbp', `You ride it out.`);
         break;
@@ -1094,7 +1137,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     let pr = (ire - thresh + 6) / 150 * P.agg * (1 + grudge * 0.6);
     if (g.mgr && g.mgr.style === 'hothead') pr *= 1.4;
     if (provoke > 0) pr *= 2.2;
-    if (g.villain && bat.arch !== 'villain') pr *= 0.15;
+    if (bat.arch !== 'villain' && g.lineup.some(p => p.arch === 'villain')) pr *= 0.15;
     if (bat.arch !== 'enforcer' && g.lineup.some(p => p.arch === 'enforcer')) pr *= 0.5;
     if (bat.arch === 'villain') pr *= 2;
     return clamp(pr, 0, 0.6);
@@ -1185,7 +1228,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const S = g.S, P = g.oppP;
     g.brawled = true;
     log(g, 'big', `🥊 ${bat.name} CHARGES THE MOUND. BENCHES CLEAR. A relief pitcher is seen sprinting in from the bullpen just to stand there.`);
-    log(g, 'warn', `${g.ump.name} ejects ${bat.name} and ${P.name}. ${bat.name} will be suspended 2 games.`);
+    log(g, 'warn', `${g.ump.name} ejects ${bat.name} and ${P.name}.${!bat.bench && bat.arch !== 'enforcer' ? ` ${bat.name} will be suspended 2 games.` : ''}`);
     pushEvt(g, { type: 'brawl', who: bat.name, by: P.name, starter: P.starter });
     g.ejected.push(bat.name, P.name);
     g.heatGain += 10; addTilt(g, 15);
@@ -1197,7 +1240,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     moodTo(g, bat, bat.arch === 'hothead' || bat.arch === 'enforcer' ? 10 : 3);
     if (onBase) subOut(g, bat, 'ejected');
     else {
-      const sub = benchGuy();
+      const sub = benchGuy(g.S, tonight(g));
       const i = g.lineup.indexOf(bat);
       if (i >= 0) g.lineup[i] = sub;
       forceAdvance(g, sub); reach(g, sub, 1);
@@ -1225,14 +1268,15 @@ var UW = globalThis.UW = globalThis.UW || {};
     // Pinch agitator
     if (g.agitator) {
       g.agitator = false;
-      const ag = benchGuy({ name: 'Pinch Agitator ' + pick(UW.LAST), contact: 42, power: 35, speed: 58, arch: 'pest' });
+      const ag = benchGuy(g.S, tonight(g), { contact: 42, power: 35, speed: 58, arch: 'pest' });
       g.lineup[idx] = ag;
-      log(g, 'pbp', `${ag.name} pinch-hits for ${bat.name}.`);
+      log(g, 'pbp', `${ag.name}, professional agitator, pinch-hits for ${bat.name}.`);
       bat = ag;
       const x = 14 * ireMult(g, 'chatter', ag);
       addIre(g, x); P.comp = clamp(P.comp - 6, 3, 100); g.ump.pat -= 6; g.heatGain += 1.5;
       log(g, 'rule', `${ag.name} steps out four times, asks for a new bat, and compliments ${P.name}'s "brave haircut." <b>+${Math.round(x)} ire</b>`);
     }
+    if (!g.cast.has(bat)) g.cast.set(bat, { slot: idx, sub: true });
     const pestM = bat.arch === 'pest' ? 1.6 : 1;
 
     // wild pitch with runners on
@@ -1319,7 +1363,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     // sacrilegious bunt
     if (hasRule(g, bat, 'bunt')) {
       const dealing = g.inning >= 4 && g.noHitter && P.starter;
-      const go = g.nextBunt !== null ? g.nextBunt : chance(dealing ? 0.75 : P.comp > 55 ? 0.12 : 0);
+      const go = g.nextBunt !== null ? g.nextBunt : chance(dealing ? 0.75 : P.comp > 55 ? 0.12 : 0) && !(dealing && g.buntCall === g.inning + ':swing'); // you said to respect it
       g.nextBunt = null;
       if (go) { bunt(g, bat, dealing); P.bf++; afterOurPA(g); return; }
     }
@@ -1332,7 +1376,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     echoTick(g, out.res, 'us');
     afterOurPA(g);
     // umpire on the edge?
-    if (!g.ump.hostile && g.ump.pat > 0 && g.ump.pat <= 15 && !g.asked.ump) {
+    if (!g.done && !g.ump.hostile && g.ump.pat > 0 && g.ump.pat <= 15 && !g.asked.ump) {
       g.asked.ump = true;
       ask(g, 'ump', `<b>${g.ump.name}</b>'s patience is nearly gone (${Math.round(g.ump.pat)}). Next complaint could get someone tossed — and turn the zone against you.`, [
         { id: 'keep', label: 'Keep working him', desc: 'Keep the borderline calls coming. Risk an ejection.', odds: `${Math.max(1, Math.ceil(g.ump.pat / 5))} more complaint${Math.ceil(g.ump.pat / 5) === 1 ? '' : 's'} until someone is tossed` },
@@ -1401,7 +1445,7 @@ var UW = globalThis.UW = globalThis.UW || {};
               { id: 'subtle', label: 'A subtle extra beat', desc: 'A little ire, very little heat.', odds: `≈+${Math.round(estIre(g, 'admire', bat, 0.35))} ire` },
               { id: 'head', label: 'Head down, run', desc: 'No ire. Ballplayers appreciate it.' }
             ], assigned ? 'admire' : 'head', { bat });
-          } else if (hasRule(g, bat, 'mound')) fire(g, 'mound', bat, { mult: 1 });
+          } else if (hasRule(g, bat, 'mound')) fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 });
         }
         return;
       default:
@@ -1451,6 +1495,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       forceAdvance(g, bat);
       addTilt(g, 12); g.heatGain += 3; g.O.rivalry = clamp(g.O.rivalry + 5, 0, 100);
       log(g, 'big', `💢 ${P.name} plants one in ${bat.name}'s back. Message returned.`);
+      echoTick(g, 'HBP', 'them');
       pushEvt(g, { type: 'hitBack', who: bat.name, by: P.name });
       if (g.warned) {
         log(g, 'big', `Warnings were in effect. ${P.name} is EJECTED.`);
@@ -1552,7 +1597,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       case '2B': double(g, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pbp(g, '2B')}.`); break;
       case '3B': advanceAll(g, 3, bat); g.hits.them++; log(g, 'pbp', `${bat.name} ${pbp(g, '3B')}.`); break;
       case 'HR':
-        advanceAll(g, 4, null); g.score.them++; g.halfRuns++; g.hits.them++; log(g, 'hrthem', `${bat.name} ${pbp(g, 'HR')}`);
+        advanceAll(g, 4, null, 'HR'); g.score.them++; g.halfRuns++; if (g.rally) g.rallyRuns = (g.rallyRuns || 0) + 1; g.hits.them++; log(g, 'hrthem', `${bat.name} ${pbp(g, 'HR')}`);
         if (useTactic(g, 'admire') && cf) {
           P.comp = clamp(P.comp - 8 * cf, 25, 100); addOurTilt(g, 6);
           log(g, 'warn', `${bat.name} stands and admires it. The ${g.T.name} learned that from somebody.`);
@@ -1624,6 +1669,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   function endHalfLine(g) { const side = weBat(g) ? 'us' : 'them'; g.line[side][g.inning - 1] = g.halfRuns; }
   function finish(g) {
     g.done = true;
+    if (g.pending && g.pending.kind !== 'homer') g.pending = null; // only a walk-off homer is still worth a decision
     g.win = g.score.us > g.score.them;
     log(g, 'inning', `FINAL: ${g.S.teamName} ${g.score.us}, ${g.T.name} ${g.score.them}`);
   }
@@ -1674,7 +1720,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     jockey:{ name: 'Bench Jockey',   desc: 'Immediate +12 ire on the pitcher, +6 tilt, +3 heat.' },
     cool:  { name: 'Cool It Down',   desc: '−25 tilt, −20 pitcher ire. No brawls or retaliation for 2 innings.' }
   };
-  UW.Game.canCall = (g, id) => !g.done && !g.pending && weBat(g) && g.outs === 0 && !g.halfPA && !g.halfPlay && !(g.playsUsed || {})[id];
+  UW.Game.canCall = (g, id) => !g.done && !g.pending && !g.needHalf && weBat(g) && g.outs === 0 && !g.halfPA && !g.halfPlay && !(g.playsUsed || {})[id];
   UW.Game.callPlay = function (g, id) {
     if (!UW.Game.canCall(g, id)) return false;
     UW.Game.record(g, 'call', id);
@@ -1698,7 +1744,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       log(g, 'rule', `📣 COACH SIGNAL: Your coach personally questions ${g.oppP.name}'s heart, lineage and hairline. <b>+${Math.round(x)} ire</b>`);
     }
     if (id === 'cool') {
-      g.tilt = Math.max(0, g.tilt - 25); g.oppP.ire = Math.max(0, g.oppP.ire - 20); g.cool = 2; g.ourTilt = Math.max(0, g.ourTilt - 30);
+      g.tilt = Math.max(0, g.tilt - 25); g.oppP.ire = Math.max(0, g.oppP.ire - 20); g.cool = coolFor(g, 2); g.ourTilt = Math.max(0, g.ourTilt - 30);
       log(g, 'rule', `🧊 COACH SIGNAL: Cool It Down. Your dugout sits quietly, like hostages.`);
     }
   }
@@ -1836,7 +1882,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         if (p.suspended > 0) p.suspended--;
       }
     });
-    g.lineup.forEach(p => { if (p.stats) p.stats.g++; });
+    g.cast.forEach((_, p) => { if (p.stats) p.stats.g++; });
 
     // standings
     if (S.phase === 'office') {
@@ -1917,14 +1963,14 @@ var UW = globalThis.UW = globalThis.UW || {};
       headline(S, `League fines ${S.teamName} ${money(fine)} for ${FINE[((S.day || 0) * 5 + (S.season || 1) * 3) % FINE.length]}`);
     }
     if (S.investigation && !UW.usable(S, S.investigation.rule)) S.investigation = null;
-    if (heatBefore < 70 && S.heat >= 70 && S.heat < 100 && !S.investigation && S.day - (S.lastHearing || -99) >= 5) {
+    if (heatBefore < 70 && S.heat >= 70 && S.heat < 100 && !S.investigation && (!S.lastHearing || S.lastHearing > S.day || S.day - S.lastHearing >= 5)) {
       const r = topUsedRule(S);
       if (r) {
         S.investigation = { rule: r, day: S.day };
         S.lastHearing = S.day;
         S.events.push({ type: 'hearing', ctx: { rule: r } });
         rep.investigation = r;
-        headline(S, `League opens formal inquiry into ${S.teamName}'s use of "${UW.RULES[r].name}"`);
+        headline(S, `League opens formal inquiry into ${S.teamName}${/s$/i.test(S.teamName) ? "'" : "'s"} use of "${UW.RULES[r].name}"`);
       }
     }
     if (S.heat >= 100) {
@@ -2018,6 +2064,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
     if (S.research.composure && UW.nextOpp(S) && S.phase !== 'over') { const n = UW.nextStarter(S); n.scouted = true; n.known = UW.notableTags(n); }
     runHooks('afterGame', S, g, rep);
+    for (const h of S.headlines) { if (h.day !== S.day) break; h.day--; } // tonight's stories all carry tonight's game number
     S.lastGame = rep;
     return rep;
   };

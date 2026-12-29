@@ -28,6 +28,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     return Object.entries(UW.ACHIEVEMENTS).filter(([k, v]) => v.unlocks && a[k]).map(([, v]) => v.unlocks);
   };
   function award(S, id, rep) {
+    if (S.exhibition) return; // one game, nothing saved
     const a = UW.achievements();
     if (a[id]) return;
     a[id] = { date: new Date().toISOString().slice(0, 10), team: S.teamName };
@@ -70,7 +71,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const list = p.kind === 'pit' ? S.pitchers : S.roster;
     const i = list.indexOf(p);
     if (i < 0) return;
-    np = np || replacement(p);
+    np = np || UW.distinctName(S, replacement(p));
     if (np.kind === 'bat') np.pos = p.pos;
     list[i] = np;
     return np;
@@ -84,6 +85,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (!err && f) { initPlayer(f); f.salary = salaryFor(f); f.years = randint(1, 3); f.mood = 65; }
     return err;
   };
+  // an event can lose its subject before it is answered (an arc, a trade): drop it instead of crashing on his name
+  UW.dropStaleEvents = S => { S.events = S.events.filter(e => (!['objector', 'raise', 'cooler', 'truce'].includes(e.type) || UW.EVENTS[e.type].can(S)) && (e.type !== 'tradeDemand' || UW.allPlayers(S).some(p => p.id === e.ctx.id))); };
+  const origResolve = UW.resolveEvent;
+  UW.resolveEvent = (S, o) => { const r = origResolve(S, o); initAll(S); UW.dropStaleEvents(S); return r; };
   const origLoop = UW.doLoophole;
   UW.doLoophole = (S, id) => { const ok = origLoop(S, id); if (ok) award(S, 'lawyered'); return ok; };
 
@@ -116,6 +121,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       [b, p].forEach(x => { initPlayer(x); x.team = t.id; });
       S.tradeBlock[t.id] = [b, p];
     });
+    Object.values(S.tradeBlock).forEach(l => l.forEach(x => UW.distinctName(S, x)));
   }
   UW.refreshTradeBlock = refreshTradeBlock;
   UW.tradeValue = p => {
@@ -138,10 +144,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     const cash = fix2(Math.max(0, gap * 0.12 * tax) * (S.priceMult || 1));
     return { them, you, team, cash, tax };
   };
-  UW.doTrade = (S, theirId, yourId) => {
+  UW.doTrade = (S, theirId, yourId, straightUp) => {
     const q = UW.tradeQuote(S, theirId, yourId);
     if (q.err) return q.err;
-    if (S.money < q.cash) return 'Not enough money to cover the difference.';
+    if (straightUp) q.cash = 0;
+    if (q.cash && S.money < q.cash) return 'Not enough money to cover the difference.';
     S.money = fix2(S.money - q.cash);
     const list = q.you.kind === 'pit' ? S.pitchers : S.roster;
     const i = list.indexOf(q.you);
@@ -233,9 +240,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       resolve: (S, c, o) => {
         if (o !== 'accept') return 'Deadline passes quietly.';
         S.deadlinePassed = false;
-        const q = UW.tradeQuote(S, c.theirId, c.yourId);
-        let msg = 'The deal fell through.';
-        if (!q.err) { const keep = S.money; S.money += q.cash; UW.doTrade(S, c.theirId, c.yourId); S.money = keep; msg = 'Deal done.'; }
+        const msg = UW.doTrade(S, c.theirId, c.yourId, true) ? 'The deal fell through.' : 'Deal done.'; // straight up, no cash
         S.deadlinePassed = true;
         return msg;
       }
@@ -264,14 +269,14 @@ var UW = globalThis.UW = globalThis.UW || {};
       can: S => !S.sponsors.bank && S.tame >= 3,
       title: () => 'A wholesome sponsor returns',
       text: () => 'Hollis Family Savings & Loan noticed you\'ve "calmed down lately" and would like to sponsor you again.',
-      options: () => [{ id: 'yes', label: 'Sign them', desc: '+$0.05M per game. They leave after a brawl or a ban.' }, { id: 'no', label: 'No thanks', desc: 'Nothing.' }],
+      options: S => [{ id: 'yes', label: 'Sign them', desc: `+${money(UW.sponsorPay(S, 'bank'))} per game. They leave after a brawl or a ban.` }, { id: 'no', label: 'No thanks', desc: 'Nothing.' }],
       resolve: (S, c, o) => { if (o === 'yes') { S.sponsors.bank = true; return 'The bank is back. Please behave.'; } return 'Declined.'; }
     },
     cleatsOffer: {
       can: S => !S.sponsors.cleats && S.standings.us.w + S.standings.us.l >= 6 && S.standings.us.w / Math.max(1, S.standings.us.w + S.standings.us.l) >= 0.55,
       title: () => 'Bulldog Cleats calls',
       text: () => 'A shoe company wants to sponsor "a winner, whatever that looks like."',
-      options: () => [{ id: 'yes', label: 'Sign them', desc: '+$0.04M per game while you stay above .400.' }, { id: 'no', label: 'No thanks', desc: 'Nothing.' }],
+      options: S => [{ id: 'yes', label: 'Sign them', desc: `+${money(UW.sponsorPay(S, 'cleats'))} per game while you stay above .400.` }, { id: 'no', label: 'No thanks', desc: 'Nothing.' }],
       resolve: (S, c, o) => { if (o === 'yes') { S.sponsors.cleats = true; return 'Your players now wear very aggressive cleats.'; } return 'Declined.'; }
     }
   });
@@ -330,7 +335,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     S.nextUmp = pick(UW.UMPIRES).name;
 
     // --- moods & arcs
-    const played = new Set(g.lineup.map(p => p.id).concat(g.ourStarter ? [] : []));
+    const played = new Set([...g.cast.keys()].map(p => p.id));
     if (g.ourP && g.ourP.src) played.add(g.ourP.src.id);
     played.add((S.pitchers[(S.rotation + 2) % 3] || {}).id);
     let sum = 0, n = 0;
@@ -360,6 +365,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (p.mood <= 18 && !p.demanded && !S.events.some(e => e.type === 'tradeDemand')) S.events.push({ type: 'tradeDemand', ctx: { id: p.id } });
     });
     S.morale = clamp(S.morale + (sum / n - S.morale) * 0.15, 0, 100);
+    UW.dropStaleEvents(S);
 
     // --- commissioner vendetta & season bookkeeping
     S.career.malice += g.malice;
@@ -396,17 +402,21 @@ var UW = globalThis.UW = globalThis.UW || {};
         S.deadlinePassed = true;
         const team = pick(UW.TEAMS).id, them = pick(S.tradeBlock[team]);
         const yours = pick(them.kind === 'pit' ? S.pitchers : S.roster);
-        if (S.opps[team].rivalry < 80) S.events.push({ type: 'deadline', ctx: { team, theirId: them.id, yourId: yours.id, theirName: them.name, yourName: yours.name } });
+        if (S.opps[team].rivalry < 80 && UW.tradeValue(them) - UW.tradeValue(yours) <= 14) S.events.push({ type: 'deadline', ctx: { team, theirId: them.id, yourId: yours.id, theirName: them.name, yourName: yours.name } });
         rep.notes.push('Trade deadline has passed after today');
       }
-      if (S.day > 4 && !UW.modsOf(S).length && chance(0.1)) {
+      if (S.day > 4 && !UW.modsOf(S).some(m => !m.permanent) && chance(0.1)) {
         const c = pick(UW.CRACKDOWNS);
         S.mods.push(Object.assign({}, c, { until: S.day + c.games }));
         S.headlines.unshift({ day: S.day, text: c.text });
         rep.notes.push(c.text);
       }
       if (S.sGame === 0 && S.day > 0 && !S.events.some(e => e.type === 'presser')) S.events.push({ type: 'presser', ctx: {} });
-      if (S.day % 5 === 0) refreshTradeBlock(S);
+      if (S.day % 5 === 0) {
+        const d = S.events.find(e => e.type === 'deadline'), keep = d && S.tradeBlock[d.ctx.team].find(p => p.id === d.ctx.theirId);
+        refreshTradeBlock(S);
+        if (keep) S.tradeBlock[d.ctx.team][keep.kind === 'bat' ? 0 : 1] = keep;
+      }
     }
     if (S.phase === 'playoffs' && S.playoff.w + S.playoff.l === 0) S.events.push({ type: 'presser', ctx: {} });
     // sponsor offers sometimes
@@ -434,6 +444,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (S.money < 0) award(S, 'broke', rep);
 
     // --- season over
+    if (rep.series && rep.series.w === 3) S.sweptThisSeason = true;
     if (S.phase === 'over' && !S.seasonClosed) closeSeason(S, rep);
   });
 
@@ -536,6 +547,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const rp = UW.makeBatter({ kind: 'pit', pos: 'SP', stuff: randint(46, 58), control: randint(44, 56), stamina: randint(22, 27), arch: pick(UW.ARCH_POOL) });
     initPlayer(rp); rp.age = randint(20, 22); rp.salary = 0.25; rp.years = 3; rp.rookie = true; rookies.push(rp);
     S.offseason = { expiring, rookies, mentored: false, trained: 0, log: [] };
+    rookies.forEach(r => UW.distinctName(S, r));
     return true;
   };
   UW.offResign = (S, id) => {
@@ -576,13 +588,14 @@ var UW = globalThis.UW = globalThis.UW || {};
     const p = UW.allPlayers(S).find(x => x.id === id);
     if (S.offseason.trained >= 2) return 'Two training camps per offseason.';
     if (S.rp < 4) return 'Training costs 4 RP.';
-    if (!p || p[stat] === undefined) return 'Pick a player and a rating.';
+    if (!p || !(p.kind === 'pit' ? ['stuff', 'control'] : ['contact', 'power', 'speed']).includes(stat)) return 'Pick a player and a rating.';
     S.rp -= 4; p[stat] += 3; S.offseason.trained++;
     return `${p.name}: ${stat} +3.`;
   };
   UW.buyLegacy = (S, id) => {
     if (S.legacyPts <= 0 || S.legacy[id]) return 'Not available.';
     S.legacy[id] = true; S.legacyPts--;
+    if (id === 'agents' && S.offseason) UW.allPlayers(S).filter(p => S.offseason.expiring.includes(p.id)).forEach(p => (p.ask = fix2(p.ask * 0.8)));
     applyLegacy(S);
     return `Legacy: ${UW.LEGACY[id].name}.`;
   };
@@ -643,7 +656,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     Object.assign(S, {
       day: 0, phase: 'office', heat: 20, malice: 0, results: [], playoff: null, outcome: null, investigation: null,
       events: [], mods: (S.mods || []).filter(m => m && m.permanent), bansThisSeason: 0, peakHeat: 0, allstarDone: false, deadlinePassed: false, seasonClosed: false,
-      recentTags: [], sIdx: 0, sGame: 0, rotation: 0, actions: 2, offseason: null, lastGame: null, scenarioResult: null, hitVillain100: false
+      recentTags: [], sIdx: 0, sGame: 0, rotation: 0, actions: 2, offseason: null, lastGame: null, scenarioResult: null, hitVillain100: false, lastHearing: null, _celebrated: false, _trophySeen: false
     });
     S.standings = { us: { w: 0, l: 0 } };
     UW.TEAMS.forEach(t => (S.standings[t.id] = { w: 0, l: 0 }));
@@ -660,6 +673,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     UW.refreshFA(S);
     refreshTradeBlock(S);
     initAll(S);
+    if (S.legacy.network || S.research.composure) { // opening day's starter is scouted like every other one
+      const sp = UW.nextStarter(S), tags = UW.notableTags(sp); sp.scouted = true;
+      (S.research.composure ? tags : tags.slice(0, 1)).forEach(t => { if (!sp.known.includes(t)) sp.known.push(t); });
+    }
     S.nextUmp = pick(UW.UMPIRES).name;
     S.events.push({ type: 'presser', ctx: {} });
     S.headlines.unshift({ day: 0, text: `SEASON ${S.season}: ${S.teamName} return. The league has "prepared materials."` });
@@ -732,16 +749,18 @@ var UW = globalThis.UW = globalThis.UW || {};
   // and strips HTML/attribute metacharacters (<>&"') from every untrusted text segment.
   const TAG_OK = /^<\/?(b|i|em|strong|u|s|span)( class="[\w -]*")?>$|^<br ?\/?>$/i;
   const TAG_RE = /<[^>]*>?/g;
+  // quotes become printed quotes and a lone "&" stays; nothing that could end an attribute or start an entity survives
+  const plain = s => UW.curl(s.replace(/[<>]|&(?!\s)/g, ''));
   const stripOutsideTags = s => {
     const str = String(s == null ? '' : s);
     let out = '', last = 0, m;
     TAG_RE.lastIndex = 0;
     while ((m = TAG_RE.exec(str)) !== null) {
-      out += str.slice(last, m.index).replace(/[<>&"']/g, '');
+      out += plain(str.slice(last, m.index));
       if (TAG_OK.test(m[0])) out += m[0];
       last = m.index + m[0].length;
     }
-    out += str.slice(last).replace(/[<>&"']/g, '');
+    out += plain(str.slice(last));
     return out;
   };
   UW.cleanText = t => String(t == null ? '' : t).replace(TAG_RE, tag => (TAG_OK.test(tag) ? tag : ''));
@@ -788,6 +807,8 @@ var UW = globalThis.UW = globalThis.UW || {};
       }
     }
     if (depth === 0) {
+      const ump = UW.umpByName(o.nextUmp);
+      if (ump) o.nextUmp = ump.name;
       if (typeof o.teamName === 'string') o.teamName = UW.cleanPlain(o.teamName, 32) || 'Port Hollis Dirtbags';
       if (typeof o.code === 'string' && !/^[A-Z0-9-]{1,32}$/i.test(o.code)) o.code = null;
       if (o.teamNames && typeof o.teamNames === 'object' && !Array.isArray(o.teamNames)) {
@@ -1031,7 +1052,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.ACTIONS.daily = {
     dyn: S => UW.DAILY_OPS[S.dailyOp] || { name: 'No opportunity today', desc: '' },
     name: "Today's Opportunity", desc: '',
-    can: S => !!S.dailyOp && !S.dailyUsed,
+    can: S => !!S.dailyOp && !S.dailyUsed && S.money >= ({ psychologist: 0.2, donation: 0.25 }[S.dailyOp] || 0),
     run: S => {
       S.dailyUsed = true;
       switch (S.dailyOp) {
@@ -1094,6 +1115,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
   const DKEY = 'unwritten-daily';
   UW.dailyResults = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { return {}; } };
+  UW.sponsorPay = (S, k) => fix2(UW.SPONSORS[k].pay * 30 / UW.totalGames(S)); // a short season pays the same total
   UW.dailyShare = S => {
     const st = S.standings.us;
     const res = { champion: '🏆 Champion', lost: UW.lostSemi(S) ? 'Semifinalist' : '🥈 Runner-up', missed: '❌ Missed playoffs' }[S.outcome] || 'in progress';
@@ -1160,12 +1182,12 @@ var UW = globalThis.UW = globalThis.UW || {};
 
     // office resets
     S.dailyOp = pick(Object.keys(UW.DAILY_OPS)); S.dailyUsed = false;
-    if (S.sGame === 0) S.filmUses = 0;
+    if (S.phase === 'playoffs' ? S.playoff && S.playoff.w + S.playoff.l === 0 : S.sGame === 0) S.filmUses = 0; // a new series, not every playoff game
 
     rivalStep(S, rep);
 
     // daily challenge result
-    if (S.daily && S.phase === 'over') {
+    if (S.daily && S.phase === 'over' && (S.season || 1) === 1) {
       const d = UW.dailyResults();
       d[S.daily] = { w: S.standings.us.w, l: S.standings.us.l, outcome: S.outcome, malice: +S.malice.toFixed(1) };
       try { localStorage.setItem(DKEY, JSON.stringify(d)); } catch (e) { /* ignore */ }
@@ -1350,7 +1372,9 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ------------------------------------------------------------- hooks
   UW.hooks.newState.push(S => {
     // First-session tuning: open against the volatile Lumberjacks, with a free look at their starter
-    const i = S.series.findIndex(x => x.opp === 'lumberjacks');
+    // take the swap that doesn't make you play anyone twice in a row, when there is one
+    const at = S.series.map((x, k) => (x.opp === 'lumberjacks' ? k : -1)).filter(k => k > 0), t0 = S.series[0].opp;
+    const i = S.series[0].opp === 'lumberjacks' ? 0 : (at.find(k => k > 1 && S.series[k - 1].opp !== t0 && (S.series[k + 1] || {}).opp !== t0) || at[0]);
     if (i > 0) { const t = S.series[0].opp; S.series[0].opp = 'lumberjacks'; S.series[i].opp = t; UW._startSeries(S, 'lumberjacks'); }
     const sp = UW.nextStarter(S);
     sp.scouted = true; const top = UW.notableTags(sp)[0]; if (top && !sp.known.includes(top)) sp.known.push(top);
@@ -1375,7 +1399,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (kind === 'injury') { const p = S.roster.filter(x => !x.injured).sort((a, b) => (b.contact + b.power) - (a.contact + a.power))[0]; if (p) { ctx.id = p.id; ctx.name = p.name; } else ctx.kind = 'surge'; }
       if (ctx.kind === 'surge') {
         const t = UW.standingsSorted(S).find(r => r.id !== 'us'); ctx.team = t.id;
-        S.standings[t.id].w += 2; S.standings[t.id].l = Math.max(0, S.standings[t.id].l - 2);
+        if (!UW.isOff(S, 'crises')) { S.standings[t.id].w += 2; S.standings[t.id].l = Math.max(0, S.standings[t.id].l - 2); }
       }
       S.events.push({ type: 'crisis', ctx });
     }
