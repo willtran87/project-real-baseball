@@ -22,7 +22,7 @@
     "live": "node tools/live.js"
   },
   "devDependencies": {
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "playwright": "^1.66.1"
   }
