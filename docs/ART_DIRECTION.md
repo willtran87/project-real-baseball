@@ -172,6 +172,17 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **Clippings** follow the width of their card, not of the screen.
 - **People are found by name** in news and records, so a new player must go through `UW.distinctName`.
 
+## The keyboard, the header and the season in pictures (v28)
+
+- **Focus survives a redraw** because `focusSel` finds the same control again by its `id` or `data-` attributes. Give every new control attributes that tell it apart from its neighbors.
+- **Panels that redraw during a game** go through `setHTML`, which leaves them alone when nothing changed. Otherwise the keyboard and the screen reader lose their place.
+- **Windows** take their name from their first heading, so give each one a heading.
+- **Objects drawn in SVG** have no `click()`. The key handler calls `onClick` for them.
+- **What the page remembers about a career** (picked rule, projection, assistant notes, last replay) is reset in `clearDesk`. Add new ones there.
+- **A kept front page** gets its picture from its headline (`ART.shamePhoto`), so the two always agree.
+- **"Quiet" stories** need a quiet game: check `quiet(rep)` in `art3.js` before adding a calm line.
+- **Playfair's number sign** is hairline thin. Headlines say "No. 2".
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).

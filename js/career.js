@@ -24,6 +24,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.achievements = () => { try { return UW.cleanAchievements(JSON.parse(localStorage.getItem(AKEY))); } catch (e) { return {}; } };
   const saveAch = a => { try { localStorage.setItem(AKEY, JSON.stringify(a)); } catch (e) { /* ignore */ } };
   UW.unlockedArch = () => {
+    if (UW.sharedLeague) return []; // a daily or a league code is the same for everyone, whatever they've unlocked
     const a = UW.achievements();
     return Object.entries(UW.ACHIEVEMENTS).filter(([k, v]) => v.unlocks && a[k]).map(([, v]) => v.unlocks);
   };
@@ -86,7 +87,9 @@ var UW = globalThis.UW = globalThis.UW || {};
     return err;
   };
   // an event can lose its subject before it is answered (an arc, a trade): drop it instead of crashing on his name
-  UW.dropStaleEvents = S => { S.events = S.events.filter(e => (!['objector', 'raise', 'cooler', 'truce'].includes(e.type) || UW.EVENTS[e.type].can(S)) && (e.type !== 'tradeDemand' || UW.allPlayers(S).some(p => p.id === e.ctx.id))); };
+  UW.dropStaleEvents = S => { S.events = S.events.filter(e => (!['objector', 'raise', 'cooler', 'truce'].includes(e.type) || UW.EVENTS[e.type].can(S)) && (e.type !== 'tradeDemand' || UW.allPlayers(S).some(p => p.id === e.ctx.id))
+    && (e.type !== 'crisis' || e.ctx.kind !== 'injury' || UW.allPlayers(S).some(p => p.id === e.ctx.id))
+    && (e.type !== 'deadline' || (UW.allPlayers(S).some(p => p.id === e.ctx.yourId) && (S.tradeBlock[e.ctx.team] || []).some(p => p.id === e.ctx.theirId)))); };
   const origResolve = UW.resolveEvent;
   UW.resolveEvent = (S, o) => { const r = origResolve(S, o); initAll(S); UW.dropStaleEvents(S); return r; };
   const origLoop = UW.doLoophole;
@@ -194,7 +197,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Events added by the career layer
   // =========================================================================
   const villainOf = S => S.roster.slice().sort((a, b) => b.stats.ire - a.stats.ire)[0];
-  const niceOf = S => S.roster.filter(p => p.arch === 'none' || p.arch === 'iceman' || p.arch === 'veteran').sort((a, b) => b.contact - a.contact)[0] || S.roster[0];
+  const niceOf = S => { const bad = villainOf(S), rest = S.roster.filter(p => p !== bad); return rest.filter(p => p.arch === 'none' || p.arch === 'iceman' || p.arch === 'veteran').sort((a, b) => b.contact - a.contact)[0] || rest[0]; };
 
   Object.assign(UW.EVENTS, {
     presser: {
@@ -282,8 +285,8 @@ var UW = globalThis.UW = globalThis.UW || {};
   });
   // Sponsor event now creates a lasting sponsorship
   UW.EVENTS.sponsor.can = S => S.villainy >= 25 && !S.sponsors.rage;
-  UW.EVENTS.sponsor.options = () => [
-    { id: 'yes', label: 'Sign with RAGE Energy', desc: '+$0.40M now, +$0.07M per game, +10 heat. They leave if you play three tame games in a row.' },
+  UW.EVENTS.sponsor.options = S => [
+    { id: 'yes', label: 'Sign with RAGE Energy', desc: `+$0.40M now, +${money(UW.sponsorPay(S, 'rage'))} per game, +10 heat. They leave if you play three tame games in a row.` },
     { id: 'no', label: 'Decline', desc: '+3 morale. Your players have some standards.' }
   ];
   UW.EVENTS.sponsor.resolve = (S, c, o) => {
@@ -304,8 +307,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     rep.notes.push(`−${money(cost)} payroll`);
 
     // --- legacy bonuses
-    if (S.legacy.merch && rep.rev) { const b = fix2(rep.rev * 0.25); S.money = fix2(S.money + b); }
-    if (S.legacy.notebook2) S.rp += 1;
+    if (S.legacy.merch && rep.rev) { const b = fix2(rep.rev * 0.25); if (b) { S.money = fix2(S.money + b); rep.notes.push(`+${money(b)} Merch Empire`); } }
+    if (S.legacy.notebook2) { S.rp += 1; rep.notes.push('+1 research point (the Second Notebook)'); }
 
     // --- fans
     const brawl = g.events.some(e => e.type === 'brawl');
@@ -437,7 +440,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const nc = UW.COMBOS.filter(c => S.combos[c.id]).length;
     if (nc >= 5) award(S, 'combos5', rep);
     if (nc === UW.COMBOS.length) award(S, 'allcombos', rep);
-    if (Object.values(S.rules).filter(r => r.confirmed && r.how).length >= 8) award(S, 'confirmed', rep);
+    if (Object.values(S.rules).filter(r => r.confirmed && r.tests >= UW.HYPO_TESTS).length >= 8) award(S, 'confirmed', rep);
     if (Object.keys(S.copied).length) award(S, 'copycat', rep);
     if (S.villainy >= 100) award(S, 'villain100', rep);
     if (g.apologized) award(S, 'apology', rep);
@@ -506,14 +509,19 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
     if (id === 'vendetta') {
       S.vendetta = 3; S.heat = 50;
-      ['sweet', 'chorus'].forEach(r => { S.rules[r].status = 'banned'; S.written.push({ rule: r, day: 0, season: 1, text: UW.RULES[r].written }); });
+      ['sweet', 'chorus'].forEach(r => { S.rules[r].status = 'banned'; S.written.push({ rule: r, day: -1, season: 1, text: UW.RULES[r].written }); });
       UW.allPlayers(S).forEach(p => (p.rules = p.rules.filter(r => UW.usable(S, r))));
       S.plan = S.plan.filter(r => UW.usable(S, r));
     }
     if (id === 'inherited') {
       S.day = 15; S.sIdx = 5; S.sGame = 0;
-      S.standings.us = { w: 4, l: 11 };
-      UW.TEAMS.forEach(t => { const w = randint(6, 10); S.standings[t.id] = { w, l: 15 - w }; });
+      // the five series before you arrived, played out: 4 wins for your club, and everybody else's wins and losses add up
+      const won = new Set(); while (won.size < 4) won.add(randint(0, 14));
+      for (let d = 0; d < 15; d++) {
+        const opp = S.standings[S.series[Math.floor(d / 3)].opp], us = S.standings.us;
+        if (won.has(d)) { us.w++; opp.l++; } else { us.l++; opp.w++; }
+        UW._aiDay(S, S.series[Math.floor(d / 3)].opp);
+      }
       UW.allPlayers(S).forEach(p => (p.mood = 40));
       S.rp += 8; S.allstarDone = false;
       UW._startSeries(S, S.series[S.sIdx].opp);
@@ -656,7 +664,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     Object.assign(S, {
       day: 0, phase: 'office', heat: 20, malice: 0, results: [], playoff: null, outcome: null, investigation: null,
       events: [], mods: (S.mods || []).filter(m => m && m.permanent), bansThisSeason: 0, peakHeat: 0, allstarDone: false, deadlinePassed: false, seasonClosed: false,
-      recentTags: [], sIdx: 0, sGame: 0, rotation: 0, actions: 2, offseason: null, lastGame: null, scenarioResult: null, hitVillain100: false, lastHearing: null, _celebrated: false, _trophySeen: false
+      recentTags: [], sIdx: 0, sGame: 0, card: null, rotation: 0, actions: 2, offseason: null, lastGame: null, scenarioResult: null, hitVillain100: false, lastHearing: null, _celebrated: false, _trophySeen: false
     });
     S.standings = { us: { w: 0, l: 0 } };
     UW.TEAMS.forEach(t => (S.standings[t.id] = { w: 0, l: 0 }));
@@ -710,7 +718,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     analytics: { at: 4, title: 'The numbers are in', tab: 'league',
       text: 'GM — the analytics guy built us a page: League, then Malice Analytics. It shows which rules actually make runs. He wants a raise. — Coach' },
     weather:   { at: 5, title: 'Weather is now a factor', tab: 'office',
-      text: 'GM — heads up: rain, cold and sun change games now. Rain shortens tempers, cold slows bats. Check the sky before you pick tactics. — Coach' },
+      text: 'GM — heads up: rain, cold and sun change games now. A rain delay cools everyone off, and pitchers stay rattled longer in the cold. Check the sky before you pick tactics. — Coach' },
     arms:      { at: 7, title: 'They\'re learning from us', tab: 'notebook',
       text: 'GM — the league is copying our tricks and building counters. The Notebook has a new page, The Arms Race, that tracks who\'s doing what to whom. — Coach' },
     crises:    { at: 15, title: 'The midseason gets messy', tab: 'office',
@@ -766,7 +774,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.cleanText = t => String(t == null ? '' : t).replace(TAG_RE, tag => (TAG_OK.test(tag) ? tag : ''));
   UW.cleanRuleDef = (r, opts) => {
     if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
-    const name = UW.cleanPlain(r.name, 40);
+    const name = UW.cleanPlain(r.name, 40) || (opts && opts.custom ? 'House rule' : ''); // a career may already be using it, so it keeps some name
     if (!name) return null;
     const kind = ['batter', 'pitcher', 'team', 'office'].includes(r.kind) ? r.kind : 'team';
     const def = {
@@ -869,7 +877,9 @@ var UW = globalThis.UW = globalThis.UW || {};
     } catch (e) { return false; }
   };
   UW.load = n => { try { const s = localStorage.getItem(keyOf(n || UW.slot)); return s ? UW.cleanSave(JSON.parse(s)) : null; } catch (e) { return null; } };
-  UW.clearSave = n => { try { localStorage.removeItem(keyOf(n || UW.slot)); } catch (e) { /* ignore */ } };
+  // A finished or deleted career takes its autosaves with it: the next one in this slot starts with none
+  UW.clearSave = n => { const key = keyOf(n || UW.slot); try { localStorage.removeItem(key); localStorage.removeItem(key + '-bk'); } catch (e) { /* ignore */ } delete lastDay[key]; };
+  UW.saveKey = n => keyOf(n || UW.slot);
   UW.listSaves = () => [1, 2, 3].map(n => ({ n, S: UW.load(n) }));
   const HALL = 'unwritten-hall';
   UW.cleanHall = raw => {
@@ -1071,6 +1081,11 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // ------------------------------------------------------------- rival GM
   const RIVAL_NAMES = ['Preston Vail', 'Chad Lockridge', 'Sloane Mercer', 'Reginald Thorpe'];
+  // Your most-used legal tricks that a team doesn't already use: what a rival would steal
+  UW.worthStealing = (S, team, n) => {
+    const has = (UW.TEAM_TACTICS[team] || []).concat((S.teamTactics || {})[team] || [], (S.extraTactics || {})[team] || [], S.rivalGM && S.rivalGM.team === team ? (S.rivalBook || {}).rules || [] : []);
+    return Object.entries(S.rules).filter(([id, st]) => st.total > 0 && UW.usable(S, id) && !has.includes(id) && ['sweet', 'admire', 'chirp', 'chorus', 'inside', 'umpire'].includes(id)).sort((a, b) => b[1].total - a[1].total).slice(0, n || 1).map(([id]) => id);
+  };
   function rivalStep(S, rep) {
     const R = S.rivalGM;
     if (!R) return;
@@ -1082,11 +1097,11 @@ var UW = globalThis.UW = globalThis.UW || {};
       S.headlines.unshift({ day: S.day, text: `${t.name} GM ${R.name}: "Their 'notebook' is a gimmick. We have a better notebook."` });
       rep.notes.push(`Rival GM: ${R.name} of the ${t.name} has noticed you`);
     } else if (R.stage === 1 && total >= 14) {
-      const top = Object.entries(S.rules).filter(([id, st]) => st.total > 0 && ['sweet', 'admire', 'chirp', 'chorus', 'inside', 'umpire'].includes(id)).sort((a, b) => b[1].total - a[1].total)[0];
-      if (top) {
+      const top = UW.worthStealing(S, R.team);
+      if (top.length) {
         R.stage = 2; R.copied = top[0];
         S.extraTactics = S.extraTactics || {};
-        S.extraTactics[R.team] = [top[0]];
+        S.extraTactics[R.team] = (S.extraTactics[R.team] || []).concat(top[0]);
         S.headlines.unshift({ day: S.day, text: `${t.name} now using "${UW.RULES[top[0]].name}" — ${R.name}: "We perfected it."` });
         rep.notes.push(`Rival GM: the ${t.name} now use ${UW.RULES[top[0]].name} against you`);
       }
@@ -1105,10 +1120,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     const d = UW.todayStr();
     const seed = +d.replace(/-/g, '');
     const orig = Math.random;
-    Math.random = mulberry32(seed);
+    Math.random = mulberry32(seed); UW.newOpts = {}; UW.sharedLeague = true;
     let S;
     try { S = UW.newState(teamName, ['villain', 'analyst', 'mach'][seed % 3], 'short', 'gm'); }
-    finally { Math.random = orig; }
+    finally { Math.random = orig; UW.sharedLeague = false; }
     S.daily = d;
     S.features = null;
     return S;
@@ -1119,7 +1134,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.dailyShare = S => {
     const st = S.standings.us;
     const res = { champion: '🏆 Champion', lost: UW.lostSemi(S) ? 'Semifinalist' : '🥈 Runner-up', missed: '❌ Missed playoffs' }[S.outcome] || 'in progress';
-    return `UNWRITTEN daily ${S.daily}\n${st.w}-${st.l} · ${res}\n${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about me\n${'🟥'.repeat(Math.min(10, S.written.length))}${'⚾'.repeat(Math.max(0, Math.min(10, st.w)))}`;
+    return `UNWRITTEN daily ${S.daily}\n${st.w}-${st.l} · ${res}\n${S.malice.toFixed(1)} malice runs · ${S.written.length} rule${S.written.length === 1 ? '' : 's'} written about me\n${'🟥'.repeat(Math.min(10, S.written.length))}${'⚾'.repeat(Math.max(0, Math.min(10, st.w)))}`;
   };
 
   // ------------------------------------------------------------- hooks
@@ -1154,14 +1169,14 @@ var UW = globalThis.UW = globalThis.UW || {};
     });
 
     // stadium & legacy-ish bonuses
-    if (S.stadium.video) S.rp += 1;
+    if (S.stadium.video) { S.rp += 1; rep.notes.push('+1 research point (the Video Room)'); }
     if (S.stadium.deck) S.fans.faithful = clamp(S.fans.faithful + g.ireTotal / 80, 0, 100);
 
     // old-school managers complain
     if (g.mgr && g.mgr.style === 'oldschool' && g.ireTotal >= 80) {
       S.heat += 4;
       rep.notes.push(`${g.mgr.name} filed a formal complaint with the league (+4 heat)`);
-      S.headlines.unshift({ day: S.day, text: `${g.mgr.name} files complaint: "In my day, we just hit people. Honestly."` });
+      S.headlines.unshift({ day: S.day, text: `${g.mgr.name} files complaint: "${['In my day, we just hit people. Honestly.', 'There used to be a way to do this. It involved elbows.', 'I have played this game forty years and I need to lie down.', 'My father would have walked onto the field. He nearly did.', 'I am asking for one thing. I am asking for shame.'][(S.day + (S.season || 1) * 2) % 5]}"` });
     }
 
     // the beat writer and streaks
@@ -1263,6 +1278,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
 
   // ------------------------------------------------------------- events
+  const rageCalls = S => !S.sponsors.rage && S.villainy + 12 >= 25 && !S.events.some(e => e.type === 'sponsor');
   const MANDATORY = ['hearing', 'hearing2', 'unlock', 'presser', 'allstar', 'deadline', 'identity', 'crisis', 'tradeDemand'];
   Object.assign(UW.EVENTS, {
     identity: {
@@ -1284,11 +1300,11 @@ var UW = globalThis.UW = globalThis.UW || {};
       text: (S, c) => {
         if (c.kind === 'scandal') return 'Three pages of your notebook — including a diagram titled "HOW TO MAKE A GROWN MAN CRY" — are on the front page of every paper in the league.';
         if (c.kind === 'injury') return `<b>${c.name}</b> pulled something for real this time. The trainer says four games.`;
-        return `The <b>${UW.teamById(c.team).name}</b> have won five straight and are pulling away. Your clubhouse is watching the scoreboard.`;
+        return `The <b>${UW.teamById(c.team).name}</b> are on a tear. Your clubhouse is watching the scoreboard.`;
       },
       options: (S, c) => c.kind === 'scandal' ? [
         { id: 'deny', label: 'Deny everything', desc: '50%: it blows over. Otherwise +20 heat.' },
-        { id: 'own', label: 'Own it', desc: '+12 villainy, +8 Dirtbag Faithful, +10 heat. RAGE Energy calls.' },
+        { id: 'own', label: 'Own it', desc: `+12 villainy, +8 Dirtbag Faithful, +10 heat.${rageCalls(S) ? ' RAGE Energy calls.' : ''}` },
         { id: 'fire', label: 'Fire an assistant coach', desc: '−10 heat, −10 morale. He knew too much anyway.' }
       ] : c.kind === 'injury' ? [
         { id: 'rest', label: 'Let him heal', desc: 'Out 4 games.' },
@@ -1300,7 +1316,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       resolve: (S, c, o) => {
         if (c.kind === 'scandal') {
           if (o === 'deny') { if (chance(0.5)) return 'It blew over. Somehow.'; S.heat += 20; return 'Nobody believed you. +20 heat.'; }
-          if (o === 'own') { S.villainy = clamp(S.villainy + 12, 0, 100); S.fans.faithful = clamp(S.fans.faithful + 8, 0, 100); S.heat += 10; S.headlines.unshift({ day: S.day, text: `${S.teamName} GM on leaked notebook: "Yes. And?"` }); return 'You owned it. The Faithful love you.'; }
+          if (o === 'own') { if (rageCalls(S)) S.events.push({ type: 'sponsor', ctx: {} }); S.villainy = clamp(S.villainy + 12, 0, 100); S.fans.faithful = clamp(S.fans.faithful + 8, 0, 100); S.heat += 10; S.headlines.unshift({ day: S.day, text: `${S.teamName} GM on leaked notebook: "Yes. And?"` }); return 'You owned it. The Faithful love you.'; }
           S.heat = Math.max(0, S.heat - 10); S.morale = clamp(S.morale - 10, 0, 100); return 'An assistant coach has "decided to spend more time with his family."';
         }
         if (c.kind === 'injury') {
@@ -1361,11 +1377,12 @@ var UW = globalThis.UW = globalThis.UW || {};
         S.headlines.unshift({ day: S.day, text: `League drops ${UW.RULES[c.rule].name} case against ${S.teamName}: "insufficient evidence of intent"` });
         return 'CASE DROPPED. You walk out to a wall of cameras.';
       }
-      S.heat += 10; S.money = fix2(S.money - 0.4);
+      const fine = S.research.office ? 0.2 : 0.4;
+      S.heat += 10; S.money = fix2(S.money - fine);
       S.mods = S.mods || [];
       S.mods.push({ id: 'probation', text: 'LEAGUE PROBATION: all heat ×1.5 for 5 games.', heatMult: 1.5, until: S.day + 5 });
       S.headlines.unshift({ day: S.day, text: `${S.teamName} placed on probation after hearing; GM "looks forward to appealing, spiritually"` });
-      return 'You lost. $0.40M fine, +10 heat, and 5 games of probation (heat ×1.5).';
+      return `You lost. ${UW.util.money(fine)} fine, +10 heat, and 5 games of probation (heat ×1.5).`;
     }
   };
 
@@ -1399,7 +1416,9 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (kind === 'injury') { const p = S.roster.filter(x => !x.injured).sort((a, b) => (b.contact + b.power) - (a.contact + a.power))[0]; if (p) { ctx.id = p.id; ctx.name = p.name; } else ctx.kind = 'surge'; }
       if (ctx.kind === 'surge') {
         const t = UW.standingsSorted(S).find(r => r.id !== 'us'); ctx.team = t.id;
-        if (!UW.isOff(S, 'crises')) { S.standings[t.id].w += 2; S.standings[t.id].l = Math.max(0, S.standings[t.id].l - 2); }
+        // two of their losses become wins, and the bottom of the table pays for it: every win is still somebody's loss
+        if (!UW.isOff(S, 'crises')) UW.standingsSorted(S).reverse().filter(r => r.id !== 'us' && r.id !== t.id && S.standings[r.id].w > 0).slice(0, Math.min(2, S.standings[t.id].l))
+          .forEach(r => { S.standings[t.id].w++; S.standings[t.id].l--; S.standings[r.id].w--; S.standings[r.id].l++; });
       }
       S.events.push({ type: 'crisis', ctx });
     }
@@ -1417,7 +1436,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
     // final-week banner
     const race = UW.playoffRace(S);
-    if (race && race.final && !S.finalWeek) { S.finalWeek = true; S.headlines.unshift({ day: S.day, text: `FINAL WEEK: ${S.teamName} ${race.line}` }); }
+    if (race && race.final && !S.finalWeek) { S.finalWeek = true; S.headlines.unshift({ day: S.day, text: `FINAL WEEK FOR ${S.teamName}: ${race.line}` }); }
     // cap: at most one optional event between games
     let optional = 0;
     S.events = S.events.filter(e => MANDATORY.includes(e.type) || (optional++ < 1));

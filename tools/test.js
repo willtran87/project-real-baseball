@@ -309,7 +309,7 @@ test('XSS attribute injection via save import, teamNames, customRules, and backu
     }
   }]);
   const cleanPacks = JSON.parse(UW.cleanBackupEntry('uw-packs', badPacks));
-  assert(cleanPacks.length === 1 && !cleanPacks[0].rules.pack_purexss && cleanPacks[0].rules.pack_mixed.name === 'ValidRule' && cleanPacks[0].rules.pack_mixed.kind === 'team' && noSpecial(cleanPacks), 'uw-packs XSS survived: ' + JSON.stringify(cleanPacks));
+  assert(cleanPacks.length === 1 && !cleanPacks[0].rules.pack_purexss && cleanPacks[0].rules.pack_mixed.name === 'Valid”Rule' && cleanPacks[0].rules.pack_mixed.kind === 'team' && noSpecial(cleanPacks), 'uw-packs XSS survived: ' + JSON.stringify(cleanPacks));
 
   const badAch = JSON.stringify({
     first_blood: { date: '2026" onclick="alert(1)', team: '<script>x</script>Bob' },
@@ -613,6 +613,248 @@ test('calling off the dogs covers your next turn at bat, home or away', () => {
     while (!g.done && n++ < 2000 && g.inning < from + 4) { UW.Game.step(g); if (batting() && !g.needHalf && seen !== g.inning) { seen = g.inning; if (g.cool > 0) safe++; } }
     assert(safe === 2, `${home ? 'home' : 'away'}: covered ${safe} of your turns at bat, not 2`);
   });
+});
+
+test('an amendment remembers the season it was written in', () => {
+  const S = UW.newState('T', 'villain', 'short'); S.season = 3; S.heat = 99;
+  const g = UW.Game.create(S, { auto: true }); UW.Game.simToEnd(g); g.heatGain = 40; UW.Game.apply(S, g);
+  assert(S.written.length === 1, 'nothing was written');
+  assert(S.written[0].season === 3, 'season ' + S.written[0].season);
+  assert(/^after season 3, game \d+$/.test(UW.writtenWhen(S, S.written[0])), UW.writtenWhen(S, S.written[0]));
+  assert(!/season/.test(UW.writtenWhen(S, { day: 4 })), 'an old entry claims a season it never recorded');
+});
+
+test('every league change says what it does, and the penalty box really suspends', () => {
+  UW.LEAGUE_CHANGES.forEach(c => assert(c.short, c.id + ' has no short text'));
+  let hit = 0;
+  for (let i = 0; i < 40 && !hit; i++) {
+    const S = UW.newState('T', 'villain', 'short'); S.leagueChanges = ['penaltybox'];
+    const g = UW.Game.create(S, { seed: 40 + i, auto: true }); UW.Game.simToEnd(g);
+    hit += g.log.filter(l => /PENALTY BOX/.test(l.text)).length;
+  }
+  assert(hit > 0, 'nobody was ever sent to the penalty box');
+});
+
+// ----------------------------------------------------------------- v28: what the game says it does
+test('every combination can really be used: at most one pitcher rule, and team rules that fit the plan', () => {
+  UW.COMBOS.forEach(c => {
+    const kinds = c.rules.map(r => UW.RULES[r].kind);
+    assert(kinds.filter(k => k === 'pitcher').length <= 1, `${c.name} needs two pitcher rules, and a starter has one slot`);
+    assert(kinds.filter(k => k === 'team' || k === 'office').length <= 3, `${c.name} needs too many team rules`);
+  });
+  const S = UW.newState('T', 'villain', 'short'); ['inside', 'chirp'].forEach(r => { S.rules[r].status = 'known'; });
+  S.pitchers.forEach(p => (p.rules = ['inside'])); S.plan = ['chirp'];
+  const g = UW.Game.create(S, { auto: true, seed: 5 }); UW.Game.simToEnd(g); UW.Game.apply(S, g);
+  assert(S.combos.message, 'The Message was not found with both of its rules in play');
+});
+
+test('a decision about your own hitters is followed up with your hitters', () => {
+  let seen = 0;
+  for (let i = 0; i < 60; i++) {
+    const S = UW.newState('T', 'villain', 'short'); const g = UW.Game.create(S, { seed: 300 + i });
+    while (!g.done) { if (g.pending) UW.Game.decide(g, { showdown: 'sit', pressure: 'push' }[g.pending.kind] || g.pending.def); UW.Game.step(g); }
+    g.log.filter(l => /Sit on the fastball|Lean on him/.test(l.text) && /Your call/.test(l.text)).forEach(l => { seen++; assert(!/their next hitter/.test(l.text), l.text); });
+  }
+  assert(seen > 10, 'follow-ups seen: ' + seen);
+});
+
+test('each kind of pitcher does something, and says what', () => {
+  const run = (arch, seed) => {
+    const S = UW.newState('T', 'villain', 'short'); S.pitchers.forEach(p => { p.arch = arch; p.rules = []; });
+    const g = UW.Game.create(S, { auto: true, seed }); g.tilt = 60; UW.Game.simToEnd(g);
+    return `${g.score.us}-${g.score.them} ${g.tilt.toFixed(1)} ${g.ourTilt.toFixed(1)} ${g.log.length}`;
+  };
+  Object.keys(UW.ARCHETYPES).filter(a => !['none', 'veteran', 'mole'].includes(a)).forEach(a => { // those two act through the rules a pitcher uses
+    assert(UW.ARCHETYPES[a].pit, a + ' has no words for a pitcher');
+    let diff = 0; for (let i = 0; i < 40; i++) if (run(a, 70 + i) !== run('none', 70 + i)) diff++;
+    assert(diff > 0, `a ${a} on the mound plays exactly like a Ballplayer`);
+  });
+});
+
+test('the pregame notes describe the game that is about to be played', () => {
+  for (let i = 0; i < 60; i++) {
+    UW.newOpts = { randomLeague: true }; const S = UW.newState('T', 'villain', 'short');
+    if (i % 2) S.rules.sweet.status = 'banned';
+    const g = UW.Game.create(S, { auto: true }), note = g.log.find(l => /^Scouting note/.test(l.text)), mgr = g.log.find(l => /^Opposing manager/.test(l.text));
+    const want = g.oppTactics.map(r => UW.RULES[r].name).join(', ');
+    assert(want ? note && note.text.includes(`(${want})`) : !note, `${note && note.text} but they use: ${want}`);
+    assert(!g.mgr || mgr.text.includes(g.mgr.label), `${mgr && mgr.text} but he is ${g.mgr && g.mgr.label}`);
+  }
+});
+
+test('the hit-and-run never turns into a double play, even with hard slides', () => {
+  let dp = 0, tried = 0;
+  for (let i = 0; i < 250; i++) {
+    const S = UW.newState('T', 'villain', 'short'); S.rules.earnDP.status = 'known'; S.plan = ['earnDP'];
+    const g = UW.Game.create(S, { auto: true, seed: 900 + i });
+    while (!g.done && g.inning < 6) {
+      const n = g.log.length, on = g.top !== g.home && g.bases[0] && g.outs === 0 && !g.needHalf; if (on) { g.hitRun = true; tried++; }
+      UW.Game.step(g); if (on && g.log.slice(n).some(l => /double play/i.test(l.text) && !/no double play|breaks up/i.test(l.text))) dp++;
+    }
+  }
+  assert(tried > 300, 'hit-and-runs: ' + tried); assert(dp === 0, `${dp} double plays in ${tried} hit-and-runs`);
+});
+
+test('the last fused plate appearance pays what its homer decision promised', () => {
+  let n = 0;
+  for (let i = 0; i < 200 && n < 6; i++) {
+    const S = UW.newState('T', 'villain', 'short'); S.roster.forEach(p => { p.power = 95; p.rules = ['admire']; p.arch = 'none'; });
+    const g = UW.Game.create(S, { seed: 1200 + i });
+    while (!g.done && n < 6) {
+      if (g.top !== g.home && !g.pending && !g.needHalf) g.fuse = 1;
+      UW.Game.step(g);
+      if (!g.pending) continue;
+      if (g.pending.kind !== 'homer') { UW.Game.decide(g, g.pending.def); continue; }
+      const said = +(/\+(\d+) ire/.exec(g.pending.options[0].odds) || [])[1], was = g.ireTotal; UW.Game.decide(g, 'admire');
+      if (g.ireTotal - was > 0) { n++; assert(g.ireTotal - was > said * 0.8, `promised +${said}, paid +${(g.ireTotal - was).toFixed(0)}`); }
+    }
+  }
+  assert(n >= 3, 'homers checked: ' + n);
+});
+
+test('daily and code leagues are the same whatever this player has unlocked', () => {
+  const real = UW.achievements, strip = S => JSON.stringify([S.tradeBlock, S.roster, S.fa, S.coach], (k, v) => (k === 'id' ? undefined : v));
+  try {
+    UW.achievements = () => ({}); UW.newOpts = {}; const a = strip(UW.newDaily('T'));
+    UW.achievements = () => Object.fromEntries(Object.keys(UW.ACHIEVEMENTS).map(k => [k, { date: 'x', team: 'T' }])); UW.newOpts = { coach: 'mascot' }; const b = strip(UW.newDaily('T'));
+    assert(a === b, 'two players got different dailies');
+  } finally { UW.achievements = real; UW.newOpts = {}; }
+});
+
+test('small promises: fines, stolen tricks, story bans, tested hypotheses', () => {
+  const S = UW.newState('T', 'villain', 'short'); S.research.office = true; S.money = 1; S.villainy = 90;
+  let lost = null; for (let i = 0; i < 60 && !lost; i++) { S.money = 1; const t = UW.EVENTS.hearing2.resolve(S, { rule: 'admire' }, 'charm'); if (/You lost/.test(t)) lost = t; }
+  assert(S.money === 0.8 && /\$0\.20M/.test(lost), `with friends in the office a lost hearing cost ${(1 - S.money).toFixed(2)}: ${lost}`);
+  UW.TEAMS.forEach(t => { Object.keys(S.rules).forEach(r => { S.rules[r].total = 9; }); UW.worthStealing(S, t.id, 2).forEach(r => assert(!(UW.TEAM_TACTICS[t.id] || []).includes(r), `${t.name} would steal ${r}, which they already use`)); });
+  const T = UW.newStory('T'); assert(T.rivalGM.name === 'Preston Vail', 'the story talks about Preston Vail; the rival is ' + T.rivalGM.name);
+  const U = UW.newState('T', 'villain', 'short'); UW.Game.apply(U, (g => (UW.Game.simToEnd(g), g))(UW.Game.create(U, { auto: true })));
+  assert(!Object.keys(UW.achievements()).includes('confirmed') || Object.values(U.rules).filter(r => r.tests >= UW.HYPO_TESTS).length >= 8, 'Peer Reviewed awarded for rules nobody tested');
+});
+
+// A finished game's report without the story of how it got there
+const reportOf = (over, evs) => Object.assign({ win: true, home: true, score: { us: 5, them: 2 }, opp: UW.TEAMS[0].id, ire: 20, malice: 0, heat: 0, events: evs || [], combos: [], quotes: [], notes: [], bigPlays: [] }, over);
+
+test('a replay plays the same game, watched, stepped or simmed to the end (40 games)', () => {
+  for (let i = 0; i < 40; i++) {
+    const S = UW.newState('T', 'villain', 'short'); S.villainy = 60;
+    const pre = JSON.stringify(S), g = UW.Game.create(S, { seed: 5000 + i });
+    let n = 0;
+    while (!(g.done && !g.pending) && n++ < 4000) {
+      if (g.pending) UW.Game.decide(g, rnd(g.pending.options).id);
+      else { if (Math.random() < .02) UW.Game.setAuto(g, !g.auto); if (g.auto && g.pending) UW.Game.decide(g, g.pending.def); UW.Game.step(g); }
+    }
+    [g2 => UW.Game.simToEnd(g2), g2 => { let k = 0; while (!(g2.done && !g2.pending) && k++ < 4000) UW.Game.step(g2); }, g2 => { for (let k = 0; k < 60; k++) UW.Game.step(g2); UW.Game.simToEnd(g2); }].forEach((run, j) => {
+      const g2 = UW.Game.create(JSON.parse(pre), { seed: g.seed, replay: g.rec.slice() }); run(g2);
+      assert(g2.done && g2.score.us === g.score.us && g2.score.them === g.score.them && g2.log.length === g.log.length, `game ${i}, way ${j}: was ${g.score.us}-${g.score.them}, replay ${g2.score.us}-${g2.score.them}`);
+    });
+  }
+});
+
+test('an answer to another question does not break the game', () => {
+  const S = UW.newState('T', 'villain', 'short'); let seen = 0;
+  for (let i = 0; i < 40 && seen < 10; i++) { const g = UW.Game.create(S, { seed: i }); let n = 0; while (!g.done && n++ < 3000) { if (g.pending) { seen++; UW.Game.decide(g, 'nonsense'); } else UW.Game.step(g); } }
+  assert(seen >= 10, 'questions answered: ' + seen);
+});
+
+test('losing a series prints the score the right way round', () => {
+  let seen = 0;
+  for (let s = 0; s < 12 && !seen; s++) {
+    const S = UW.newState('T', 'mach', 'short'); S.roster.forEach(p => { p.contact = 20; p.power = 20; });
+    for (let i = 0; i < 9 && S.phase === 'office'; i++) { resolveEvents(S); playGame(S); }
+    S.headlines.filter(h => /take series from/.test(h.text)).forEach(h => { const m = /(\d)-(\d)$/.exec(h.text); assert(m && +m[1] > +m[2], h.text); seen++; });
+  }
+  assert(seen, 'no series was lost');
+});
+
+test('a banned trick is copied by nobody, not even your rival', () => {
+  const S = UW.newState('T', 'villain', 'short'), id = Object.keys(UW.COPYCAT)[0];
+  S.rules[id].status = 'banned'; S.rules[id].total = 99;
+  const T = UW.nextOpp(S); S.rivalGM = S.rivalGM || { name: 'X' }; S.rivalGM.team = T; S.rivalBook = { rules: [id] };
+  const g = UW.Game.create(S, { auto: true });
+  assert(!g.oppTactics.includes(id) && !UW.rivalTricks(S).length, 'the rival still uses a banned rule');
+  UW.Game.simToEnd(g); UW.Game.apply(S, g);
+  assert(!(S.copied || {})[id], 'the league copied a banned rule');
+});
+
+test('every event knows its inning, and Analytics uses it', () => {
+  let n = 0;
+  for (let i = 0; i < 60; i++) {
+    const S = UW.newState('T', 'villain', 'short'); S.villainy = 80;
+    const g = UW.Game.create(S, { auto: true, seed: 7000 + i }); UW.Game.simToEnd(g);
+    g.events.forEach(e => assert(e.inn >= 1 && e.inn <= g.inning, `${e.type} in inning ${e.inn}`));
+    const out = g.events.find(e => ['chased', 'pitcherMeltdown', 'pitcherEjected'].includes(e.type) && e.who === g.oppStarter.name);
+    UW.Game.apply(S, g); const row = S.gameLog[S.gameLog.length - 1];
+    assert(row.inn === (out ? out.inn : null), `Analytics says ${row.inn}, it was ${out && out.inn}`); if (out && out.inn < g.inning) n++;
+  }
+  assert(n > 0, 'no starter left early');
+});
+
+test('told to put his head down, he does not trot', () => {
+  let n = 0;
+  for (let i = 0; i < 80 && n < 5; i++) {
+    const S = UW.newState('T', 'villain', 'short'); S.rules.trot.status = S.rules.mound.status = 'known';
+    S.roster.forEach(p => { p.power = 95; p.arch = 'showboat'; p.rules = ['trot', 'mound']; });
+    const g = UW.Game.create(S, { seed: 300 + i });
+    while (!g.done && n < 5) {
+      if (!g.pending) { UW.Game.step(g); continue; }
+      if (g.pending.kind !== 'homer') { UW.Game.decide(g, g.pending.def); continue; }
+      assert(g.pending.def === 'usual' && g.pending.options.some(o => o.id === 'usual'), 'his own rules are not an option'); const was = (g.trig.trot || 0) + (g.trig.mound || 0);
+      UW.Game.decide(g, 'head'); assert((g.trig.trot || 0) + (g.trig.mound || 0) === was, 'head down, but he trotted'); n++;
+    }
+  }
+  assert(n >= 3, 'homers: ' + n);
+});
+
+test('league wins always equal league losses, crises and mid-season starts included', () => {
+  const sum = S => Object.values(S.standings).reduce((a, r) => [a[0] + r.w, a[1] + r.l], [0, 0]);
+  const real = UW.CRISES; UW.CRISES = ['surge'];
+  try {
+    for (let i = 0; i < 12; i++) {
+      const S = i < 4 ? UW.newScenario('inherited', 'T') : UW.newState('T', 'villain', 'short'); if (i < 4) assert(S.standings.us.w === 4 && S.standings.us.l === 11, 'the mess is 4-11');
+      let g = 0; while (S.phase === 'office' && g++ < 40) { const [w, l] = sum(S); assert(w === l, `${w} wins and ${l} losses on day ${S.day}`); Object.values(S.standings).forEach(r => assert(r.w >= 0 && r.l >= 0, 'a negative record')); resolveEvents(S); playGame(S); }
+    }
+  } finally { UW.CRISES = real; }
+});
+
+test('a deleted career takes its autosaves along, and a new season forgets last season\'s card', () => {
+  UW.slot = 2; const S = UW.newState('Old', 'villain', 'short');
+  for (let i = 0; i < 4; i++) { resolveEvents(S); playGame(S); UW.save(S); }
+  assert(UW.autosaves(2).length > 0, 'no autosaves to begin with'); UW.clearSave(2);
+  assert(!UW.autosaves(2).length && !UW.load(2), 'the old career is still there');
+  UW.save(UW.newState('New', 'villain', 'short')); assert(!UW.autosaves(2).length, 'the new career inherited autosaves'); UW.clearSave(2); UW.slot = 1;
+  S.card = { id: 'lineup', sIdx: 2, phase: 'office' }; S.phase = 'over'; S.outcome = 'missed'; UW.startOffseason(S); UW.nextSeason(S);
+  assert(!S.card, 'last season\'s card is still in play');
+});
+
+test('invented names keep their apostrophes, safely', () => {
+  assert(UW.cleanPlain('Don\'t "Look" <b>Now</b>') === 'Don’t “Look” Now', UW.cleanPlain('Don\'t "Look" <b>Now</b>'));
+  assert(UW.cleanPlain('"><img src=x>') === '' && !/[<>&"']/.test(UW.cleanPlain(`a"b'c<d>&e`)), 'unsafe characters got through');
+  assert(UW.umpByName('Eustace “Hawk” Pell').name === UW.umpByName('Eustace "Hawk" Pell').name, 'an umpire lost his nickname');
+});
+
+test('messages about men who are gone are dropped', () => {
+  const S = UW.newState('T', 'villain', 'short'), t = Object.keys(S.tradeBlock)[0], them = S.tradeBlock[t][0], ours = S.roster[0];
+  S.events = [{ type: 'crisis', ctx: { kind: 'injury', id: 'gone', name: 'X' } }, { type: 'crisis', ctx: { kind: 'scandal' } }, { type: 'deadline', ctx: { team: t, theirId: them.id, yourId: 'gone' } }, { type: 'deadline', ctx: { team: t, theirId: them.id, yourId: ours.id } }];
+  UW.dropStaleEvents(S); assert(S.events.length === 2 && S.events[0].ctx.kind === 'scandal' && S.events[1].ctx.yourId === ours.id, JSON.stringify(S.events));
+});
+
+test('the ledger explains every research point you were given', () => {
+  const S = UW.newState('T', 'villain', 'short'); S.legacy = { merch: true, notebook2: true }; S.stadium.video = true;
+  const before = S.rp, g = UW.Game.create(S, { auto: true }); UW.Game.simToEnd(g); const rep = UW.Game.apply(S, g), pts = rep.notes.reduce((a, n) => a + (/^\+(\d+) (?:RP|research point)/.test(n) ? +RegExp.$1 : 0), 0);
+  ['Merch Empire', 'Second Notebook', 'Video Room'].forEach(k => assert(rep.notes.some(n => n.includes(k)), 'nothing about the ' + k));
+  assert(S.rp - before >= 2 && pts >= 2, `+${S.rp - before} RP, ${pts} explained`);
+});
+
+test('the paper is quiet about a game only when it was quiet', () => {
+  if (!UW.ART || !UW.ART.lede) return;
+  const S = UW.newState('T', 'villain', 'short'), calm = /ordinary baseball|quiet|nothing happened|normal baseball/i, bad = [];
+  for (let i = 0; i < 40; i++) {
+    const rep = reportOf({ win: i % 2 === 0, score: i % 2 ? { us: 2, them: 5 } : { us: 5, them: 2 }, ire: 95 + i }, [{ type: 'brawl', inn: 6 }, { type: 'chased', who: 'A', starter: false, inn: 8 }]);
+    const said = [].concat(UW.ART.lede(rep, S)).join(' ').replace(/<[^>]+>/g, ' ');
+    if (calm.test(said)) bad.push(said); if (/starter did not finish/.test(said)) bad.push('a reliever is not the starter'); if (/ a (8|11|18)-/.test(said)) bad.push(said);
+    assert(/in the 6th/.test(said), 'which inning was the brawl? ' + said);
+  }
+  assert(!bad.length, bad[0]);
 });
 
 // ----------------------------------------------------------------- report

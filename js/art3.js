@@ -132,6 +132,10 @@ var UW = globalThis.UW = globalThis.UW || {};
     return `VOL. ${vol} · NO. ${no} · ${days[(S.day || 0) % 7]} · ${paper.kind === 'tabloid' ? '35¢' : '25¢'}`;
   };
   // The story itself: a few paragraphs written from what happened (deterministic per game)
+  // Was it a quiet night? Not if somebody was thrown out, hurt, chased or shouted at for nine innings (v28).
+  const LOUD = ['brawl', 'pitcherEjected', 'umpEject', 'chased', 'pitcherMeltdown', 'injury', 'retaliation', 'buntNoHit', 'signScandal'];
+  const quiet = rep => rep.ire < 60 && !(rep.events || []).some(e => LOUD.includes(e.type));
+  const an = n => (/^(8|11$|18$)/.test(String(n)) ? 'an' : 'a');
   ART.lede = (rep, S) => {
     const T = UW.teamById ? UW.teamById(rep.opp) : { city: 'Away', name: 'Them' };
     const us = S.teamName || 'the home side', key = `${S.season}/${S.day}`;
@@ -141,23 +145,28 @@ var UW = globalThis.UW = globalThis.UW || {};
     const p = [];
     p.push(`${String(city).toUpperCase()} — ` + (rep.win
       ? pickH([`The ${us} beat the ${T.name} ${hi}-${lo}, and almost nobody in the building wants to call it baseball.`, `The ${us} got past the ${T.name} ${hi}-${lo} on a night the sport would rather forget.`, `It finished ${hi}-${lo} to the ${us}. The ${T.name} will be filing paperwork.`], key)
-      : pickH([`The ${T.name} beat the ${us} ${hi}-${lo}, and for once the ${us} had nothing to say about it.`, `The ${us} fell to the ${T.name} ${hi}-${lo}. Their critics took it well.`, `Karma, or something like it, arrived in the form of a ${hi}-${lo} loss to the ${T.name}.`], key)));
+      : pickH([`The ${T.name} beat the ${us} ${hi}-${lo}, and for once the ${us} had nothing to say about it.`, `The ${us} fell to the ${T.name} ${hi}-${lo}. Their critics took it well.`, `Karma, or something like it, arrived in the form of ${an(hi)} ${hi}-${lo} loss to the ${T.name}.`], key)));
     const m1 = rep.malice.toFixed(1);
     if (rep.malice >= 1.5) p.push(pickH([`By this newspaper's count, ${m1} of the ${us}' runs came not from hitting but from what one league official, speaking on condition of anonymity, called "a pattern of conduct." The opposing staff walked, balked and hung pitches at a rate not seen since records began.`,
       `The box score says ${hi}-${lo}. The box score does not have a column for what happened to the ${T.name} pitching staff's nerves, which accounted for ${m1} runs by this paper's count.`,
       `Scouts in attendance described the ${T.name} starter as "fine until about the third, and then not fine in a way I've never seen." The ${us} scored ${m1} runs in the wreckage.`,
       `${m1} runs, by our arithmetic, came from pitches thrown by a man who was no longer entirely present. The ${us} declined to comment, then commented at length.`], key + 'm'));
+    else if (!quiet(rep)) p.push(pickH([`The ${us} did what they always do, at the usual volume. By this paper's count it was worth ${m1} runs. The rest was baseball.`,
+      `The noise from the ${us} dugout was considerable. Its effect on the scoreboard was ${rep.malice > 0 ? `${m1} runs` : 'nothing at all'}.`,
+      `The ${T.name} were provoked, by most accounts, from the first inning. ${rep.malice > 0 ? `It cost them ${m1} runs.` : 'It did not cost them a run.'}`,
+      `The ${us} brought the notebook. ${rep.malice > 0 ? `It paid ${m1} runs, which is less than it has paid before.` : 'It paid nothing, which has happened before and will not stop them.'}`], key + 'm'));
     else if (rep.malice > 0) p.push(pickH([`The ${us} kept their tactics mostly in the dugout, though a few runs (${m1}, if you are counting, and the league office is) arrived in suspicious circumstances.`,
       `It was, by recent standards, a restrained night. Restrained is relative: ${m1} runs still came from rattled pitching.`,
       `The notebook stayed mostly closed. Mostly. ${m1} runs leaked out of it anyway.`,
       `A few pitches got away from the ${T.name} at the worst possible moments. The ${us} insist this was a coincidence. It was ${m1} runs of coincidence.`], key + 'm'));
     else p.push(pickH([`For long stretches the ${us} simply played the game, which longtime observers found more unsettling than anything else they have done this season.`,
       `There were no incidents. Reporters checked twice. One asked the ${us} manager if he was feeling all right.`,
-      `The ${us} played nine innings of ordinary baseball, a development the league office described as "noted, with suspicion."`,
+      `The ${us} played a full night of ordinary baseball, a development the league office described as "noted, with suspicion."`,
       `Nothing happened, which for this team is its own kind of story.`], key + 'm'));
-    if (types.has('brawl')) p.push('Benches cleared in the middle innings. Witnesses describe a scrum near the mound, a cap thrown into the seats, and at least one coach being restrained by a bat boy.');
+    const at = t => { const e = (rep.events || []).find(x => x.type === t); return e && e.inn ? ` in the ${UW.util.ordinal(e.inn)}` : ''; };
+    if (types.has('brawl')) p.push(`Benches cleared${at('brawl')}. Witnesses describe a scrum near the mound, a cap thrown into the seats, and at least one coach being restrained by a bat boy.`);
     else if (types.has('pitcherEjected') || types.has('umpEject')) p.push('There was an ejection. There is always an ejection now.');
-    else if (types.has('chased') || types.has('pitcherMeltdown')) p.push(`The ${T.name} starter did not finish the game, and by several accounts did not finish his sentences either.`);
+    else if (types.has('chased') || types.has('pitcherMeltdown')) p.push(`${(rep.events || []).some(e => (e.type === 'chased' || e.type === 'pitcherMeltdown') && e.starter) ? `The ${T.name} starter` : `A ${T.name} reliever`} did not finish the ${rep.events.some(e => e.starter) ? 'game' : 'inning'}, and by several accounts did not finish his sentences either.`);
     if (rep.ban) p.push('Before the final out had been recorded, the commissioner\'s office had already drafted an amendment to the rulebook. It runs to several pages.');
     return p;
   };
@@ -203,18 +212,19 @@ var UW = globalThis.UW = globalThis.UW || {};
   // ---------------------------------------------------------------------------
   // The yearbook: a scrapbook of the season, signed by people who hate you
   // ---------------------------------------------------------------------------
+  const shorten = (t, n) => { t = String(t); return t.length <= n ? t : t.slice(0, t.lastIndexOf(' ', n - 1)).replace(/[\s,;:.]+$/, '') + '…'; };
   ART.yearbook = S => {
     const season = S.season || 1;
     const shames = (S.shame || []).filter(x => x.season === season).slice(-6);
     const best = Object.entries(S.rules || {}).sort((a, b) => b[1].total - a[1].total)[0];
     const signers = [];
-    (UW.TEAMS || []).slice().sort((a, b) => ((S.opps[b.id] || {}).rivalry || 0) - ((S.opps[a.id] || {}).rivalry || 0)).slice(0, 4).forEach(t => {
+    (UW.TEAMS || []).slice().sort((a, b) => ((S.opps[b.id] || {}).rivalry || 0) - ((S.opps[a.id] || {}).rivalry || 0)).slice(0, 6).forEach(t => {
       const M = UW.mgrOf ? UW.mgrOf(S, t.id) : UW.MANAGERS && UW.MANAGERS[t.id];
       const nem = (S.opps[t.id] || { starters: [] }).starters.find(sp => sp.nemesis || (sp.hist && sp.hist.ejected));
-      signers.push({ who: nem ? nem.name : M ? M.name : `The ${t.name}`, team: t });
+      signers.push({ who: nem ? nem.name : M ? M.name : `The ${t.name}`, team: t, face: nem ? UW.FX.playerFace(nem, 60, t.color) : M ? ART.managerBust(M.name, t.color, 60) : ART.crest(t, 48) });
     });
     const LINES = ['Have a terrible summer.', 'Never change. Actually, please change.', 'See you at the hearing!', 'Stay classless.', 'You owe me a new cap.', 'I hope your notebook gets wet.', 'Rot in the standings.', 'Great season. For a felon.', 'Remember me? I remember you.', 'Thanks for nothing, pal.'];
-    const sigs = signers.map((s, i) => `<div class="sig" style="--r:${(hash(s.who) % 14) - 7}deg;--x:${8 + (i % 2) * 46}%;--y:${10 + Math.floor(i / 2) * 44}%;--tc:${UW.cleanColor(s.team.color, '#555555')}">${esc(pickH(LINES, s.who + season))}<br>— ${esc(s.who)}</div>`).join('');
+    const sigs = signers.map((s, i) => `<div class="sig" style="--r:${(hash(s.who) % 5) - 2}deg;--tc:${UW.cleanColor(s.team.color, '#555555')}"><span class="yb-face" aria-hidden="true">${s.face}</span><span><q>${esc(LINES[(hash(S.teamName + season) + i * 3) % LINES.length])}</q><small>${esc(s.who)}, ${esc(s.team.name)}</small></span></div>`).join('');
     const supers = [
       ['Most Likely to Be Banned', best && best[1].total ? (UW.RULES[best[0]] || {}).name : 'TBD'],
       ['Best Supporting Villain', (S.written || []).length ? `${S.written.length} rule${S.written.length > 1 ? 's' : ''} written about you` : 'Nobody, yet'],
@@ -222,8 +232,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     ];
     return `<div class="yearbook" role="region" aria-label="Season ${season} yearbook">
       <div class="yb-page yb-left"><div class="yb-head">${esc(S.teamName)} · Season ${season} yearbook</div>
-        ${(S.roster || []).length ? `<figure class="yb-team">${ART.teamPhoto(S)}<figcaption>${esc(pickH(['Picture day. Nobody blinked. Nobody smiled either.', 'Taken moments before the brawl.', 'The photographer asked for "friendly." This was take nine.', 'Everyone pictured has apologized to someone.'], S.teamName + season))}</figcaption></figure>` : ''}
-        <div class="yb-photos">${shames.length ? shames.map((x, i) => `<figure class="yb-ph" style="--r:${(hash(x.head) % 8) - 4}deg"><div class="photo">${ART.photoCrop(/^[a-z]+$/.test(x.photo) ? x.photo : 'celebrate', shames.slice(0, i).filter(y => y.photo === x.photo).length)}</div><figcaption>G${x.day}: ${esc(String(x.head).slice(0, 70))}</figcaption></figure>`).join('')
+        ${(S.roster || []).length ? `<figure class="yb-team">${ART.teamPhoto(S)}<figcaption>${esc(UW.curl(pickH(['Picture day. Nobody blinked. Nobody smiled either.', 'Taken moments before the brawl.', 'The photographer asked for "friendly." This was take nine.', 'Everyone pictured has apologized to someone.'], S.teamName + season)))}</figcaption></figure>` : ''}
+        <div class="yb-photos">${shames.length ? shames.map((x, i) => `<figure class="yb-ph" style="--r:${(hash(x.head) % 8) - 4}deg"><div class="photo">${ART.shamePhoto(shames, i, S.teamName)}</div><figcaption>G${x.day}: ${esc(UW.curl(shorten(x.head, 70)))}</figcaption></figure>`).join('')
           : '<div class="yb-none pen">No front pages this year. The yearbook committee is disappointed.</div>'}</div></div>
       <div class="yb-page yb-right"><div class="yb-head">Superlatives</div>
         ${supers.map(([k, v]) => `<div class="yb-super"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}
@@ -588,11 +598,11 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (has('umpEject')) r = ['argue', 'Words were exchanged. Most of them were his.'];
     else if (has('pitcherMeltdown') || has('chased')) r = ['mound', 'A long walk from the mound.'];
     else if ((events || []).some(e => /slide|takeout/i.test(e.type))) r = ['slide', 'In hard. In late.'];
-    else if (rep && !rep.win && rep.ire >= 80 && !has('brawl')) r = ['boo', 'The home crowd made its feelings known.'];
+    else if (rep && !rep.win && rep.ire >= 80 && !has('brawl')) r = ['boo', rep.home === false ? 'The home crowd enjoyed that very much.' : 'The home crowd made its feelings known.'];
     else r = prevPhotoFor(events, rep);
     // the everyday win and loss pictures rotate, so the paper doesn't print the same photo all season
     const k = `${rep && rep.opp}/${rep && rep.score ? rep.score.us + '-' + rep.score.them : ''}/${rep && rep.ire}/${rep && rep.heat}`;
-    if (r[0] === 'celebrate') r = pickH([['celebrate', 'The dugout, celebrating (loudly).'], ['pile', 'A pile at home plate. Somebody lost a shoe.'], ['handshake', 'The handshake line, mostly sincere.'], ['batflip', 'Admired. Thoroughly.']], k);
+    if (r[0] === 'celebrate') r = pickH([['celebrate', 'The dugout, celebrating (loudly).'], ...(rep.home !== false && rep.score && rep.score.us - rep.score.them <= 2 ? [['pile', 'A pile at home plate. Somebody lost a shoe.']] : []), ['handshake', 'The handshake line, mostly sincere.'], ['batflip', 'Admired. Thoroughly.']], k);
     else if (r[0] === 'slump') r = pickH([['slump', 'A long bus ride home.'], ['dugout', 'The bench, studying the floor.'], ['dirtkick', 'Some frustration was expressed.'], ['boo', 'The crowd had notes.']], k);
     return [r[0], r[1], spot];
   };
@@ -984,9 +994,18 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // An invented rule is half of one trick and half of another, and so is its picture (v26). ART.hybrid draws the pair;
   // ruleArt uses it for any rule whose description names its two parents.
-  const half = (svg, x) => svg.replace(/^<svg [^>]*>/, `<svg x="${x}" y="0" width="120" height="104" viewBox="60 0 120 104" preserveAspectRatio="xMidYMid slice">`);
+  // A combination does the same with two or three rules (v28), and one you haven't proved is the same shape with nothing in it.
+  // Each strip is cut around whoever matters in that plate: FOCUS is where they stand.
+  const FOCUS = { admire: 134, sweet: 130, bunt: 146, umpire: 166, mound: 134, inside: 46, stare: 126, rosin: 78, chorus: 86, earnDP: 92, runup: 70, chirp: 58, signs: 56, story: 92, mispronounce: 60, hiddenball: 96, trot: 120, fakeinjury: 80, catcherchat: 116 };
+  const strip = (p, x, w) => p.svg.replace(/^<svg [^>]*>/, `<svg x="${x}" y="0" width="${w}" height="104" viewBox="${Math.max(0, Math.min(240 - w, (p.at || 120) - w / 2))} 0 ${w} 104" preserveAspectRatio="xMidYMid slice">`);
+  const tear = x => { const d = `M${x} 0 L${x - 8} 18 L${x + 7} 34 L${x - 7} 52 L${x + 7} 70 L${x - 7} 88 L${x} 104`; return `<path d="${d}" fill="none" stroke="#f1ecdc" stroke-width="7"/><path d="${d}" fill="none" stroke="#1f1b16" stroke-width="2"/>`; };
+  const torn = (parts, full) => { const W = full || 240, w = W / parts.length; return `<svg class="plate" viewBox="0 0 ${W} 104" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${parts.map((p, i) => strip(p, i * w, w)).join('')}${parts.slice(1).map((p, i) => tear((i + 1) * w)).join('')}</svg>`; };
   const plate0 = ART.ruleArt;
-  ART.hybrid = (a, b) => `<svg class="plate" viewBox="0 0 240 104" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${half(plate0(a, (UW.RULES[a] || {}).kind), 0)}${half(plate0(b, (UW.RULES[b] || {}).kind), 120)}<path d="M120 0 L112 18 L127 34 L113 52 L127 70 L113 88 L120 104" fill="none" stroke="#f1ecdc" stroke-width="7"/><path d="M120 0 L112 18 L127 34 L113 52 L127 70 L113 88 L120 104" fill="none" stroke="#1f1b16" stroke-width="2"/></svg>`;
+  const cut = ids => ids.map(r => ({ svg: plate0(r, (UW.RULES[r] || {}).kind), at: FOCUS[r] }));
+  ART.hybrid = (a, b) => torn(cut([a, b]));
+  ART.hybridSealed = n => torn(Array.from({ length: n || 2 }, (_, i) => ({ svg: `<svg viewBox="0 0 240 104"><rect width="240" height="104" fill="${i % 2 ? '#c9a66c' : '#d6b67e'}"/><path d="M0 0 L120 40 L240 0" fill="none" stroke="#8a6a3a" stroke-width="1.6"/><g transform="translate(120 62)"><circle r="21" fill="#9c1f16"/><circle r="15.500" fill="none" stroke="#f4d9c8" stroke-width="1.300" opacity=".7"/><text y="8.500" text-anchor="middle" font-family="Special Elite, monospace" font-size="24" fill="#fbeee2">?</text></g></svg>` })), n * 50 + 34);
+  ART.comboCard = c => `<div class="combo found"><div class="cb-pic">${torn(cut(c.rules), c.rules.length * 50 + 34)}</div><div class="cb-t"><b class="nm">${esc(c.name)}</b><span class="small">${esc(c.desc)}</span><span class="cb-rules">${c.rules.map(r => esc((UW.RULES[r] || {}).name || '')).join(' + ')}</span></div></div>`;
+  ART.envelopes = n => `<svg viewBox="0 0 ${26 + Math.min(8, n) * 15} 34" height="38" aria-hidden="true">${Array.from({ length: Math.min(8, n) }, (_, i) => `<g transform="translate(${2 + i * 15} ${5 + (i % 3)}) rotate(${(i * 7) % 5 - 2} 18 12)"><rect width="36" height="23" fill="#d6b67e" stroke="#6f5226" stroke-width="1.3"/><path d="M0 0 L18 13 L36 0" fill="none" stroke="#6f5226" stroke-width="1.3"/><circle cx="18" cy="13" r="3.400" fill="#9c1f16"/></g>`).join('')}</svg>`;
   ART.parents = id => {
     const m = /equal parts (.+)\.$/.exec((UW.RULES[id] || {}).desc || ''), ids = m ? Object.keys(UW.RULES).filter(k => k !== id) : [];
     for (const a of ids) { const b = m[1].startsWith(UW.RULES[a].name + ' and ') && ids.find(k => m[1] === `${UW.RULES[a].name} and ${UW.RULES[k].name}`); if (b) return [a, b]; }
@@ -995,13 +1014,16 @@ var UW = globalThis.UW = globalThis.UW || {};
   ART.ruleArt = (id, kind) => { const p = UW.RULES[id] && UW.RULES[id].custom && ART.parents(id); return p ? ART.hybrid(p[0], p[1]) : plate0(id, kind); };
 
   // The front page of the newspaper window: a photo that fits the headline (v25)
-  const HEADLINE = [[/brawl|benches/i, 'brawl'], [/champion|clinch|playoffs as/i, 'trophy'], [/\bban|rulebook|new rule|fines?\b|investigat|hearing|commissioner|probation|league office/i, 'gavel'], [/ejected|tossed|shown the door/i, 'ejection'], [/chased|pulled in|meltdown|lasts until/i, 'mound'], [/umpire/i, 'argue'], [/sweep|take series from/i, 'celebrate'], [/bunt/i, 'bunt'], [/sign(s|al)|camera/i, 'scandal']];
+  const HEADLINE = [[/brawl|benches|charges the mound/i, 'brawl'], [/champion|clinch|playoffs as/i, 'trophy'], [/\bban|rulebook|new rule|fines?\b|investigat|hearing|commissioner|probation|league office/i, 'gavel'], [/ejected|tossed|thrown out|shown the door/i, 'ejection'], [/chased|pulled in|meltdown|melts down|lasts until/i, 'mound'], [/did know|plunked|hit by/i, 'dirtkick'], [/slide/i, 'slide'], [/umpire/i, 'argue'], [/sweep|take series from/i, 'celebrate'], [/bunt/i, 'bunt'], [/sign(s|al)|camera/i, 'scandal']];
   ART.photoKind = (text, us) => {
     const s = String(text || ''), team = String(us || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (team && new RegExp(`((from|handle|beat|top|past|sweep the) ${team})|(^${team} (drop|fall|lose))`, 'i').test(s)) return 'slump';
     const hit = HEADLINE.find(h => h[0].test(s));
     return hit ? hit[1] : team && new RegExp(`^${team} (beat|top|handle|squeak|take)`, 'i').test(s) ? 'handshake' : 'batflip';
   };
+
+  // A front page kept for the Hall of Shame or the yearbook: the picture follows the headline under it (v28)
+  ART.shamePhoto = (list, i, us) => { const k = list.map(x => ART.photoKind(x.head, us)); return ART.photoCrop(k[i], k.slice(0, i).filter(y => y === k[i]).length); };
 
   // The league's seal, at the foot of the official rulebook (v24)
   ART.leagueSeal = size => {
@@ -1097,11 +1119,14 @@ var UW = globalThis.UW = globalThis.UW || {};
     const m = rep.malice.toFixed(1);
     const hi = Math.max(rep.score.us, rep.score.them), lo2 = Math.min(rep.score.us, rep.score.them);
     const marty = rep.malice >= 1.5 ? pickH([`That's not baseball. That's ${m} runs of something else.`, `I've covered this game forty years. I want to shower.`, `The ${us} should be embarrassed. They won't be.`, `My father loved this game. Tonight I'm glad he can't see it.`, `${m} malice runs. They're keeping score of the wrong thing.`, `The ${T.name} pitcher needs a hug and a lawyer.`, `Someone should write a rule. Oh wait. Someone keeps having to.`], key)
+      : !quiet(rep) ? (rep.win ? pickH([`They won. They also yelled the whole time. I heard all of it.`, `${hi}-${lo2}, and I still need to lie down.`, `Fine. They won. I'm still watching them.`, `They didn't even need the nonsense. They did it anyway.`], key)
+        : pickH([`All that noise, and they lost. Beautiful.`, `Karma. That's all I'll say.`, `The ${T.name} got yelled at for nine innings and won. That's baseball.`, `Nobody in that clubhouse will learn a thing. But it was nice.`], key))
       : rep.win ? pickH([`Fine. They won. I'm still watching them.`, `A quiet night for the ${us}. Suspiciously quiet.`, `${hi}-${lo2}. I checked the replay twice for something. Nothing.`, `Even a broken clock. That's all.`, `They played it straight. I don't trust it.`, `Credit where it's due, and it's due for once.`], key)
       : pickH([`Karma. That's all I'll say.`, `Good. Maybe they'll learn.`, `${hi}-${lo2}. Baseball fixed itself tonight.`, `The ${T.name} just played baseball at them. Wild idea.`, `I'd say humbled, but they'd need humility.`, `Nobody in that clubhouse will learn a thing. But it was nice.`, `That's what happens when the notebook runs out of pages.`], key);
     const dee = rep.malice >= 1.5 ? pickH([`It's ${m} runs, Marty. Runs count.`, `Show me where in the rulebook it says they can't. Page number.`, `The ${T.name} lost their heads. That's on them.`, `Psychology is part of the sport. Always has been.`, `If your pitcher can't handle a long stare, that's a scouting problem.`, `They're not cheating. They're reading the room. Loudly.`, `Every team does this. These guys just write it down.`], key + 'd')
+      : !quiet(rep) && rep.win ? pickH([`A win's a win. Write it down.`, `Put it in the standings. It counts the same.`, `The noise didn't score. The hitters did. I'll take it.`, `You'd call that a bad night? They won.`], key + 'd')
       : rep.win ? pickH([`A win's a win. Write it down.`, `They beat the ${T.name} straight up. Relax.`, `See? They can play. That's the scary part.`, `The quiet ones are the setup, Marty.`, `Put it in the standings. It counts the same.`, `Clean win. Somebody tell the commissioner, he'll faint.`], key + 'd')
-      : pickH([`They'll be back. And they'll be worse.`, `Down ${rep.score.them}-${rep.score.us}. Expect retaliation.`, `One loss. They have a notebook full of answers.`, `The ${T.name} poked the bear. Bad idea.`, `Write this down: next series gets ugly.`, `They lose like they win. Annoyingly.`], key + 'd');
+      : pickH([`They'll be back. And they'll be worse.`, `Down ${rep.score.them}-${rep.score.us}. Expect retaliation.`, `One loss. They have a notebook full of answers.`, `The ${T.name} poked the bear. Bad idea.`, S.phase === 'over' ? `Write this down: next year gets ugly.` : `Write this down: next series gets ugly.`, `They lose like they win. Annoyingly.`], key + 'd');
     const bust = (name, color, line, cls) => `<div class="pundit ${cls}">${ART.managerBust(name, color, 54)}<div><div class="pn">${esc(name)}</div><div class="pl">“${esc(UW.curl(line))}”</div></div></div>`;
     return `<div class="postshow"><div class="ps-head"><span>THE POSTGAME SHOW</span><span class="live">LIVE</span></div>
       ${bust('Marty Kessler', '#6b5a44', marty, 'a')}${bust('Dee Fontaine', '#23508e', dee, 'b')}</div>`;

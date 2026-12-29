@@ -130,14 +130,14 @@ UW.TAGS = {
 // ARCHETYPES — what traditional scouting doesn't price in
 // ---------------------------------------------------------------------------
 UW.ARCHETYPES = {
-  showboat:    { name: 'The Showboat',     desc: 'Celebration rules generate +60% ire.' },
-  pest:        { name: 'The Pest',         desc: 'Pace and umpire rules +60% effect.' },
-  instigator:  { name: 'The Instigator',   desc: '+15% ire on every rule your team triggers while he plays.' },
-  iceman:      { name: 'The Ice Man',      desc: 'Never brawls. Never rattled. Never invited to parties.' },
-  hothead:     { name: 'The Hothead',      desc: '+power when the opponent is tilted. May charge the mound when hit.' },
-  villain:     { name: 'The Villain',      desc: 'Absorbs all retaliation. Never injured by it. Fans buy his jersey.' },
-  squeaky:     { name: 'The Squeaky Wheel',desc: 'Work the Umpire is twice as effective and costs half the patience.' },
-  opportunist: { name: 'The Opportunist',  desc: '+contact and +power vs pitchers under 40 composure.' },
+  showboat:    { name: 'The Showboat',     desc: 'Celebration rules generate +60% ire.', pit: 'Celebrates every strikeout. Each one winds the other dugout up.' },
+  pest:        { name: 'The Pest',         desc: 'Pace and umpire rules +60% effect.', pit: 'Never in a hurry. Hitters square him up less with men on base.' },
+  instigator:  { name: 'The Instigator',   desc: '+15% ire on every rule your team triggers while he plays.', pit: '+15% ire on every rule your team triggers while he pitches.' },
+  iceman:      { name: 'The Ice Man',      desc: 'Never brawls. Never rattled. Never invited to parties.', pit: 'Never rattled. Your own dugout loses its temper 30% more slowly while he pitches.' },
+  hothead:     { name: 'The Hothead',      desc: '+power when the opponent is tilted. May charge the mound when hit.', pit: 'Strikes out more hitters when the opponent is tilted.' },
+  villain:     { name: 'The Villain',      desc: 'Draws most of the retaliation meant for his teammates. Never injured by it. Fans buy his jersey.', pit: 'Takes the blame. Halves retaliation against your hitters while he pitches. Fans buy his jersey.' },
+  squeaky:     { name: 'The Squeaky Wheel',desc: 'Work the Umpire is twice as effective and costs half the patience.', pit: 'Asks about every ball. Walks fewer hitters.' },
+  opportunist: { name: 'The Opportunist',  desc: '+contact and +power vs pitchers under 40 composure.', pit: 'Finishes the job. Strikes out more hitters with two outs.' },
   veteran:     { name: 'The Veteran',      desc: 'Rules he executes draw half the league heat.' },
   none:        { name: 'Ballplayer',       desc: 'Just plays baseball. How quaint. Dislikes the system (morale).' }
 };
@@ -152,8 +152,8 @@ UW.COMBOS = [
   { id: 'filibuster', rules: ['sweet', 'umpire'], name: 'The Filibuster',
     desc: 'Sweet Time drains an extra 3 composure per plate appearance.',
     hint: 'Slowness, but make it procedural.' },
-  { id: 'message', rules: ['inside', 'stare'], name: 'The Message',
-    desc: 'Opposing hitters are rattled twice as fast.',
+  { id: 'message', rules: ['inside', 'chirp'], name: 'The Message',
+    desc: 'The Unnecessary Inside Pitch also rattles the hitters who saw it.',
     hint: 'Pitch inside. Then make sure they know it was on purpose.' },
   { id: 'salt', rules: ['runup', 'bunt'], name: 'Salt the Earth',
     desc: 'The opponent cannot enter Rally Mode. They just... give up.',
@@ -207,7 +207,7 @@ UW.RESEARCH = [
   { id: 'media', branch: 'mach', name: 'Media Relations', cost: 4, req: [], unlocks: ['story', 'mispronounce'],
     desc: 'Control the narrative before first pitch.' },
   { id: 'office', branch: 'mach', name: 'Friends in the Office', cost: 6, req: ['media'], unlocks: [],
-    desc: 'Unlocks Lobby the Commissioner. Fines halved.' },
+    desc: 'Unlocks Lobby the Commissioner. League fines halved.' },
   { id: 'espionage', branch: 'mach', name: 'Signal Intelligence', cost: 7, req: ['office'], unlocks: ['signs'],
     desc: 'Information wants to be free.' },
   { id: 'loophole', branch: 'mach', name: 'Loophole Law', cost: 9, req: ['espionage'], unlocks: [],
@@ -284,15 +284,16 @@ UW.COUNTERS = {
   pace:        'They requested strict pitch-clock enforcement. Pace ire −35%.',
   sacred:      'Their clubhouse has accepted that you are animals. Sacred-cow ire −35%.',
   chatter:     'Their pitchers are wearing earplugs. Dugout chatter ire −35%.',
-  umpire:      'The league assigned a veteran crew to this series. Umpire patience +60%.',
+  umpire:      'The league assigned a veteran crew to this series. They have heard it all: working the umpire gets 35% fewer calls.',
   basepath:    'Their infielders practiced avoiding your slides. Hard-slide errors halved.'
 };
 
 // League copycats: once you overuse these, opponents start doing them to YOUR pitchers
+// How many uses before the league copies you. Set below where each rule usually gets banned (a ban ends the copying too).
 UW.COPYCAT = {
-  sweet:  { need: 150, text: 'Copycats: teams around the league now Take Their Sweet Time against your pitchers.' },
-  admire: { need: 18, text: 'Copycats: opposing hitters now admire their home runs off your pitchers. Your staff is NOT okay.' },
-  chirp:  { need: 50, text: 'Copycats: every dugout in the league now bench-jockeys your pitchers.' }
+  sweet:  { need: 75, text: 'Copycats: teams around the league now Take Their Sweet Time against your pitchers.' },
+  admire: { need: 10, text: 'Copycats: opposing hitters now admire their home runs off your pitchers. Your staff is NOT okay.' },
+  chirp:  { need: 28, text: 'Copycats: every dugout in the league now bench-jockeys your pitchers.' }
 };
 
 // ===========================================================================
@@ -325,9 +326,9 @@ UW.COMBOS.push(
 );
 
 // Archetypes unlocked by achievements (appear in the free-agent pool once earned)
-UW.ARCHETYPES.enforcer = { name: 'The Enforcer', desc: 'Retaliation against teammates −50%. Never suspended for brawling.', locked: true };
+UW.ARCHETYPES.enforcer = { name: 'The Enforcer', desc: 'Retaliation against teammates −50%. Never suspended for brawling.', pit: 'Halves retaliation against your hitters while he pitches.', locked: true };
 UW.ARCHETYPES.mole     = { name: 'The Mole',     desc: 'His rule triggers draw no league heat at all.', locked: true };
-UW.ARCHETYPES.diva     = { name: 'The Diva',     desc: '+80% ire on every rule he triggers. Mood swings wildly.', locked: true };
+UW.ARCHETYPES.diva     = { name: 'The Diva',     desc: '+80% ire on every rule he triggers. Mood swings wildly.', pit: 'Strikes out more hitters in front of his own fans. Mood swings wildly.', locked: true };
 
 // How each opposing team plays YOU dirty (frequency scales with rivalry)
 UW.TEAM_TACTICS = {

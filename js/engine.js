@@ -14,10 +14,11 @@ var UW = globalThis.UW = globalThis.UW || {};
   const shuffle = a => a.map(x => [rnd(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   const uid = () => 'p' + Math.random().toString(36).slice(2, 9);
   const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ? o[k] : ''));
-  const money = x => '$' + x.toFixed(2) + 'M';
+  const money = x => (x < 0 ? '−' : '') + '$' + Math.abs(x).toFixed(2) + 'M';
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC_MAP[c]);
-  const cleanPlain = (s, max) => String(s == null ? '' : s).replace(/<[^>]*>?/g, '').replace(/[<>&"']/g, '').trim().slice(0, max || 200);
+  // Quotes and apostrophes become printed ones, which are safe in a page: "Don't Look" keeps its apostrophe (v28)
+  const cleanPlain = (s, max) => UW.curl(String(s == null ? '' : s).replace(/<[^>]*>?/g, '').replace(/[<>&]/g, '')).replace(/^[“”‘’\s]+$/, '').trim().slice(0, max || 200);
   const cleanColor = (c, fb) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? String(c) : (fb || '#555555'));
   UW.escHtml = escHtml;
   UW.cleanPlain = cleanPlain;
@@ -217,13 +218,16 @@ var UW = globalThis.UW = globalThis.UW || {};
   // =========================================================================
   UW.usable = (S, id) => S.rules[id] && (S.rules[id].status === 'known' || S.rules[id].status === 'loophole');
 
+  // When an amendment was written. Before v28 most entries didn't record their season, so an old one gives only its game.
+  UW.writtenWhen = (S, w) => w.day < 0 ? 'before your first game' : `after ${(S.season || 1) > 1 && w.season ? `season ${w.season}, ` : ''}game ${w.day + 1}`;
+  UW.levelAt = id => (UW.FREQUENT.includes(id) ? [45, 120] : [12, 35]); // uses needed for levels 2 and 3
   UW.ruleLevel = (S, id) => {
     const t = S.rules[id].total;
-    const [a, b] = UW.FREQUENT.includes(id) ? [45, 120] : [12, 35];
+    const [a, b] = UW.levelAt(id);
     return t >= b ? 3 : t >= a ? 2 : 1;
   };
   UW.nextLevelAt = (S, id) => {
-    const [a, b] = UW.FREQUENT.includes(id) ? [45, 120] : [12, 35];
+    const [a, b] = UW.levelAt(id);
     const l = UW.ruleLevel(S, id);
     return l === 1 ? a : l === 2 ? b : null;
   };
@@ -487,7 +491,8 @@ var UW = globalThis.UW = globalThis.UW || {};
     const umem = (S.umps && S.umps[ump.name]) || { grudge: 0 };
     let umpMod = 1;
     modsOf(S).forEach(m => { if (m.ump) umpMod *= m.ump; });
-    const patience = Math.max(8, Math.round(ump.patience * (O.counter === 'umpire' ? 1.6 : 1) * umpMod - umem.grudge * 0.4));
+    if (UW.cardOn && UW.cardOn(S, 'translation')) O.counter = null; // nobody told them what you do
+    const patience = Math.max(8, Math.round(ump.patience * umpMod - umem.grudge * 0.4));
     const g = {
       S, T, O, oppId, home: UW.isHome(S), inning: 1, top: true, outs: 0, bases: [null, null, null],
       score: { us: 0, them: 0 }, line: { us: [], them: [] }, hits: { us: 0, them: 0 }, errs: { us: 0, them: 0 },
@@ -515,8 +520,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const si = S.phase === 'playoffs' ? null : UW.seriesInfo(S);
     log(g, 'inning', `${S.teamName} ${g.home ? 'vs' : 'at'} ${T.city} ${T.name}${si ? ` — Game ${si.game} of 3` : ' — ' + UW.roundName(S)}`);
     log(g, 'pbp', `Umpire: ${g.ump.name} — ${g.ump.note}`);
-    if (umem.grudge >= 25) log(g, 'warn', `${g.ump.name} remembers you (grudge ${Math.round(umem.grudge)}). Patience starts at ${patience}.${umem.grudge >= 50 ? ' His strike zone is noticeably bigger for you.' : ''}`);
-    if (g.oppTactics.length) log(g, 'pbp', `Scouting note: the ${T.name} like to play dirty too (${g.oppTactics.map(r => UW.RULES[r].name).join(', ')}).`);
+    if (umem.grudge >= 25) log(g, 'warn', `${g.ump.name} remembers you (grudge ${Math.round(umem.grudge)}). Patience starts at ${patience}.${umem.grudge >= 50 ? ' The strike zone is noticeably bigger for you.' : ''}`);
     log(g, 'pbp', `Starting: ${ourSP.name} for you, ${sp.name}${sp.nick ? ' "' + sp.nick + '"' : ''} for ${T.name}.`);
     if (O.counter) log(g, 'warn', `Their counter: ${UW.COUNTERS[O.counter]}`);
     if (O.carry) {
@@ -559,7 +563,6 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (S.pregame.wet) { g.wet = true; log(g, 'rule', `The infield is suspiciously wet tonight. Your groundskeeper is whistling.`); }
       S.pregame = null;
     }
-    if (g.mgr) log(g, 'pbp', `Opposing manager: ${g.mgr.name} (${g.mgr.label}) — ${g.mgr.note}`);
     if (S.identity === 'spoilers' && g.aheadOfUs) log(g, 'rule', `SPOILERS: the ${T.name} are ahead of you in the standings. Ire +20% tonight.`);
     if (S.archRival === oppId) {
       addTilt(g, 10); g.ourTilt += 5;
@@ -589,6 +592,9 @@ var UW = globalThis.UW = globalThis.UW || {};
       finish: () => { if (!g.done) { endHalfLine(g); finish(g); } }
     };
     runHooks('create', S, g);
+    // said last: a randomized league swaps managers and tactics, and a ban takes a trick away from everyone
+    if (g.oppTactics.length) log(g, 'pbp', `Scouting note: the ${T.name} like to play dirty too (${g.oppTactics.map(r => UW.RULES[r].name).join(', ')}).`);
+    if (g.mgr) log(g, 'pbp', `Opposing manager: ${g.mgr.name} (${g.mgr.label}) — ${g.mgr.note}`);
     return g;
   }
 
@@ -605,6 +611,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     signScandal: () => ['CAUGHT!', 'Sign-stealing scandal'], umpEject: e => ['YOU\'RE OUTTA HERE', `${e.who} ejected`]
   };
   function pushEvt(g, e) {
+    if (e.inn === undefined) e.inn = g.inning;
     g.events.push(e);
     if (FLASHES[e.type] && (e.type !== 'chased' || e.starter)) {
       const [big, small] = FLASHES[e.type](e);
@@ -658,7 +665,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // Your own team's tilt: opponents' dirty tricks wind your guys up. Ice Men dampen it.
   function addOurTilt(g, x) {
-    const ice = g.lineup.filter(p => p.arch === 'iceman').length;
+    const ice = g.lineup.filter(p => p.arch === 'iceman').length + (g.ourP.starter && g.ourP.arch === 'iceman' ? 2 : 0);
     const before = g.ourTilt;
     g.ourTilt = clamp(g.ourTilt + x * Math.max(0.4, 1 - 0.15 * ice), 0, 100);
     g.peakOurTilt = Math.max(g.peakOurTilt || 0, g.ourTilt);
@@ -843,7 +850,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (ours && g.hitRun && B[0]) dpP = 0;
     if (ours && kind === 'GB' && B[0] && g.outs < 2 && g.active.has('earnDP')) {
       slide = true;
-      dpP = 0.22;
+      dpP = g.hitRun && B[0] ? 0 : 0.22; // the runner was already going
       errP += (0.1 + (combo(g, 'pileon') ? 0.1 : 0)) * (g.O.counter === 'basepath' ? 0.5 : 1);
     }
     if (chance(errP)) {
@@ -956,6 +963,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const P = g.ourP;
     if (P.bf >= P.stamina) {
       const nw = subName(pick(UW.LAST), g.S, tonight(g));
+      if (!g.penAt) g.penAt = { us: g.score.us, them: g.score.them };
       log(g, 'pbp', `${P.name} hands it to your bullpen. ${nw} takes over.`);
       g.ourP = { src: null, name: nw, stuff: 54 + (g.S.research.tunnel ? 4 : 0), control: 54,
         stamina: 99, bf: 0, starter: false, comp: 70, base: 70, arch: 'none' };
@@ -991,11 +999,16 @@ var UW = globalThis.UW = globalThis.UW || {};
   };
   function decideGame(g, p, optId) {
     g.pending = null;
-    const id = optId || p.def;
-    const opt = p.options.find(o => o.id === id);
+    const id = p.options.some(o => o.id === optId) ? optId : p.def; // an answer to some other question is no answer
+    const opt = p.options.find(o => o.id === id), lit = p.kind === 'homer' && p.fuse ? g.fuse : -1;
+    if (lit >= 0) g.fuse = p.fuse;
     resolveMoment(g, p.kind, id, p.ctx, opt ? opt.label : null);
+    if (lit >= 0) g.fuse = lit;
   }
 
+  // What a hitter's own rules do after a homer. "Head down, run" means neither.
+  const slowTrot = (g, bat) => { if (hasRule(g, bat, 'trot')) fire(g, 'trot', bat, { text: `${bat.name} begins the slowest trot of his career. A pitching change could happen in the time it takes.` }); };
+  const crossMound = (g, bat) => { if (hasRule(g, bat, 'mound')) fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 }); };
   function resolveMoment(g, kind, o, ctx, label) {
     const P = g.oppP;
     if (label && !['stay', 'stew', 'swing', 'no', 'ride', 'take', 'classy', 'keep'].includes(o)) startEcho(g, kind === 'response' && o === 'hitback' ? 'stall' : kind, label);
@@ -1004,14 +1017,15 @@ var UW = globalThis.UW = globalThis.UW || {};
         const bat = ctx.bat;
         const assigned = hasRule(g, bat, 'admire');
         if (o === 'admire') {
+          slowTrot(g, bat);
           fire(g, 'admire', bat, { mult: (assigned ? 1 : 0.6) * (combo(g, 'coronation') ? 1.6 : 1) });
           if (combo(g, 'fulltreatment')) { P.comp = clamp(P.comp - 15, 3, 100); log(g, 'combo', `The Full Treatment: ${P.name} is staring at his shoes.`); }
           moodTo(g, bat, bat.arch === 'showboat' || bat.arch === 'diva' ? 4 : bat.arch === 'none' ? -2 : 1);
-          if (hasRule(g, bat, 'mound')) fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 });
+          crossMound(g, bat);
+        } else if (o === 'usual') {
+          slowTrot(g, bat); crossMound(g, bat);
         } else if (o === 'subtle') {
           fire(g, 'admire', bat, { mult: 0.35, heatMult: 0.25, text: `${bat.name} takes one extra, deniable half-second at the plate. Then a slightly-too-slow trot.` });
-        } else if (!label && hasRule(g, bat, 'mound')) { // nobody told him to behave: his assigned rule stands
-          fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 });
         } else {
           log(g, 'pbp', `${bat.name} puts his head down and runs. Respectful. Boring.`);
           moodTo(g, bat, bat.arch === 'showboat' || bat.arch === 'diva' ? -6 : bat.arch === 'none' ? 2 : 0);
@@ -1042,7 +1056,7 @@ var UW = globalThis.UW = globalThis.UW || {};
           g.ump.pat = Math.min(g.ump.max, g.ump.pat + 25);
           g.apologized = true;
           log(g, 'rule', `Your coach jogs out and apologizes to ${g.ump.name}. It seems sincere. It is not.`);
-        } else log(g, 'pbp', `You keep working ${g.ump.name}. He's glaring now.`);
+        } else log(g, 'pbp', `You keep working ${g.ump.name}, who is glaring now.`);
         break;
       case 'bunt': g.nextBunt = o === 'bunt'; if (label) g.buntCall = g.inning + ':' + o; break;
       case 'rally':
@@ -1081,6 +1095,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
   // Moments checked before our plate appearance. Return true if paused.
   function preMoments(g) {
+    if (g.pullSeen !== g.li) { g.pullSeen = g.li; checkOppPitcher(g); } // is he staying in? Decide that before asking you about him
     const P = g.oppP;
     const bat = g.lineup[g.li % 9];
     if (P.ire >= 58 && !P.edgeAsked) {
@@ -1120,7 +1135,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const tired = P.starter && P.bf >= P.stamina - 6;
     return ask(g, 'stall', `Runners in scoring position, ${g.outs} out. ${P.name}${tired ? ' is running on fumes' : ' is on the mound'}${P.comp < P.base - 8 ? ' and visibly rattled' : ''}.`, [
       { id: 'stall', label: 'Stall: endless mound visit', desc: 'Kills their momentum: next hitter −5% hit chance. +4 tilt, +1 heat.', odds: `Their hit chance ≈${pctS(0.21 + (bat0(g).contact - 58) * 0.003)} → ${pctS(0.16 + (bat0(g).contact - 58) * 0.003)}` },
-      { id: 'pull', label: 'Go to the bullpen now', desc: 'Fresh arm (54/54). Starter rules stop applying.' },
+      { id: 'pull', label: 'Go to the bullpen now', desc: `Fresh arm (${54 + (g.S.research.tunnel ? 4 : 0)}/54).${P.starter ? ' Starter rules stop applying.' : ''}` },
       { id: 'stay', label: 'Leave him in', desc: 'Trust your guy.' }
     ], tired ? 'pull' : 'stay');
   }
@@ -1140,6 +1155,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (bat.arch !== 'villain' && g.lineup.some(p => p.arch === 'villain')) pr *= 0.15;
     if (bat.arch !== 'enforcer' && g.lineup.some(p => p.arch === 'enforcer')) pr *= 0.5;
     if (bat.arch === 'villain') pr *= 2;
+    if (g.ourP.starter && ['villain', 'enforcer'].includes(g.ourP.arch)) pr *= 0.5;
     return clamp(pr, 0, 0.6);
   }
   const pctS = x => Math.round(x * 100) + '%';
@@ -1155,7 +1171,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // Consequence echo: after a call, summarize what happened over the next few plate appearances.
   function startEcho(g, kind, label) {
     if (!label) return;
-    const ours = ['edge', 'homer', 'agitator', 'error', 'ump', 'rally', 'bunt'].includes(kind);
+    const ours = ['edge', 'homer', 'agitator', 'error', 'ump', 'rally', 'bunt', 'showdown', 'pressure'].includes(kind);
     g.echo = { label, ours, n: ours ? 3 : 1, hits: 0, bb: 0, ret: 0, outs: 0, runs0: g.score.us, mal0: g.malice, ra0: g.score.them, last: '' };
   }
   function echoTick(g, res, side) {
@@ -1220,7 +1236,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       ask(g, 'response', `They just drilled <b>${bat.name}</b>. Your dugout is looking at you.`, [
         { id: 'take', label: 'Take your base', desc: 'Small morale hit. No escalation.' },
         { id: 'hitback', label: 'Hit one of theirs', desc: `Your pitcher drills their next hitter. Morale +3, tilt +12.${g.warned ? ' Benches are warned: your pitcher WILL be ejected.' : ''}`, odds: g.warned ? 'Your pitcher ejected: 100%' : 'Warnings issued: 100% · rally risk up' },
-        { id: 'charge', label: `Let ${bat.name.split(' ')[0]} go get him`, desc: 'Brawl. Both ejected, 2-game suspension, +10 heat, team bonding.' }
+        { id: 'charge', label: `Let ${bat.name.split(' ')[0]} go get him`, desc: `Brawl. Both ejected, ${bat.bench || bat.arch === 'enforcer' || g.S.coach === 'knuckles' ? 'no suspension' : '2-game suspension'}, +10 heat, team bonding.` }
       ], 'take', { bat });
     }
   }
@@ -1228,7 +1244,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     const S = g.S, P = g.oppP;
     g.brawled = true;
     log(g, 'big', `🥊 ${bat.name} CHARGES THE MOUND. BENCHES CLEAR. A relief pitcher is seen sprinting in from the bullpen just to stand there.`);
-    log(g, 'warn', `${g.ump.name} ejects ${bat.name} and ${P.name}.${!bat.bench && bat.arch !== 'enforcer' ? ` ${bat.name} will be suspended 2 games.` : ''}`);
+    log(g, 'warn', `${g.ump.name} ejects ${bat.name} and ${P.name}.${!bat.bench && bat.arch !== 'enforcer' && S.coach !== 'knuckles' ? ` ${bat.name} will be suspended 2 games.` : ''}`);
     pushEvt(g, { type: 'brawl', who: bat.name, by: P.name, starter: P.starter });
     g.ejected.push(bat.name, P.name);
     g.heatGain += 10; addTilt(g, 15);
@@ -1251,7 +1267,7 @@ var UW = globalThis.UW = globalThis.UW || {};
   // --- our plate appearance ------------------------------------------------
   function ourPA(g) {
     const S = g.S;
-    checkOppPitcher(g);
+    if (g.pullSeen !== g.li) { g.pullSeen = g.li; checkOppPitcher(g); }
     const P = g.oppP;
     const idx = g.li % 9;
     let bat = g.lineup[idx];
@@ -1317,7 +1333,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
     if (hasRule(g, bat, 'umpire') && !g.ump.hostile && chance(0.6)) {
       const sq = bat.arch === 'squeaky';
-      const eff = (sq ? 2 : 1) * pestM;
+      const eff = (sq ? 2 : 1) * pestM * (g.O.counter === 'umpire' ? 0.65 : 1);
       m.bb += 0.025 * eff; m.k -= 0.02 * eff;
       g.ump.pat -= sq ? 2.5 : 5;
       fire(g, 'umpire', bat, { quiet: !chance(0.35) });
@@ -1330,6 +1346,7 @@ var UW = globalThis.UW = globalThis.UW || {};
       g.ejected.push(bat.name);
       subOut(g, bat, 'ejection');
       bat = g.lineup[idx];
+      if (!g.cast.has(bat)) g.cast.set(bat, { slot: idx, sub: true }); // he finishes the at-bat, so he's in the box score
     }
     if (g.ump.hostile) { m.k += 0.035; m.bb -= 0.025; }
     if (g.ump.grudge >= 50) { m.k += 0.015; m.bb -= 0.01; }
@@ -1435,17 +1452,17 @@ var UW = globalThis.UW = globalThis.UW || {};
         log(g, res === 'HR' ? 'hr' : 'pbp', `${bat.name} ${pbp(g, res)}${frac >= 0.3 ? ' <i class="mal">(hanging pitch)</i>' : ''}`);
         if (res === 'HR') {
           g.score.us++; g.halfRuns++; g.malice += frac;
-          if (hasRule(g, bat, 'trot')) fire(g, 'trot', bat, { text: `${bat.name} begins the slowest trot of his career. A pitching change could happen in the time it takes.` });
           const closeGame = Math.abs(g.score.us - g.score.them) <= 3;
           const loves = ['showboat', 'diva'].includes(bat.arch);
           if (UW.usable(g.S, 'admire') && (hasRule(g, bat, 'admire') || loves || closeGame)) {
-            const assigned = hasRule(g, bat, 'admire');
+            const assigned = hasRule(g, bat, 'admire'), own = ['trot', 'mound'].filter(id => hasRule(g, bat, id));
             ask(g, 'homer', `<b>${bat.name}</b> just went deep off ${P.name} (ire ${Math.round(P.ire)}, composure ${Math.round(P.comp)}). How does he enjoy it?`, [
               { id: 'admire', label: 'Admire it', desc: assigned ? 'Full Admire Your Work. Big ire, retaliation risk.' : 'Not his assigned rule: 60% effect.', odds: `≈+${Math.round(estIre(g, 'admire', bat, (assigned ? 1 : 0.6) * (combo(g, 'coronation') ? 1.6 : 1)))} ire · next hitter HBP risk → ${pctS(retalChance(g, g.lineup[g.li % 9], P.ire + estIre(g, 'admire', bat, assigned ? 1 : 0.6)))}` },
-              { id: 'subtle', label: 'A subtle extra beat', desc: 'A little ire, very little heat.', odds: `≈+${Math.round(estIre(g, 'admire', bat, 0.35))} ire` },
+              own.length && !assigned ? { id: 'usual', label: 'Do his usual', desc: own.map(id => UW.RULES[id].name).join(' and ') + ', like you taught him.', odds: `≈+${Math.round(own.reduce((t, id) => t + estIre(g, id, bat, id === 'mound' && combo(g, 'victorylap') ? 3 : 1), 0))} ire` }
+                : { id: 'subtle', label: 'A subtle extra beat', desc: 'A little ire, very little heat.', odds: `≈+${Math.round(estIre(g, 'admire', bat, 0.35))} ire` },
               { id: 'head', label: 'Head down, run', desc: 'No ire. Ballplayers appreciate it.' }
-            ], assigned ? 'admire' : 'head', { bat });
-          } else if (hasRule(g, bat, 'mound')) fire(g, 'mound', bat, { mult: combo(g, 'victorylap') ? 3 : 1 });
+            ], assigned ? 'admire' : own.length ? 'usual' : 'head', { bat });
+          } else { slowTrot(g, bat); crossMound(g, bat); }
         }
         return;
       default:
@@ -1461,7 +1478,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (!combo(g, 'procedure')) P.comp = Math.min(P.base, P.comp + 0.9);
     g.ourTilt = Math.max(0, g.ourTilt - 0.5);
     g.tilt = Math.max(0, g.tilt - 0.4);
-    if (g.fuse > 0) g.fuse--;
+    if (g.fuse > 0) { if (g.pending) g.pending.fuse = g.fuse; g.fuse--; } // a homer still being decided was hit with the fuse lit
     if (g.provoke > 0) g.provoke--;
     if (g.hitRun) { g.hitRun = false; }
     const lead = g.score.us - g.score.them;
@@ -1559,8 +1576,18 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
 
     const sp = P.starter ? P.src : null;
+    // What a starter's type does on the mound (v28: before this, most types only worked for hitters)
+    if (sp) {
+      const men = g.bases[0] || g.bases[1] || g.bases[2];
+      if (P.arch === 'pest' && men) m.hit -= 0.015;
+      if (P.arch === 'squeaky') m.bb -= 0.015;
+      if (P.arch === 'opportunist' && g.outs === 2) m.k += 0.04;
+      if (P.arch === 'hothead' && g.tilt > 50) m.k += 0.03;
+      if (P.arch === 'diva' && g.home) m.k += 0.03;
+    }
     if (sp && hasRule(g, sp, 'inside') && chance(0.7)) {
       m.k += 0.03; m.hit -= 0.025; m.hbp += 0.025;
+      if (combo(g, 'message')) g.rattle = Math.min(0.07, g.rattle + 0.003);
       addTilt(g, 1.2);
       fire(g, 'inside', sp, { quiet: !chance(0.15) });
     }
@@ -1587,9 +1614,10 @@ var UW = globalThis.UW = globalThis.UW || {};
         break;
       case 'K':
         g.outs++; log(g, 'pbp', `${bat.name} ${pbp(g, 'K')}.`);
+        if (sp && P.arch === 'showboat') addTilt(g, 2);
         if (sp && hasRule(g, sp, 'stare')) {
           fire(g, 'stare', sp, { quiet: !chance(0.4) });
-          g.rattle = Math.min(0.07, g.rattle + (combo(g, 'message') ? 0.02 : 0.01));
+          g.rattle = Math.min(0.07, g.rattle + 0.01);
           addTilt(g, 2);
         }
         break;
@@ -1682,8 +1710,11 @@ var UW = globalThis.UW = globalThis.UW || {};
       if (r.type === 'signal') UW.Game.signal(g, r.id);
       else if (r.type === 'call') UW.Game.callPlay(g, r.id);
       else if (r.type === 'manage' && UW.Game.manage) UW.Game.manage(g, r.id);
+      else if (r.type === 'auto') g.auto = !!r.id;
     }
   }
+  // Flipping auto-decide mid-game changes what gets asked, so a replay has to flip it at the same moment
+  UW.Game.setAuto = (g, on) => { if (g.auto === !!on) return; UW.Game.record(g, 'auto', !!on); g.auto = !!on; };
   UW.Game.record = (g, type, id) => { if (!g.replay) g.rec.push({ n: g.stepN, type, id }); };
   UW.Game.step = function (g) {
     if (g.replay) applyReplay(g);
@@ -1708,9 +1739,11 @@ var UW = globalThis.UW = globalThis.UW || {};
   UW.Game.simToEnd = function (g) {
     let n = 0;
     while (!g.done && n++ < 3000) {
+      if (g.replay) applyReplay(g); // a replay gives the answers that were given, and only then the usual ones
       if (g.pending) UW.Game.decide(g, g.pending.def);
       UW.Game.step(g);
     }
+    if (g.replay) applyReplay(g);
     if (g.pending) UW.Game.decide(g, g.pending.def);
   };
 
@@ -1789,7 +1822,11 @@ var UW = globalThis.UW = globalThis.UW || {};
       'BENCHES CLEAR in {park}: {who} and {by} exchange views on etiquette, fists',
       '{who} charges the mound; both dugouts empty; a bullpen catcher loses a shoe',
       '"He knew what he did," says {by}. "I did know," confirms {who}',
-      'Brawl in {park}. League office described as "exhausted"'], { park: g.home ? 'your park' : T.city, who: e.who, by: e.by }));
+      'Brawl in {park}. League office described as "exhausted"',
+      'Benches empty in {park} over what both sides call "nothing"',
+      '{who} and {by} brawl; umpires "let them have a minute"',
+      'Bullpens sprint 300 feet to join {who} brawl, arrive too tired to help',
+      'Brawl in {park} started by "a look," says {by}, demonstrating the look'], { park: g.home ? 'your park' : T.city, who: e.who, by: e.by }));
     if ((e = ev('buntNoHit'))) out.push(P([
       '{who} breaks up {by}\'s no-hitter with a BUNT. {team} manager: "I have no words. Several, actually."',
       'NO-HITTER RUINED BY BUNT. {by} "considering retirement, or revenge"',
@@ -1800,7 +1837,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if ((e = ev('pitcherEjected'))) out.push(P(['{who} tossed for drilling {us} hitter; insists ball "slipped, emotionally"', '{who} ejected after warning; says {us} "had it coming"'], { who: e.who, us }));
     if ((e = ev('hitBack'))) out.push(P(['{by} returns fire on {who}; both clubhouses describe the other as "classless"', 'Eye for an eye in {park}: {by} plunks {who}'], { by: e.by, who: e.who, park: g.home ? 'your park' : T.city }));
     if ((e = ev('chased'))) out.push(P(['{who} chased in the {inn}; teammates describe him as "vibrating"', '{who} lasts until the {inn}, then stares at the {us} dugout for a full minute', '{who} pulled in the {inn}. Was heard saying "they never stop talking"'], { who: e.who, inn: ordinal(e.inn), us }));
-    if ((e = ev('umpEject'))) out.push(P(['{ump} tosses {who}: "He sighed at me for six innings"', '{ump} ejects {who}, says the sighing "had a rhythm to it"'], { ump: e.ump, who: e.who }));
+    if ((e = ev('umpEject'))) out.push(P(['{ump} tosses {who}: "He sighed at me after every pitch"', '{ump} ejects {who}, says the sighing "had a rhythm to it"'], { ump: e.ump, who: e.who }));
     if ((e = ev('runup'))) out.push(P(['{us} steal a base while up {n}. Sportsmanship pronounced dead at the scene', 'Up {n}, {us} keep running. {team}: "No respect"'], { us, n: e.n, team: T.name }));
     if ((e = ev('slideInjury'))) out.push(`${T.name} infielder injured on "enthusiastic" slide by ${e.who}`);
     if ((e = ev('injury'))) out.push(P(['{who} injured by retaliatory pitch; {us} coach calls it "data"', '{who} hurt by beanball; {us} GM adds note to notebook'], { who: e.who, us }));
@@ -1812,8 +1849,9 @@ var UW = globalThis.UW = globalThis.UW || {};
     const o = { us, team: T.name, a: g.score.us, b: g.score.them, m: g.malice.toFixed(1) };
     if (g.win) {
       if (g.malice >= 2) out.push(P(['{us} beat {team} {a}-{b}. Analysts: "{m} of those runs were manufactured from pure spite"', '{us} win {a}-{b} on {m} runs the stat sheet calls "unearned, spiritually"'], o));
-      else if (g.ireTotal < 10) out.push(P(['{us} beat the {team} {a}-{b} playing normal baseball; insiders concerned', 'Quiet {a}-{b} win for {us}. "What are they planning," asks {team} manager'], o));
+      else if (g.ireTotal < 10) out.push(P(['{us} beat the {team} {a}-{b} playing normal baseball; insiders concerned', 'Polite {a}-{b} win for {us}. "What are they planning," asks {team} manager'], o));
       else if (diff >= 5) out.push(P(['{us} rout {team} {a}-{b}. {team}: "They\'re not baseball people"', '{us} pound {team} {a}-{b}; {team} clubhouse requests "privacy"'], o));
+      else if (diff >= 3) out.push(P(['{us} beat {team} {a}-{b}; opposing clubhouse "quiet, except for the screaming"', '{us} handle {team} {a}-{b}. The handshake line is brief', '{team} fall {b}-{a} to {us} and blame "the noises"'], o));
       else out.push(P(['{us} edge {team} {a}-{b}; opposing clubhouse "quiet, except for the screaming"', '{us} squeak past {team} {a}-{b}', '{team} fall {b}-{a} to {us} and blame "the noises"'], o));
     } else {
       if (g.ireTotal > 60) out.push(P(['{team} beat {us} {b}-{a}: "They talked a lot for a team that lost"', '{team} top {us} {b}-{a}; "All that chirping, for this?"'], o));
@@ -1837,7 +1875,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (g.errs.us >= 2) c.push([g.errs.us, `${g.errs.us} errors behind your pitcher`]);
     if (hrThem >= 2) c.push([hrThem, `they hit ${hrThem} home runs — sometimes that's just baseball`]);
     if (g.events.some(e => e.type === 'injury' || e.type === 'brawl')) c.push([2, 'you lost a hitter to the chaos you started']);
-    if (g.ourP.starter === false && g.ourP.bf > 0 && g.score.them >= 5) c.push([1, 'your bullpen couldn\'t hold it']);
+    if (g.penAt && g.penAt.us >= g.penAt.them) c.push([1, `your bullpen couldn't hold it (${g.penAt.us === g.penAt.them ? 'tied' : 'ahead'} ${g.penAt.us}-${g.penAt.them} when they came in)`]);
     // pushing too hard has costs the player should hear about
     const drilled = g.events.filter(e => e.type === 'retaliation').length;
     if (drilled >= 2) c.push([drilled + .5, `you pushed too hard: they drilled your hitters ${drilled} times, and every one let their pitcher blow off steam`]);
@@ -1845,6 +1883,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     if (!c.length) {
       if (g.ireTotal < 20) return `Why you lost: you barely provoked anyone (${Math.round(g.ireTotal)} ire). They just out-played you.`;
       if (g.hits.them > g.hits.us) return `Why you lost: they out-hit you ${g.hits.them}-${g.hits.us}.`;
+      if (g.hits.us > g.hits.them) return `Why you lost: you out-hit them ${g.hits.us}-${g.hits.them}, but they bunched theirs together. A coin flip that landed wrong.`;
       return `Why you lost: even on hits (${g.hits.us}-${g.hits.them}); they just bunched theirs together. A coin flip that landed wrong.`;
     }
     c.sort((a, b) => b[0] - a[0]);
@@ -1861,6 +1900,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     }
   }
 
+  UW._aiDay = aiDay; // the mid-season scenario plays out the weeks before you arrived
   UW.standingsSorted = S => {
     const rows = [{ id: 'us', name: S.teamName, ...S.standings.us }].concat(
       UW.TEAMS.map(t => ({ id: t.id, name: `${t.city} ${t.name}`, ...S.standings[t.id] })));
@@ -1931,7 +1971,7 @@ var UW = globalThis.UW = globalThis.UW || {};
     S.rp += rp;
     rep.notes.push(`+${rp} research points`);
     const seasonK = 30 / UW.totalGames(S);
-    const rev = +((0.06 + S.villainy * 0.002 + (g.win ? 0.05 : 0)) * seasonK).toFixed(2);
+    const rev = +((0.06 + S.villainy * 0.002 + (g.win ? 0.05 : 0) + 0.01 * UW.allPlayers(S).filter(p => p.arch === 'villain').length) * seasonK).toFixed(2); // villains sell jerseys
     S.money = +(S.money + rev).toFixed(2);
     rep.rev = rev;
     rep.notes.push(`+${money(rev)} gate & merch (villainy ${Math.round(S.villainy)})`);
@@ -1944,7 +1984,7 @@ var UW = globalThis.UW = globalThis.UW || {};
 
     // ---- Copycats
     Object.entries(UW.COPYCAT).forEach(([id, c]) => {
-      if (!S.copied[id] && S.rules[id].total >= c.need) {
+      if (!S.copied[id] && UW.usable(S, id) && S.rules[id].total >= c.need) { // nobody copies a trick that's against the rules
         S.copied[id] = S.day + 1;
         rep.notes.push(c.text);
         headline(S, c.text.replace('Copycats: ', 'COPYCATS: '));
@@ -1979,7 +2019,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         const st = S.rules[best];
         st.status = st.status === 'loophole' ? 'closed' : 'banned';
         purgeRule(S, best);
-        S.written.push({ rule: best, day: S.day, text: UW.RULES[best].written, closed: st.status === 'closed' });
+        S.written.push({ rule: best, day: S.day, season: S.season || 1, text: UW.RULES[best].written, closed: st.status === 'closed' });
         rep.ban = best;
         headline(S, `${UW.COMMISSIONER} announces new rule "after a thorough review of ${S.teamName} footage"`);
       }
@@ -2015,7 +2055,7 @@ var UW = globalThis.UW = globalThis.UW || {};
           S.rp += 1; S.money = +(S.money + 0.2).toFixed(2);
           rep.notes.push(`Series won ${O.ser.w}-${O.ser.l}: +1 RP, +$0.20M`);
           headline(S, O.ser.w === 3 ? `${S.teamName} SWEEP the ${T.name}. ${T.name} clubhouse requests "a few days alone"` : `${S.teamName} take series from ${T.name}, ${O.ser.w}-${O.ser.l}`);
-        } else headline(S, `${T.name} take series from ${S.teamName}, ${O.ser.w}-${O.ser.l}`);
+        } else headline(S, `${T.name} take series from ${S.teamName}, ${O.ser.l}-${O.ser.w}`);
         Object.keys(O.grudges).forEach(k => { O.grudges[k]--; if (O.grudges[k] <= 0) delete O.grudges[k]; });
         O.carry = null;
         S.sIdx++; S.sGame = 0;
@@ -2039,7 +2079,7 @@ var UW = globalThis.UW = globalThis.UW || {};
         S.playoff = { opp, w: 0, l: 0, round: 1, seed: mySeed, oppSeed, other, seeds };
         startSeries(S, opp);
         rep.notes.push(`You finished #${mySeed}. SEMIFINAL vs the #${oppSeed} ${teamById(opp).name}! Best of 3.`);
-        headline(S, `Unthinkable: ${S.teamName} make the playoffs as the #${mySeed} seed. Etiquette experts "in mourning"`);
+        headline(S, `Unthinkable: ${S.teamName} make the playoffs as the No. ${mySeed} seed. Etiquette experts "in mourning"`);
       } else {
         S.phase = 'over'; S.outcome = 'missed';
         rep.notes.push(`You finished #${rank + 1}. Season over.`);

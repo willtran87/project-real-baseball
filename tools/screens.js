@@ -37,6 +37,9 @@ async function tour(page, port, { night, hc }, visit) {
   await visit('03-briefing');
   await resolveBriefing(page);
   await playGames(page, 6); await settle(page);
+  // a new career opens its pages one at a time; the tour looks at all of them (Arms Race and Career used to be skipped)
+  await page.evaluate(() => { const S = UW.load(1); Object.keys(S.features || {}).forEach(k => { S.features[k] = true; }); UW.save(S); });
+  await page.reload(); await click(page, '[data-act="continue"]'); await resolveBriefing(page); await resolveBriefing(page); await settle(page);
   await visit('04-office');
   for (const [tab, sub, name] of [['plan', null, '05-plan'], ['team', 'clubhouse', '06-clubhouse'], ['team', 'market', '07-market'], ['notebook', 'rules', '08-rulebook'], ['notebook', 'research', '09-research'], ['notebook', 'arms', '10-arms'], ['league', 'standings', '11-standings'], ['league', 'analytics', '12-analytics'], ['league', 'shame', '13-shame'], ['league', 'career', '14-career']]) {
     await click(page, `[data-act="tab"][data-tab="${tab}"]`); await settle(page);
@@ -67,6 +70,33 @@ async function tour(page, port, { night, hc }, visit) {
   await click(page, '[data-act="yearbook"]');
   await visit('18-yearbook');
   await click(page, '[data-act="closeModal"]'); await settle(page);
+  await lateCareer(page, visit);
+}
+
+// v28: what the same pages look like once a career has filled them: two seasons played with every rule in use,
+// so there are bans, combinations, awards, people who left, a season's end and an offseason.
+async function lateCareer(page, visit) {
+  await page.evaluate(() => {
+    const S = UW.load(1); S.events = []; S.story = null; S.career.fired = false;
+    const use = () => {
+      const known = k => Object.keys(UW.RULES).filter(id => UW.RULES[id].kind === k && UW.usable(S, id)), bat = known('batter'), pit = known('pitcher');
+      S.roster.forEach((p, i) => { p.rules = bat.length ? [...new Set([bat[i % bat.length], bat[(i + 1) % bat.length]])] : []; });
+      S.pitchers.forEach((p, i) => { p.rules = pit.length ? [pit[i % pit.length]] : []; });
+      S.plan = known('team').concat(known('office')).slice(0, 3);
+    };
+    const season = () => { for (let n = 0; n < 60 && (S.phase === 'office' || S.phase === 'playoffs'); n++) { S.events = []; S.rp += 3; const next = UW.RESEARCH.find(r => !S.research[r.id] && (!r.req || r.req.every(q => S.research[q])) && S.rp >= r.cost); if (next) UW.doResearch(S, next.id); use(); const g = UW.Game.create(S, { auto: true }); UW.Game.simToEnd(g); UW.Game.apply(S, g); S.career.fired = false; S.career.patience = 80; } };
+    season(); UW.startOffseason(S); S.offseason.expiring.slice(0, 6).forEach(id => UW.offRelease(S, id)); UW.nextSeason(S); season(); S.events = []; UW.save(S);
+  });
+  const open = async () => { await page.reload(); await click(page, '[data-act="continue"]'); await resolveBriefing(page); await resolveBriefing(page); await settle(page); };
+  await open(); await visit('19-season-end');
+  await click(page, '[data-act="offseason"]'); await settle(page); await visit('20-offseason');
+  await page.evaluate(() => { const S = UW.load(1); UW.nextSeason(S); S.events = []; UW.save(S); }); await open();
+  await visit('21-late-office');
+  for (const [tab, sub, name] of [['notebook', 'rules', '22-late-rulebook'], ['notebook', 'arms', '23-late-arms'], ['league', 'career', '24-late-career'], ['league', 'shame', '25-late-shame']]) {
+    await click(page, `[data-act="tab"][data-tab="${tab}"]`); await settle(page);
+    await click(page, `[data-act="sub"][data-id="${sub}"]`); await settle(page);
+    await visit(name);
+  }
 }
 
 // Answer every briefing item and close every modal, waiting for each fold animation (with motion on,

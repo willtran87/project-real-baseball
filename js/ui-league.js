@@ -29,23 +29,28 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<div class="margin-note">${esc(note)}</div>`;
   }  function leadersHTML() {
     const bat = S.roster.filter(p => p.stats.pa > 0);
-    const top = (f, label, fmt) => { const p = bat.slice().sort((a, b) => f(b) - f(a))[0]; return p ? `<li>${UW.FX.playerFace(p, 38)}<span><small>${label}</small><b>${esc(p.name)}</b></span><strong>${fmt(f(p))}</strong></li>` : ''; };
-    const R0 = S.records || {};
+    const top = (f, label, fmt) => { const p = bat.slice().sort((a, b) => f(b) - f(a))[0]; return p && f(p) > 0 ? `<li>${UW.FX.playerFace(p, 38)}<span><small>${label}</small><b>${esc(p.name)}</b></span><strong>${fmt(f(p))}</strong></li>` : ''; };
+    const R0 = S.records || {}, need = Math.min(16, Math.max(...bat.map(p => p.stats.pa), 1)); // early on, whoever has batted most qualifies
     return `<div class="card"><h3>Team leaders</h3>
         ${bat.length ? '' : '<div class="small muted">Nobody has batted yet this season.</div>'}<ul class="leadlist">${top(p => p.stats.ire, 'Ire generated', v => Math.round(v))}
         ${top(p => p.stats.hr, 'Home runs', v => v)}
-        ${top(p => p.stats.pa > 15 ? p.stats.h / Math.max(1, p.stats.pa - p.stats.bb) : 0, 'Average', v => v.toFixed(3).replace(/^0/, ''))}
+        ${top(p => p.stats.pa >= need ? p.stats.h / Math.max(1, p.stats.pa - p.stats.bb) : 0, 'Average', v => v.toFixed(3).replace(/^0/, ''))}
         ${top(p => p.stats.hbp || 0, 'Hit by retaliation', v => v)}</ul>
       </div>
       <div class="card mt"><h3>Franchise records</h3>
         ${bigStats([[R0.maliceGame || 0, 'malice runs in a game'], [R0.maliceSeason || 0, 'malice runs in a season'], [R0.winsSeason || 0, 'wins in a season'], [R0.bansSeason || 0, 'rules banned in a season']])}
-        ${(S.awards || []).length ? `<h3 class="mt">Awards</h3>${S.awards.map(a => `<div class="small">S${a.season}: MVP ${esc(a.mvp.name)}${a.mvp.ours ? ' ★' : ''} · VOTY ${esc(a.voty.name)}${a.voty.ours ? ' ★' : ''} · Cy ${esc(a.cy.name)}</div>`).join('')}` : ''}
-        ${(S.wall || []).length ? `<h3 class="mt">The wall</h3>${S.wall.map(w => `<div class="small">🏛️ <b>${esc(w.name)}</b> — ${UW.ARCHETYPES[w.arch] ? UW.ARCHETYPES[w.arch].name : ''}, ${w.seasons} seasons, ${w.trig} rules executed</div>`).join('')}` : ''}
-      </div>`;
+      </div>
+      ${(S.awards || []).length ? `<div class="card mt"><h3>Season awards</h3>${S.awards.slice().reverse().map(a => `<div class="awards"><span class="aw-s">Season ${a.season}</span>
+          ${[['MVP', a.mvp, 'champion'], ['Villain of the Year', a.voty, 'villain100'], ['Cy Young', a.cy, 'confirmed']].map(([k, w]) => `<div class="aw ${w.ours ? 'ours' : ''}"><small>${k}</small><b>${esc(w.name)}</b><span>${w.ours ? 'Yours' : esc(w.team || '')}</span></div>`).join('')}</div>`).join('')}</div>` : ''}`;
+  }
+  // The wall (v28): everyone who left after three seasons, or forty rules, in a frame
+  function wallHTML() {
+    const L = (S.wall || []).slice().sort((x, y) => y.trig - x.trig);
+    return L.length ? `<div class="card mt"><h3>The wall <span class="muted small">they did this for you, and then they left</span></h3><div class="wall">${L.slice(0, 12).map(w => `<figure><div class="wl-pic">${UW.FX.playerFace({ id: w.name, name: w.name, arch: w.arch }, 58, '#b8241b')}</div><figcaption><b>${esc(w.name)}</b><span>${UW.ARCHETYPES[w.arch] ? esc(UW.ARCHETYPES[w.arch].name) : 'Ballplayer'}</span><span>${w.trig} rules in ${w.seasons} season${w.seasons === 1 ? '' : 's'}</span></figcaption></figure>`).join('')}</div>${L.length > 12 ? `<div class="small muted mt">And ${L.length - 12} more.</div>` : ''}</div>` : '';
   }  function reelHTML() {
-    const season = String(S.season || 1), list = (UW.BCAST.clips || []).filter(c => c.tag.split('-')[0] === season);
+    const season = String(S.season || 1), list = (UW.BCAST.clips || []).filter(c => { const [se, , id] = c.tag.split('-'); return se === season && id === S.cid; });
     if (!list.length) return '';
-    return `<div class="card mt reelcard"><h3>The season on tape <span class="muted small">${list.length} clip${list.length === 1 ? '' : 's'} from this session's broadcasts</span></h3>
+    return `<div class="card mt reelcard"><h3>The season on tape <span class="muted small">${list.length} clip${list.length === 1 ? '' : 's'} from this season's broadcasts</span></h3>
       <div class="reel"><video class="reel-player" muted playsinline controls data-reel='${esc(JSON.stringify(list.map(c => ({ u: c.url, l: c.label, g: c.tag.split('-')[1] }))))}'></video><div class="reel-cap" aria-live="polite"></div></div></div>`;
   }  function tradesHTML() {
     const closed = S.phase !== 'office' || S.deadlinePassed;
@@ -55,7 +60,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
       ${UW.TEAMS.map(t => (S.tradeBlock[t.id] || []).map(p => {
         const list = p.kind === 'bat' ? S.roster : S.pitchers;
         const ratings = p.kind === 'bat' ? `${rt(p.contact)}/${rt(p.power)}/${rt(p.speed)}` : `${rt(p.stuff)}/${rt(p.control)}`;
-        return `<tr><td class="small who">${UW.ART.crest(t, 22)}<span>${esc(t.name)}<br><span class="muted">rivalry ${Math.round(S.opps[t.id].rivalry)}</span></span></td><td class="who">${UW.FX.playerFace(p, 26, t.color)}<span>${esc(p.name)}</span></td><td data-l="${p.kind === 'bat' ? 'Con/Pow/Spd' : 'Stuff/Ctl'}">${ratings}</td><td class="ar">${UW.ART.archArt(p.arch, 24)}${archHTML(p.arch)}</td>
+        return `<tr><td class="small who">${UW.ART.crest(t, 22)}<span>${esc(t.name)}<br><span class="muted">rivalry ${Math.round(S.opps[t.id].rivalry)}</span></span></td><td class="who">${UW.FX.playerFace(p, 26, t.color)}<span>${esc(p.name)}</span></td><td data-l="${p.kind === 'bat' ? 'Con/Pow/Spd' : 'Stuff/Ctl'}">${ratings}</td><td class="ar">${UW.ART.archArt(p.arch, 24)}${archHTML(p)}</td>
           <td class="num" data-l="Age">${p.age}</td><td class="num" data-l="Salary">${U.money(p.salary)}</td>
           <td data-l="For"><select id="tr-${esc(p.id)}" aria-label="Player to offer for ${esc(p.name)}">${list.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></td>
           <td><button class="tiny ghost" data-act="quote" data-id="${esc(p.id)}" ${closed ? 'disabled' : ''}>Ask</button></td></tr>`;
@@ -181,7 +186,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<div class="grid" style="grid-template-columns: minmax(0, 1fr) 320px">
       <div><div class="card"><h3>The clubhouse <span class="muted small">team morale ${Math.round(S.morale)}</span></h3>
         <div class="fit"><table class="roster"><tr><th>Player</th><th>Archetype</th><th>Mood</th><th>Age</th><th>Salary</th><th>Yrs</th><th>Rule uses</th><th>Season ire</th></tr>
-        ${players.map(p => `<tr><td class="cb"><button class="linkish" data-act="pcard" data-id="${esc(p.id)}" title="Open his baseball card">${UW.FX.playerFace(p, 26)} ${esc(p.name)}</button> <span class="small muted">${p.kind === 'bat' ? esc(p.pos) : 'SP'}</span></td><td class="ar">${UW.ART.archArt(p.arch, 24)}${archHTML(p.arch)}</td>
+        ${players.map(p => `<tr><td class="cb"><button class="linkish" data-act="pcard" data-id="${esc(p.id)}" title="Open his baseball card">${UW.FX.playerFace(p, 26)} ${esc(p.name)}</button> <span class="small muted">${p.kind === 'bat' ? esc(p.pos) : 'SP'}</span></td><td class="ar">${UW.ART.archArt(p.arch, 24)}${archHTML(p)}</td>
           <td class="md"><div class="mini" title="Mood ${Math.round(p.mood)}"><i style="width:${Math.round(p.mood)}%;background:${p.mood >= 65 ? '#3c8a4a' : p.mood >= 40 ? '#c9a227' : '#c2281d'}"></i></div></td>
           <td class="num" data-l="Age">${p.age || '?'}</td><td class="num" data-l="Salary">${U.money(p.salary || 0)}</td><td class="num" data-l="Yrs">${p.years}</td>
           <td class="num" data-l="Uses">${p.careerTrig || 0}</td><td class="num" data-l="Ire">${Math.round(p.stats.ire)}</td></tr>`).join('')}
@@ -208,7 +213,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           ${Object.entries(UW.STADIUM).map(([id, u], i) => { const own = (S.stadium || {})[id]; return `<div class="uprow ${own ? 'own' : ''}"><span class="no">${i + 1}</span><div class="small"><b>${u.name}</b><br>${u.desc}</div>${own ? '<span class="built">Built</span>' : `<button class="tiny" data-act="stadium" data-id="${id}" aria-label="Build ${esc(u.name)} for ${U.money(u.cost)}" ${S.money < u.cost ? 'disabled' : ''}>${U.money(u.cost)}</button>`}</div>`; }).join('')}
         </div>
         <div class="card mt"><h3>The Commissioner</h3>
-          <div class="siderow vale">${UW.ART.portrait('commissioner', S.vendetta > 2 ? 'rage' : S.vendetta ? 'angry' : 'neutral', S.vendetta ? 'point' : 'neutral', 64)}<div class="small"><b>Vendetta level ${S.vendetta || 0}</b><span class="vend" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= (S.vendetta || 0) ? 'on' : ''}"></i>`).join('')}</span>${S.vendetta ? `All heat +${S.vendetta * 10}%. ` : 'He has no strong feelings about you yet. '}Cools by one each offseason.</div></div>
+          <div class="siderow vale">${UW.ART.portrait('commissioner', S.vendetta ? 'angry' : 'neutral', S.vendetta ? 'point' : 'neutral', 64)}<div class="small"><b>Vendetta level ${S.vendetta || 0}</b><span class="vend" aria-hidden="true">${Array.from({ length: Math.max(5, S.vendetta || 0) }, (_, i) => `<i class="${i < (S.vendetta || 0) ? 'on' : ''}"></i>`).join('')}</span>${S.vendetta ? `All heat +${S.vendetta * 10}%. ` : 'He has no strong feelings about you yet. '}Cools by one each offseason.</div></div>
         </div>
       </div>
     </div>`;
@@ -224,21 +229,21 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           return `<div class="facard" style="--r:${((n * 37) % 5) - 2}deg">
             <div class="fa-photo">${UW.ART.cardPhoto(hidden ? Object.assign({}, f, { arch: 'none' }) : f)}</div>
             <div class="fa-name">${esc(f.name)}</div><div class="fa-pos">${f.kind === 'bat' ? 'Hitter' : 'Starting pitcher'}</div>
-            <div class="fa-arch">${archHTML(f.arch, hidden)}</div>
+            <div class="fa-arch">${archHTML(f, hidden)}</div>
             <div class="fa-stats">${stats.map(([k, v]) => `<div class="fa-stat"><span>${k}</span><i style="--v:${Math.max(0, Math.min(100, v))}%"></i><b>${v}</b></div>`).join('')}</div>
             <div class="fa-price">${U.money(f.price)}</div>
             <label class="small">Replace <select id="rel-${esc(f.id)}">${list.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${p.kind === 'bat' ? esc(p.pos) + ' ' + p.contact + '/' + p.power + '/' + p.speed : p.stuff + '/' + p.control})</option>`).join('')}</select></label>
             <button class="tiny" data-act="sign" data-id="${esc(f.id)}" ${S.money < f.price ? 'disabled' : ''}>Sign</button></div>`;
         }).join('')}
       </div>
-      <p class="small muted">Signed players get a contract at their traditional-stats salary. ${UW.unlockedArch().length ? `Unlocked archetypes in the pool: ${UW.unlockedArch().map(a => UW.ARCHETYPES[a].name).join(', ')}.` : 'Achievements can unlock new archetypes for this pool.'}</p>
+      <p class="small muted">Ratings set a player's salary. Villains, Showboats and Divas cost $0.15M a year more. ${UW.unlockedArch().length ? `Unlocked archetypes in the pool: ${UW.unlockedArch().map(a => UW.ARCHETYPES[a].name).join(', ')}.` : 'Achievements can unlock new archetypes for this pool.'}</p>
       ${UW.featureOn(S, 'trades') ? tradesHTML() : ''}`;
   }  function armsHTML() {
     const found = Object.entries(S.rules).filter(([, st]) => st.status !== 'locked')
       .map(([id, st]) => ({ id, st, season: (st.found || {}).season || 1, day: (st.found || {}).day || 0 }))
       .sort((x, y) => x.season - y.season || x.day - y.day);
     const combos = UW.COMBOS.filter(c => S.combos[c.id]);
-    const written = S.written.slice().sort((x, y) => (x.season || 1) - (y.season || 1) || x.day - y.day);
+    const written = S.written; // already in the order they happened
     const repeals = S.repeals || [];
     // every amendment has a number, and the trick that caused it carries the same one
     const nums = id => written.map((w, i) => (w.rule === id ? i + 1 : 0)).filter(Boolean);
@@ -259,9 +264,9 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           ${combos.length ? `<h4>Combinations</h4>${combos.map(c => `<div class="small tcombo"><b>${esc(c.name)}</b> ${esc(c.desc)}</div>`).join('')}` : ''}
         </div>
         <div class="book theirs"><h3>⚖️ The official rulebook <span class="muted small">${written.length} amendment${written.length === 1 ? '' : 's'}</span></h3>
-          ${written.length ? written.map((w, i) => `<div class="amend"><span class="amno">${i + 1}</span><div><q>${esc(w.text)}</q>
-            <div class="small">${UW.RULES[w.rule] ? `Because of <b>${esc(R(w.rule).name)}</b>. ` : ''}Written after ${when(w.season, w.day)}${w.closed ? '. <b>Loophole closed.</b>' : ''}</div></div></div>`).join('') : '<div class="small muted">Untouched. For now.</div>'}
-          ${repeals.map(r => `<div class="entry repeal"><span class="d">S${r.season}</span> <i>Repealed:</i> ${esc(R(r.rule).name)}</div>`).join('')}
+          ${written.length ? written.map((w, i) => `<div class="amend"><span class="amno">${i + 1}</span><div><q>${esc(UW.curl(w.text))}</q>
+            <div class="small">${UW.RULES[w.rule] ? `Because of <b>${esc(R(w.rule).name)}</b>. ` : ''}Written ${UW.writtenWhen(S, w)}${w.closed ? '. <b>Loophole closed.</b>' : ''}</div></div></div>`).join('') : '<div class="small muted">Untouched. For now.</div>'}
+          ${repeals.filter(r => UW.RULES[r.rule]).map(r => `<div class="entry repeal"><span class="d">S${r.season}</span> <i>Repealed:</i> ${esc(R(r.rule).name)}</div>`).join('')}
           <div class="seal" aria-hidden="true">${UW.ART.leagueSeal(written.length ? 92 : 132)}</div>
         </div>
       </div>`;
@@ -294,11 +299,12 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           ${perksHTML()}
           <div class="small muted mt">Earn one point per season, plus one for a title.</div>
         </div>
+        ${wallHTML()}
       </div>
       <div>
         ${leadersHTML()}
         <div class="card mt"><h3>Season highlights</h3>
-          ${S.highlights.length ? `<ul class="clips">${S.highlights.slice(-10).reverse().map(h => `<li><span class="d">S${h.season} G${h.day}</span>${esc(UW.curl(h.text))}</li>`).join('')}</ul>` : '<div class="small muted">Nothing memorable yet. Work on that.</div>'}
+          ${S.highlights.length ? `<ul class="clips scraps">${S.highlights.slice(-8).reverse().map((h, i) => `<li><span class="pv-shot" aria-hidden="true">${UW.ART.photoCrop(UW.ART.photoKind(h.text, S.teamName), i)}</span><span><span class="d">Season ${h.season}, game ${h.day}</span>${esc(UW.curl(h.text))}</span></li>`).join('')}</ul>` : '<div class="small muted">Nothing memorable yet. Work on that.</div>'}
         </div>
       </div>
     </div>`;
@@ -308,48 +314,49 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     const exp = all.filter(p => o.expiring.includes(p.id));
     return `<div class="hdr offhdr"><div class="calflip" aria-hidden="true"><div class="pg new"><b>SEASON</b><span>${S.season + 1}</span></div><div class="pg old"><b>SEASON</b><span>${S.season}</span></div></div><div class="team">${esc(S.teamName)} — Offseason<small>Heading into Season ${S.season + 1} · Budget ${U.money(S.money)} · Payroll ${U.money(UW.payroll(S))} · ${S.rp} RP</small></div></div>
       <div class="officewall-wrap mt winter">${UW.ART.officeWall(S)}</div>
-      <div class="grid g2 mt">
-        <div>
-          <div class="card"><h3>Expiring contracts</h3>
-            ${exp.length ? `<div class="contracts">${exp.map(p => `<div class="contract">
+      ${exp.length ? `<div class="card mt"><h3>Expiring contracts <span class="muted small">${exp.length} to decide</span></h3>
+        <div class="small muted">Anyone unresolved walks when the season starts. Famous (high-ire) players and unhappy ones ask for more. Keep everyone and the payroll goes from ${U.money(UW.payroll(S))} to <b>${U.money(UW.payroll(S) + exp.reduce((t, p) => t + p.ask - p.salary, 0))}</b>.</div>
+        <div class="contracts mt">${exp.map(p => `<div class="contract">
                 <div class="ct-head">PLAYER CONTRACT · RENEWAL</div>
-                <div class="ct-who">${UW.FX.playerFace(p, 40)}<div><div class="ct-name">${esc(p.name)}</div><div class="small">${archHTML(p.arch)} · age ${p.age} · mood ${Math.round(p.mood)}</div></div></div>
-                <div class="ct-terms">Asking <b>${U.money(p.ask)}</b> a year for <b>${p.askYears}</b> year${p.askYears === 1 ? '' : 's'}.</div>
-                <div class="ct-sign"><span>signed: ________________</span><span class="ct-btns"><button class="tiny" data-act="resign" data-id="${esc(p.id)}">Re-sign</button> <button class="tiny ghost" data-act="release" data-id="${esc(p.id)}">Let go</button></span></div></div>`).join('')}</div>
-              <div class="small muted">Anyone unresolved walks when the season starts. Famous (high-ire) players and unhappy ones ask for more.</div>` : '<div class="small muted">Nobody\'s contract is up.</div>'}
+                <div class="ct-who">${UW.FX.playerFace(p, 40)}<div><div class="ct-name">${esc(p.name)}</div><div class="small">${archHTML(p)} · age ${p.age} · mood ${Math.round(p.mood)}</div></div></div>
+                <div class="ct-rate">${(p.kind !== 'pit' ? [[p.pos, ''], ['Con', p.contact], ['Pow', p.power], ['Spd', p.speed]] : [['Pitcher', ''], ['Stuff', p.stuff], ['Control', p.control]]).map(([k, v]) => `<span>${k}${v === '' ? '' : ` <b>${rt(v)}</b>`}</span>`).join('')}</div>
+                <div class="ct-terms">Asking <b>${U.money(p.ask)}</b> a year for <b>${p.askYears}</b> year${p.askYears === 1 ? '' : 's'}. Now on ${U.money(p.salary)}.</div>
+                <div class="ct-sign"><span aria-hidden="true">x ______________</span><span class="ct-btns"><button class="tiny" data-act="resign" data-id="${esc(p.id)}">Re-sign</button> <button class="tiny ghost" data-act="release" data-id="${esc(p.id)}">Let go</button></span></div></div>`).join('')}</div>
+        <div class="mt"><button class="ghost" data-act="assistoff">Let the assistant handle contracts</button></div></div>` : '<div class="card mt"><h3>Expiring contracts</h3><div class="small muted">Everyone is signed.</div></div>'}
+      <div class="grid g2 mt offgrid">
+        <div>
+          <div class="card"><h3>The draft board <span class="muted small">rookies</span></h3>
+            ${o.rookies.length ? `<div class="draftboard">${o.rookies.map((r, n) => `<div class="draftcard" style="--r:${((n * 29) % 5) - 2}deg">
+                <div class="dc-pin"></div>${UW.FX.playerFace(r, 44)}<div class="dc-name">${esc(r.name)}</div><div class="small">${r.kind === 'bat' ? 'Hitter' : 'Pitcher'} · age ${r.age}</div>
+                <div class="dc-rate">${r.kind === 'bat' ? `${rt(r.contact)}/${rt(r.power)}/${rt(r.speed)}` : `${rt(r.stuff)}/${rt(r.control)}`}</div><div>${archHTML(r)}</div>
+                <label class="small">Replace <select id="rk-${esc(r.id)}">${(r.kind === 'bat' ? S.roster : S.pitchers).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
+                <button class="tiny" data-act="rookie" data-id="${esc(r.id)}">Sign</button></div>`).join('')}</div>
+              <div class="small muted">Young players improve every year. Veterans past 30 decline. Everyone retires by 37.</div>` : '<div class="small muted">No rookies left.</div>'}
           </div>
           <div class="card mt withart">${UW.ART.actionArt('mentor', 46)}<div><h3>Mentorship ${o.mentored ? '<span class="muted small">(done)</span>' : ''}</h3>
             <div class="small">A Veteran spends the winter turning one Ballplayer into something useful.</div>
             ${o.mentored ? '' : `<div class="mt">${all.filter(p => p.arch === 'none').map(p => `<button class="tiny ghost" data-act="mentor" data-id="${esc(p.id)}">${UW.FX.playerFace(p, 22)} ${esc(p.name)}</button>`).join(' ') || '<span class="small muted">No Ballplayers.</span>'}</div>`}
           </div></div>
+        </div>
+        <div>
+          <div class="card"><h3>Legacy perks <span class="muted small">${S.legacyPts} to spend</span></h3>
+            ${perksHTML()}
+          </div>
           <div class="card mt withart">${UW.ART.actionArt('camp', 46)}<div><h3>Training camp <span class="muted small">${2 - o.trained} left · 4 RP each</span></h3>
-            <select id="trainP">${all.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
-            <select id="trainS"><option value="contact">Contact</option><option value="power">Power</option><option value="speed">Speed</option><option value="stuff">Stuff (P)</option><option value="control">Control (P)</option></select>
+            <select id="trainP" aria-label="Who trains">${all.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+            <select id="trainS" aria-label="What to train"><option value="contact">Contact</option><option value="power">Power</option><option value="speed">Speed</option><option value="stuff">Stuff (P)</option><option value="control">Control (P)</option></select>
             <button class="tiny" data-act="train" ${o.trained >= 2 || S.rp < 4 ? 'disabled' : ''}>Train (+3)</button>
           </div></div>
         </div>
-        <div>
-          <div class="card"><h3>The draft board <span class="muted small">rookies</span></h3>
-            ${o.rookies.length ? `<div class="draftboard">${o.rookies.map((r, n) => `<div class="draftcard" style="--r:${((n * 29) % 5) - 2}deg">
-                <div class="dc-pin"></div>${UW.FX.playerFace(r, 44)}<div class="dc-name">${esc(r.name)}</div><div class="small">${r.kind === 'bat' ? 'Hitter' : 'Pitcher'} · age ${r.age}</div>
-                <div class="dc-rate">${r.kind === 'bat' ? `${rt(r.contact)}/${rt(r.power)}/${rt(r.speed)}` : `${rt(r.stuff)}/${rt(r.control)}`}</div><div>${archHTML(r.arch)}</div>
-                <label class="small">Replace <select id="rk-${esc(r.id)}">${(r.kind === 'bat' ? S.roster : S.pitchers).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
-                <button class="tiny" data-act="rookie" data-id="${esc(r.id)}">Sign</button></div>`).join('')}</div>
-              <div class="small muted">Young players improve every year. Veterans past 30 decline. Everyone retires by 37.</div>` : '<div class="small muted">No rookies left.</div>'}
-          </div>
-          <div class="card mt"><h3>Legacy perks <span class="muted small">${S.legacyPts} to spend</span></h3>
-            ${perksHTML()}
-          </div>
-          <div class="mt"><button class="ghost" data-act="assistoff">Let the assistant handle contracts</button> <button class="big red" data-act="nextseason">Begin Season ${S.season + 1} →</button></div>
-        </div>
-      </div>`;
+      </div>
+      <div class="offgo mt">${exp.length ? `<span class="small">${exp.length} contract${exp.length === 1 ? '' : 's'} still open. ${exp.length === 1 ? 'That player walks' : 'Those players walk'} when you start.</span>` : '<span class="small">Every contract is settled.</span>'}<button class="big red" data-act="nextseason">Begin Season ${S.season + 1} →</button></div>`;
   }
   function endHTML() {
     const st = S.standings.us;
     const totalUses = Object.values(S.rules).reduce((a, r) => a + r.total, 0);
     const semi = UW.lostSemi(S);
     const titles = {
-      champion: ['CHAMPIONS.', 'You were objectively bad at baseball. It didn\'t matter.'],
+      champion: ['CHAMPIONS.', st.w / Math.max(1, st.w + st.l) < .55 ? 'You were objectively bad at baseball. It didn\'t matter.' : 'The best team in the league, and the least invited.'],
       lost: [semi ? 'OUT IN THE SEMIS.' : 'RUNNERS-UP.', (semi ? 'One series short of the big one.' : 'So close.') + ' The ' + (S.playoff ? esc(UW.teamById(S.playoff.opp).name) : 'league') + ' remember everything you did. So does everyone else.'],
       missed: S.career && !S.career.fired ? ['MISSED THE PLAYOFFS.', 'The owner is "evaluating." Keep the notebook close.'] : ['FIRED.', 'The owner thanks you for "an interesting season" and asks you to leave the notebook.']
     }[S.outcome];
@@ -360,7 +367,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     const fired = S.career && S.career.fired, look = S.outcome === 'champion' ? ['parade', '#e3ae2a', S.teamName] : fired ? ['firedDesk', '#b8241b', 'Clear out your desk.'] : S.outcome === 'lost' ? ['runnersUp', '#aab4bb', semi ? 'Final four. First in the notebook.' : 'Second place. First in the notebook.'] : ['missedOut', '#5b86b0', 'See you in spring.'];
     const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     return `${S.outcome === 'champion' && !S._trophySeen ? `<div class="title-moment" role="dialog" aria-label="Champions"><div class="tm-inner">${UW.ART.trophy(170)}
-        <div class="tm-head">${UW.ART.lettered('CHAMPIONS', { color: '#e3ae2a' })}</div><div class="pen">${esc(S.teamName)}</div><div class="small">Season ${S.season || 1} · ${S.malice.toFixed(1)} malice runs · ${S.written.length} rules written about you</div>
+        <div class="tm-head">${UW.ART.lettered('CHAMPIONS', { color: '#e3ae2a' })}</div><div class="pen">${esc(S.teamName)}</div><div class="small">Season ${S.season || 1} · ${S.malice.toFixed(1)} malice runs · ${S.written.length} rule${S.written.length === 1 ? '' : 's'} written about you</div>
         <div class="flexrow mt" style="justify-content:center"><button data-act="savepng" data-k="season">${UW.ART.ui('download', 15)} Save the front page</button><button class="ghost" data-act="trophyok">Continue</button></div></div></div>` : ''}
     <div class="end">
       <div class="end-art">${UW.ART[look[0]](S)}</div>
@@ -375,15 +382,15 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
           <dl>${row('Favorite', best && best[1].total ? esc(R(best[0]).name) : 'None yet')}${row('Combos discovered', `${UW.COMBOS.filter(c => S.combos[c.id]).length} of ${UW.COMBOS.length}`)}${row('Nemeses made', nems.length)}</dl>${nems.length ? `<div class="small muted">${nems.map(esc).join(', ')}</div>` : ''}</div>
         <div class="card endcard"><h3>${UW.ART.actionArt('archives', 38)}Your legacy</h3>
           <div class="endbig">${S.written.length}<small>official rule${S.written.length === 1 ? '' : 's'} written because of you</small></div>
-          ${S.written.length ? S.written.map(w => `<div class="small endrule">${esc(w.text)}</div>`).join('') : `<div class="small muted">The rulebook survived the year unchanged. ${fired ? 'You did not.' : 'There is always next season.'}</div>`}</div>
+          ${S.written.length ? S.written.map(w => `<div class="small endrule">${esc(UW.curl(w.text))}</div>`).join('') : `<div class="small muted">The rulebook survived the year unchanged. ${fired ? 'You did not.' : 'There is always next season.'}</div>`}</div>
       </div>
-      ${S.highlights && S.highlights.filter(h => h.season === S.season).length ? `<div class="card mt"><h3>Season ${S.season} recap</h3><div class="montage">${S.highlights.filter(h => h.season === S.season).slice(-8).map((h, i) => `<div class="reel" style="animation-delay:${i * 0.9}s"><span class="d">G${h.day}</span> ${esc(UW.curl(h.text))}</div>`).join('')}</div></div>` : ''}
+      ${S.highlights && S.highlights.filter(h => h.season === S.season).length ? `<div class="card mt"><h3>Season ${S.season} recap</h3><div class="recap">${S.highlights.filter(h => h.season === S.season).slice(-8).map((h, i) => `<figure style="--i:${i}"><div class="photo">${UW.ART.photoCrop(UW.ART.photoKind(h.text, S.teamName), i)}</div><figcaption><small>Game ${h.day}</small>${esc(UW.curl(h.text))}</figcaption></figure>`).join('')}</div></div>` : ''}
       <div class="mt flexrow" style="justify-content:center"><button class="ghost" data-act="share">📋 Copy season card</button><button class="ghost" data-act="savepng" data-k="season">${UW.ART.ui('download', 15)} Save as image</button></div>
       ${reelHTML()}
       <div class="card mt"><h3>The yearbook <span class="muted small">signed by people who hate you</span></h3>${UW.ART.yearbook(S)}</div>
-      <div class="card mt"><h3>Season in headlines</h3><ul class="clips two">${S.headlines.slice(0, 12).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(UW.curl(h.text))}</li>`).join('')}</ul></div>
+      <div class="card mt"><h3>Season in headlines</h3><ul class="clips two">${S.headlines.filter((h, i, L) => L.findIndex(x => x.text === h.text) === i).slice(0, 12).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(UW.curl(h.text))}</li>`).join('')}</ul></div>
       ${S.scenario ? `<div class="ban-notice mt" style="text-align:center"><h3>Scenario: ${UW.SCENARIOS[S.scenario].name} — ${S.scenarioResult === 'won' ? '🏆 COMPLETE' : 'FAILED'}</h3><div class="small">${UW.scenarioStatus(S).progress}</div></div>` : ''}
-      <div class="card mt endowner">${UW.ART.portrait('owner', fired ? 'rage' : S.outcome === 'champion' ? 'smug' : 'calm', '', 84)}<div><h3>The owner</h3>${meter('Owner patience', S.career.patience, 'comp', S.career.fired ? 'FIRED' : '')}
+      <div class="card mt endowner">${UW.ART.portrait('owner', fired ? 'angry' : S.outcome === 'champion' ? 'smug' : 'neutral', '', 84)}<div><h3>The owner</h3>${meter('Owner patience', S.career.patience, 'comp', S.career.fired ? 'FIRED' : '')}
         <div class="small">${S.career.fired ? '<b>You\'ve been fired.</b> Your notebook has been confiscated "for review."' : `Legacy points to spend: <b>${S.legacyPts}</b>. Titles: <b>${S.career.titles}</b>.`}</div></div></div>
       <div class="mt" style="text-align:center">
         ${!S.career.fired && !S.scenario ? `<button class="big red" data-act="offseason">Go to the offseason →</button> ` : ''}
@@ -421,10 +428,10 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
     return `<div class="paper paper-${paper.kind} sev${paper.sev}">
       <div class="masthead"><span class="mh-name">${esc(paper.name)}</span><span>${esc(paper.tag)}</span></div>
       <div class="dateline"><span>${UW.ART.dateline(S, paper)}</span><span class="kicker">${esc(paper.kicker)}</span></div>
-      <h2 class="big-head typed" data-type="${esc(whole(rep.headlines[0]))}">${esc(whole(rep.headlines[0]))}</h2>
+      <h2 class="big-head typed" data-type="${esc(UW.curl(whole(rep.headlines[0])))}">${esc(UW.curl(whole(rep.headlines[0])))}</h2>
       <div class="broadsheet">
         <figure class="photo">${UW.ART.newsPhoto(photo0[0], photo0[2])}<figcaption class="caption">${photo0[1]}</figcaption></figure>
-        <div class="story">${story.map((t, i) => `<p${i === 0 ? ' class="lede"' : ''}>${esc(whole(t))}</p>`).join('')}
+        <div class="story">${story.map((t, i) => `<p${i === 0 ? ' class="lede"' : ''}>${esc(UW.curl(whole(t)))}</p>`).join('')}
           ${pq ? `<blockquote class="pull">“${esc(UW.curl(pq.text))}”<cite>— ${esc(pq.who)}</cite></blockquote>` : ''}
           ${rep.column ? `<p class="column"><b>The column:</b> ${esc(UW.curl(rep.column))}</p>` : ''}</div>
       </div></div>
@@ -443,7 +450,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
         <div class="written typed" style="font:italic 14px Georgia,serif" data-type="${esc(ban.written)}">${esc(ban.written)}</div>
         <div class="small mt"><b>${esc(ban.name)}</b> is ${S.rules[rep.ban].status === 'closed' ? '<b>permanently closed</b>' : 'now <b>banned</b>. Find a loophole in the Rulebook, or move on'}. It has been removed from your game plan.</div></div>` : ''}
       ${rep.investigation ? `<div class="ban-notice probe">${UW.ART.exhibit('hearing', {})}<h3>Investigation opened</h3><div class="small">The league is looking into <b>${esc(R(rep.investigation).name)}</b>. You'll be called to a hearing.</div></div>` : ''}
-      ${rep.combos.length ? `<h3 class="mt">📓 New notebook entries</h3>${rep.combos.map(id => { const c = UW.COMBOS.find(x => x.id === id); return `<div class="combo found"><div class="nm">${c.name}</div><div class="small">${c.desc}</div></div>`; }).join('')}` : ''}
+      ${rep.combos.length ? `<h3 class="mt">📓 New notebook entries</h3><div class="combos">${rep.combos.map(id => UW.ART.comboCard(UW.COMBOS.find(x => x.id === id))).join('')}</div>` : ''}
       ${rep.levelUps.length ? `<div class="mt small">${rep.levelUps.map(l => `<span class="chip">⬆ ${esc(R(l.id).name)} reached Lv${l.level}</span>`).join(' ')}</div>` : ''}
       ${(rep.confirmed || []).length ? `<div class="mt small">${rep.confirmed.map(id => `<span class="chip">🔬 Confirmed: ${esc(R(id).name)} ×${S.rules[id].mult.toFixed(2)}</span>`).join(' ')}</div>` : ''}
       ${(rep.learned || []).length ? `<div class="mt small">${rep.learned.map(id => `<span class="chip">📓 Learned from the enemy: ${esc(R(id).name)}</span>`).join(' ')}</div>` : ''}
@@ -454,7 +461,7 @@ UW.UISCREENS = function ({ S, R, U, esc, archHTML, meter, rt, pct, lastReplay })
         ${!rep.statementDone ? `<h3 class="mt">Your team statement</h3><div class="stmts">${[['back', 'stm_back', 'We stand by our guys.'], ['sorry', 'opt_sorry', 'We apologize.'], ['none', 'stm_none', 'No comment.']].map(([id, a, t]) => `<button class="ghost" data-act="statement" data-id="${id}">${UW.ART.playArt(a, 34)}<b>“${t}”</b></button>`).join('')}</div>` : ''}` : ''}
       ${rep.awards ? `<div class="ach-pop mt">🏅 <b>Season awards</b> — MVP: ${esc(rep.awards.mvp.name)}${rep.awards.mvp.ours ? ' (yours!)' : ''} · Villain of the Year: ${esc(rep.awards.voty.name)}${rep.awards.voty.ours ? ' (yours, obviously)' : ''} · Cy Young: ${esc(rep.awards.cy.name)}</div>` : ''}
       <div class="mt flexrow">${lastReplay ? '<button class="ghost tiny" data-act="replay">▶ Watch the replay</button>' : ''}<button class="ghost tiny" data-act="savepng" data-k="front">${UW.ART.ui('download', 14)} Save front page as image</button><button class="ghost tiny" data-act="print">Print the paper</button></div>
-      <div id="clips">${clipsHTML(`${S.season || 1}-${S.day}`)}</div>
+      <div id="clips">${clipsHTML(`${S.season || 1}-${S.day}-${S.cid}`)}</div>
       ${rep.headlines.length > 1 ? '<h3 class="mt">Also in the papers</h3>' : ''}
       ${rep.headlines.slice(1).map(h => `<div class="paper-clip">${esc(UW.curl(h))}</div>`).join('')}
       ${ledgerHTML(rep.notes)}

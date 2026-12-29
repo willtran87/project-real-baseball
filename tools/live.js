@@ -25,8 +25,9 @@ async function startGame(page, view) {
   await new Promise(r => setTimeout(r, 400));
   const browser = await chromium.launch({ channel: 'chromium' }).catch(() => chromium.launch());
   const problems = [];
+  // both views are watched at the same time, each in its own context: these are real-time games
   // ---- 1. the Manager view's runners
-  {
+  const manager = async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     page.on('pageerror', e => problems.push('manager view page error: ' + e.message));
     await startGame(page, 'manager');
@@ -50,9 +51,9 @@ async function startGame(page, view) {
     if (r.moving < 20) problems.push('manager view: too few runner movements sampled to judge');
     if (r.off) problems.push(`manager view: runners left the base paths ${r.off} times`);
     await page.close();
-  }
+  };
   // ---- 2. the broadcast's play camera
-  {
+  const broadcast = async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     page.on('pageerror', e => problems.push('broadcast page error: ' + e.message));
     await startGame(page, 'broadcast');
@@ -82,7 +83,8 @@ async function startGame(page, view) {
     if (r.unread.length) problems.push(`broadcast: ${r.unread.length} play-by-play lines not understood`);
     if (r.plays < r.lines * .85) problems.push(`broadcast: only ${r.plays} of ${r.lines} balls in play reached the camera`);
     await page.close();
-  }
+  };
+  await Promise.all([manager(), broadcast()]);
   await browser.close(); server.kill();
   problems.forEach(p => console.log('! ' + p));
   console.log(problems.length ? `live: ${problems.length} problem${problems.length > 1 ? 's' : ''}` : 'live: ok');
