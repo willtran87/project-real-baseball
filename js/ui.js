@@ -872,13 +872,13 @@
     const usable = Object.keys(UW.RULES).filter(id => UW.usable(S, id));
     const mine = Object.keys(S.customRules || {});
     const opts = n => usable.map((id, i) => `<option value="${esc(id)}" ${i === n ? 'selected' : ''}>${esc(R(id).name)}</option>`).join('');
-    const short = S.rp < UW.authorCost, full = mine.length >= 3;
+    const short = S.rp < UW.authorCost, full = mine.length >= 3, few = usable.length < 2;
     return `<div class="card mt author"><h3>Invent a rule <span class="muted small">${UW.authorCost} RP · ${mine.length} of 3 invented</span></h3>
       <div class="inv"><div class="inv-pic" id="au-pic">${UW.ART.hybrid(usable[0], usable[1] || usable[0])}</div>
         <div class="inv-form"><p class="small">Combine two rules you know into something new. It fires every time you bat. When the league bans it, they'll have to write your name for it into the rulebook.</p>
           <label><span>Half of this</span><select id="au-a">${opts(0)}</select></label><label><span>Half of that</span><select id="au-b">${opts(1)}</select></label>
           <label class="inv-name"><span>What you'll call it</span><input type="text" id="au-name" placeholder="Name it" maxlength="40"></label>
-          <button data-act="author" ${full || short ? 'disabled' : ''}>Invent</button>${full ? '<p class="small muted">Your notebook only has room for three.</p>' : short ? `<p class="small muted">You have ${S.rp} RP.</p>` : ''}</div></div>
+          <button data-act="author" ${full || few || short ? 'disabled' : ''}>Invent</button>${full ? '<p class="small muted">Your notebook only has room for three.</p>' : few ? '<p class="small muted">You need two rules the league still allows.</p>' : short ? `<p class="small muted">You have ${S.rp} RP.</p>` : ''}</div></div>
       ${mine.length ? `<div class="inv-list">${mine.map(id => `<figure>${UW.ART.ruleArt(id, 'team')}<figcaption>${esc(R(id).name)}</figcaption></figure>`).join('')}</div>` : ''}</div>`;
   }
 
