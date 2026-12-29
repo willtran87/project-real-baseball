@@ -4,7 +4,7 @@ Newest first. Balance tables from earlier versions are at the end.
 
 ## v27: a logic audit, the scorebook and the playoff race
 
-Three separate reviews of the rules, the career and the interface. Every bug below was reproduced before it was fixed. Old saves keep loading. In a 150-season balance run, win rates stayed within the margin of error.
+Three separate reviews of the rules, the career and the interface. Most of these bugs were reproduced before they were fixed; a few smaller ones were found by reading the code. Old saves keep loading. In a 150-season balance run, win rates stayed within the margin of error.
 
 **Fixed: things that broke a game or a career**
 
