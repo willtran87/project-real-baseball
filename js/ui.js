@@ -465,9 +465,7 @@
             </div>
           </div>
           ${race && S.day >= Math.floor(UW.totalGames(S) * 0.5) ? `<div class="card mt race ${race.final ? 'final' : ''}"><h3>${race.final ? '🏁 Final week' : 'The playoff race'}</h3><div><b>#${race.rank}</b> · ${race.line}</div></div>` : ''}
-          ${UW.featureOn(S, 'career') && S.goals ? `<div class="card mt"><h3>The owner's goals <span class="muted small">patience ${Math.round(S.career.patience)}</span></h3>
-            ${S.goals.map(id => { const ok = UW.OWNER_GOALS[id].check(S); return `<div class="small">${ok ? '✅' : '⬜'} ${UW.OWNER_GOALS[id].name}</div>`; }).join('')}
-            <div class="small muted">Each met goal: +7 patience. Each missed: −5.</div></div>` : ''}
+          ${UW.featureOn(S, 'career') && S.goals ? goalsHTML() : ''}
           <div class="card mt">
             <h3>Press clippings</h3>
             <ul class="clips">${S.headlines.slice(0, 6).map(h => `<li><span class="d">G${h.day + 1}</span>${esc(h.text)}</li>`).join('')}</ul>
@@ -490,27 +488,46 @@
   }
 
   function intelHTML(O) {
-    const rows = [];
-    if (O.counter) rows.push(`<li><b>Counter-scouting:</b> ${UW.COUNTERS[O.counter]}</li>`);
-    if (O.carry && O.carry.tilt > 5) rows.push(`<li><b>Carryover:</b> they start tilted (${Math.round(O.carry.tilt)}) after yesterday.</li>`);
-    if (O.carry && O.carry.warned) rows.push(`<li><b>Carryover:</b> benches will be warned before first pitch.</li>`);
+    const rows = [], add = (art, html) => rows.push(`<li>${art === 'rival' ? UW.ART.character('rival', 'smug', 38) : UW.ART.playArt('intel_' + art, 38)}<div>${html}</div></li>`);
+    if (O.counter) add('counter', `<b>Counter-scouting.</b> ${UW.COUNTERS[O.counter]}`);
+    if (O.carry && O.carry.tilt > 5) add('carry', `<b>Carryover.</b> They start tilted (${Math.round(O.carry.tilt)}) after yesterday.`);
+    if (O.carry && O.carry.warned) add('warned', '<b>Carryover.</b> Benches will be warned before first pitch.');
     const marked = S.roster.filter(p => O.grudges[p.id]);
-    if (marked.length) rows.push(`<li><b>Marked men:</b> ${marked.map(p => `${esc(p.name)} <span class="pen">${'✖'.repeat(O.grudges[p.id])}</span>`).join(', ')} — they'll be targeted, at lower ire.</li>`);
+    if (marked.length) add('marked', `<b>Marked men.</b> They'll be targeted, at lower ire.<div class="marks">${marked.map(p => `<span>${UW.FX.playerFace(p, 30, '#b8241b')}${esc(p.name)} <span class="pen">${'✖'.repeat(O.grudges[p.id])}</span></span>`).join('')}</div>`);
     const des = Object.entries(O.resist).filter(e => e[1] >= 0.05).sort((a, b) => b[1] - a[1]);
     const cc = Object.keys(S.copied || {});
-    if (cc.length) rows.push(`<li><b>League copycats:</b> everyone now uses ${cc.map(id => esc(UW.RULES[id].name)).join(', ')} on your pitchers.</li>`);
-    if (des.length) rows.push(`<li><b>Desensitized:</b> ${des.map(([t, v]) => `${UW.TAGS[t].split(' (')[0]} −${pct(v)}`).join(', ')}. Mix it up.</li>`);
+    if (cc.length) add('copycat', `<b>League copycats.</b> Everyone now uses ${cc.map(id => esc(UW.RULES[id].name)).join(', ')} on your pitchers.`);
+    if (des.length) add('numb', `<b>Desensitized.</b> Mix it up.<div class="numb">${des.map(([t, v]) => `<span>${UW.TAGS[t].split(' (')[0]}</span><i><u style="width:${Math.min(100, v * 100).toFixed(0)}%"></u></i><b>−${pct(v)}</b>`).join('')}</div>`);
     const file = Object.entries(O.file || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => {
       const [pid, rid] = k.split('|');
       const p = UW.allPlayers(S).find(x => x.id === pid);
       return p && UW.RULES[rid] ? `${esc(p.name)} → ${esc(UW.RULES[rid].name)} (${n}×)` : null;
     }).filter(Boolean);
-    if (file.length) rows.push(`<li><b>Their file on you:</b> ${file.join('; ')}. They're expecting it.</li>`);
-    if (S.rivalBook && S.rivalGM && S.rivalGM.team === UW.nextOpp(S) && S.rivalBook.rules.length) rows.push(`<li><b>Their notebook:</b> ${S.rivalBook.rules.map(r => esc(UW.RULES[r].name)).join(', ')}.</li>`);
+    if (file.length) add('file', `<b>Their file on you.</b> They're expecting this:<ul>${file.map(f => `<li>${f}</li>`).join('')}</ul>`);
+    if (S.rivalBook && S.rivalGM && S.rivalGM.team === UW.nextOpp(S) && S.rivalBook.rules.length) add('book', `<b>Their notebook.</b> ${S.rivalBook.rules.map(r => esc(UW.RULES[r].name)).join(', ')}.`);
     const R0 = S.rivalGM;
-    if (R0 && R0.team === UW.nextOpp(S) && R0.stage > 0) rows.push(`<li><b>Rival GM:</b> ${esc(R0.name)} runs this team and has made you his life's work${R0.copied ? ` (they now use ${esc(UW.RULES[R0.copied].name)})` : ''}.</li>`);
+    if (R0 && R0.team === UW.nextOpp(S) && R0.stage > 0) add('rival', `<b>Rival GM.</b> ${esc(R0.name)} runs this team and has made you his life's work${R0.copied ? ` (they now use ${esc(UW.RULES[R0.copied].name)})` : ''}.`);
     if (!rows.length) return '';
-    return `<div class="card mt intel"><h3>Intel &amp; adaptation</h3><ul class="small">${rows.join('')}</ul></div>`;
+    return `<div class="card mt intel"><h3>Intel &amp; adaptation</h3><ul class="small intel-list">${rows.join('')}</ul></div>`;
+  }
+
+  // The owner's goals, with how far along each one is
+  function goalsHTML() {
+    const st = S.standings.us, rank = UW.standingsSorted(S).findIndex(r => r.id === 'us') + 1;
+    const far = {
+      playoffs: () => [S.phase === 'playoffs' ? (S.playoff.round === 2 ? 1 : .75) : 0, S.phase === 'playoffs' ? (S.playoff.round === 2 ? 'You made it' : 'One series away') : `#${rank} now. The top 4 make the playoffs.`],
+      winning: () => [st.w / Math.max(1, st.w + st.l) / .5, `${st.w}-${st.l}`],
+      fewbans: () => [1, `${S.bansThisSeason || 0} banned so far`],
+      attendance: () => [(S.fans.faithful + S.fans.trad) / 90, `${Math.round(S.fans.faithful + S.fans.trad)} of 90`],
+      malice: () => [S.malice / 10, `${S.malice.toFixed(1)} of 10`],
+      villain: () => [S.villainy / 60, `${Math.round(S.villainy)} of 60`],
+      profit: () => [S.money / 5, `${U.money(S.money)} of $5M`],
+      sweep: () => [0, 'Not yet']
+    };
+    const P = S.career.patience, thin = P <= 25;
+    return `<div class="card mt goals"><h3>The owner's goals</h3><div class="goalgrid"><div class="goal-owner">${UW.ART.portrait('owner', thin ? 'angry' : P >= 60 ? 'smug' : 'neutral', undefined, 72)}${meter('Owner patience', P, 'comp', thin ? 'running out' : '')}</div>
+      <ul>${S.goals.map(id => { const G0 = UW.OWNER_GOALS[id], ok = !!G0.check(S), [v, note] = far[id] ? far[id]() : [0, '']; return `<li class="${ok ? 'ok' : ''}"><span class="tick" aria-hidden="true">${ok ? '✓' : ''}</span><div><b>${G0.name}</b><span class="sr-only">${ok ? ' (on track)' : ' (not yet)'}</span><div class="far"><i style="width:${(ok ? 100 : U.clamp(v, 0, .97) * 100).toFixed(0)}%"></i></div><span class="small muted">${ok && id === 'sweep' ? 'Done' : note}</span></div></li>`; }).join('')}</ul></div>
+      <div class="small muted">Judged at the end of the season. Each one you meet earns 7 patience, and each one you miss costs 5.</div></div>`;
   }
 
   function projKey() { return S.day + '|' + JSON.stringify(UW.allPlayers(S).map(p => p.rules)) + JSON.stringify(S.plan) + UW.nextStarter(S).known.join(); }
@@ -746,15 +763,17 @@
     return `<h2>Research Notebook <span class="muted small">${S.rp} RP available</span></h2>
       <p class="small muted" style="margin-top:-4px">Earn RP from games (+2, +1 per win, +1 per combo), series wins, breaking your nemesis, Film Study and the occasional coach experiment.</p>
       <div class="cork tree"><div class="grid g4">${UW.BRANCHES.map(b => `<div class="branch">
-        <h3>${UW.ART.branchIcon(b.id)}${b.name}</h3><div class="small muted" style="margin:-4px 0 10px">${b.blurb}</div>
-        ${UW.RESEARCH.filter(n => n.branch === b.id).map(n => {
+        <h3>${UW.ART.branchIcon(b.id)}${b.name}</h3><div class="small muted blurb">${b.blurb}</div>
+        ${UW.RESEARCH.filter(n => n.branch === b.id).map((n, i, L) => {
+          const next = L[i + 1], leads = next && next.req.includes(n.id), needs = n.req.filter(r => !S.research[r]).map(r => UW.RESEARCH.find(x => x.id === r).name);
           const done = S.research[n.id];
           const avail = n.req.every(r => S.research[r]);
-          return `<div class="node ${done ? 'done' : avail ? '' : 'locked'}">
-            ${done ? '' : `<span class="cost">${n.cost} RP</span>`}
+          return `<div class="node ${done ? 'done' : avail ? '' : 'locked'} ${leads ? 'leads' : ''}">
+            ${UW.ART.playArt('lab_' + n.id, 44)}${done ? '' : `<span class="cost">${n.cost} RP</span>`}
             <div class="nm">${n.name}</div>
             <div class="small">${n.desc}</div>
             ${n.unlocks.length ? `<div class="unl">Unlocks: ${n.unlocks.map(r => esc(R(r).name)).join(', ')}</div>` : ''}
+            ${needs.length ? `<div class="needs">Needs ${needs.map(esc).join(' and ')} first</div>` : ''}
             ${!done && avail ? `<button class="tiny mt" data-act="research" data-id="${n.id}" ${S.rp < n.cost ? 'disabled' : ''}>Research</button>` : ''}
           </div>`;
         }).join('')}
@@ -1244,8 +1263,9 @@
     if (modal.type === 'settings') body = settingsHTML();
     if (modal.type === 'styleguide') body = styleGuideHTML();
     if (modal.type === 'pcard') body = playerCardHTML(modal.id);
-    if (modal.type === 'papers') body = `<div class="masthead">THE DAILY BOX SCORE <span>ALL THE NEWS ABOUT YOU</span></div>${(S.headlines || []).slice(0, 12).map((h, i) => i === 0 ? `<div class="frontpage"><div class="photo">${UW.ART.newsPhoto('batflip')}</div><div><div class="big-head">${esc(h.text)}</div></div></div>` : `<div class="paper-clip"><span class="small muted">G${h.day + 1}</span> ${esc(h.text)}</div>`).join('')}<div class="mt"><button data-act="closeModal">Fold the paper</button></div>`;
-    if (modal.type === 'fax') body = `<h2>📠 League notices</h2>${S.investigation ? `<div class="ban-notice"><h3>Investigation</h3>The league is looking into <b>${esc(R(S.investigation.rule).name)}</b>.</div>` : ''}${UW.modsOf(S).map(m => `<div class="paper-clip">${esc(m.text)}</div>`).join('') || (!S.investigation ? `<div class="faxidle">${UW.ART.fax(200)}<p class="pen">The fax machine is quiet. Suspiciously quiet.</p></div>` : '')}<div class="small muted">Rules written because of you: ${S.written.length}</div><div class="mt"><button data-act="closeModal">Close</button></div>`;
+    if (modal.type === 'papers') body = `<div class="masthead">THE DAILY BOX SCORE <span>ALL THE NEWS ABOUT YOU</span></div>${(S.headlines || []).slice(0, 12).map((h, i) => i === 0 ? `<div class="frontpage"><div class="photo">${UW.ART.newsPhoto(UW.ART.photoKind(h.text, S.teamName))}</div><div><div class="big-head">${esc(h.text)}</div></div></div>` : `<div class="paper-clip"><span class="small muted">G${h.day + 1}</span> ${esc(h.text)}</div>`).join('') || '<p class="pen">Nothing about you yet. Enjoy it.</p>'}<div class="mt"><button data-act="closeModal">Fold the paper</button></div>`;
+    if (modal.type === 'fax') body = `<h2>📠 League notices</h2>${!S.investigation && !UW.modsOf(S).length ? `<div class="faxidle">${UW.ART.fax(200)}<p class="pen">The fax machine is quiet. Suspiciously quiet.</p></div>`
+      : `<div class="faxwin">${UW.ART.fax(220).replace('NO NEWS', 'NOTICE')}<div class="faxroll">${S.investigation ? `<div class="faxsheet case">${UW.ART.exhibit('hearing', {})}<div><b>Under investigation</b><br>The league is looking into ${esc(R(S.investigation.rule).name)}.</div></div>` : ''}${UW.modsOf(S).map(m => { const n = m.until - S.day; return `<div class="faxsheet"><div>${esc(m.text)}<div class="small">${m.permanent ? 'Permanent' : `${n} game${n === 1 ? '' : 's'} left`}</div></div></div>`; }).join('')}</div></div>`}<div class="small muted mt">Rules written because of you: ${S.written.length}</div><div class="mt"><button data-act="closeModal">Close</button></div>`;
     if (modal.type === 'exhibition') body = exhibitionHTML();
     if (modal.type === 'savecode') body = saveCodeHTML();
     if (!body && modal.type === 'event') { modal = null; modalRoot.innerHTML = ''; return; }
@@ -1257,7 +1277,7 @@
     if (modal.type === 'yearbook') body = `<h2>The yearbook</h2>${UW.ART.yearbook(S)}<div class="mt flexrow"><button data-act="closeModal">Close the yearbook</button><button class="ghost" data-act="print">Print it</button></div>`;
     if (modal.type === 'hall') body = hallHTML();
     if (modal.type === 'editor') body = editorHTML();
-    if (modal.type === 'report') body = `<h2>Playtest report</h2><p class="small muted">Everything here stays on this computer. Copy it and send it to whoever is tuning the game.</p>
+    if (modal.type === 'report') body = `<div class="winhead">${UW.ART.playArt('analyst', 60)}<div><h2>Playtest report</h2><p class="small muted">Everything here stays on this computer. Copy it and send it to whoever is tuning the game.</p></div></div>
       <textarea class="report" readonly>${esc(UW.playReport())}</textarea>
       <div class="mt flexrow"><button data-act="copyreport">Copy</button><button class="ghost" data-act="clearreport">Clear log</button><button class="ghost" data-act="closeModal">Close</button></div>`;
     const news = modal.type === 'post' || modal.type === 'papers';
@@ -1292,12 +1312,12 @@
       <div class="bcard front"><div class="bcard-photo">${UW.ART.cardPhoto(p, { cap: '#c2281d', jersey: '#b8241b' })}</div>
         <div class="bcard-name">${esc(p.name)}</div><div class="bcard-pos">${bat ? p.pos : 'PITCHER'} · ${esc(S.teamName)}</div>
         <div class="bcard-arch">${UW.ARCHETYPES[p.arch].name}</div></div>
-      <div class="bcard back"><h3>${esc(p.name)}</h3><div class="small">Age ${p.age} · ${U.money(p.salary || 0)}/yr · ${p.years} yr left · mood ${Math.round(p.mood)}</div>
-        <table class="box mt"><tr><th>${bat ? 'CON' : 'STF'}</th><th>${bat ? 'POW' : 'CTL'}</th><th>${bat ? 'SPD' : 'STA'}</th></tr>
-        <tr><td class="num">${bat ? p.contact : p.stuff}</td><td class="num">${bat ? p.power : p.control}</td><td class="num">${bat ? p.speed : p.stamina}</td></tr></table>
-        <table class="box mt"><tr><th>G</th><th>PA</th><th>AVG</th><th>HR</th><th>BB</th><th>K</th><th>IRE</th></tr>
-        <tr><td class="num">${st.g}</td><td class="num">${st.pa}</td><td class="num">${avg}</td><td class="num">${st.hr}</td><td class="num">${st.bb}</td><td class="num">${st.k}</td><td class="num">${Math.round(st.ire)}</td></tr></table>
-        <div class="small mt"><b>Rules:</b> ${p.rules.length ? p.rules.map(r => esc(R(r).name)).join(', ') : 'none'} · <b>Career rule uses:</b> ${p.careerTrig || 0}</div>
+      <div class="bcard back"><div class="bback-head">${UW.ART.archArt(p.arch, 46)}<div><h3>${esc(p.name)}</h3><div class="small">Age ${p.age} · ${U.money(p.salary || 0)} a year · ${p.years} year${p.years === 1 ? '' : 's'} left</div></div></div>
+        <div class="ratings">${(bat ? [['Contact', p.contact], ['Power', p.power], ['Speed', p.speed]] : [['Stuff', p.stuff], ['Control', p.control], ['Stamina', p.stamina * (p.stamina <= 40 ? 2.5 : 1), p.stamina]]).concat([['Mood', p.mood]]).map(([k, v, shown]) => `<span>${k}</span><i><u class="${k === 'Mood' ? 'md' : ''}" style="width:${U.clamp(v, 0, 100).toFixed(0)}%"></u></i><b>${Math.round(shown === undefined ? v : shown)}</b>`).join('')}</div>
+        ${bat ? `<table class="box mt"><tr><th>G</th><th>PA</th><th>AVG</th><th>HR</th><th>BB</th><th>K</th><th>IRE</th></tr>
+        <tr><td class="num">${st.g}</td><td class="num">${st.pa}</td><td class="num">${avg}</td><td class="num">${st.hr}</td><td class="num">${st.bb}</td><td class="num">${st.k}</td><td class="num">${Math.round(st.ire)}</td></tr></table>` : ''}
+        <div class="bback-rules">${p.rules.length ? p.rules.map(r => `<figure>${UW.ART.ruleArt(r, R(r).kind)}<figcaption>${esc(R(r).name)}</figcaption></figure>`).join('') : '<span class="small">No rules assigned. Give this player one in the Game Plan.</span>'}</div>
+        <div class="small">Career rule uses: <b>${p.careerTrig || 0}</b></div>
         <div class="pen mt">${esc(UW.ARCHETYPES[p.arch].desc)}</div></div></div>
       <div class="mt"><button data-act="closeModal">Close</button></div>`;
   }
@@ -1370,19 +1390,21 @@
   }
 
   function exhibitionHTML() {
-    const card = (team, name) => `${UW.ART.crest(team, 72)}<b>${esc(name)}</b>`, foe = UW.BASE_TEAMS.find(t => t.id === exhib.opp) || UW.BASE_TEAMS[0];
+    const card = (team, name) => `<div class="exkit">${UW.ART.jersey(team, true, 104)}${UW.ART.crest(team, 46)}</div><b>${esc(name)}</b>`, foe = UW.BASE_TEAMS.find(t => t.id === exhib.opp) || UW.BASE_TEAMS[0];
     return `<h2>⚡ Exhibition</h2><p class="small muted">One game. No career, no consequences, nothing saved.</p>
-      <div class="exmatch"><div>${card({ id: 'us', name: 'Dirtbags', city: 'Port Hollis', color: '#b8241b' }, 'Dirtbags')}</div><span class="exvs">vs</span><div class="ex-them">${card(foe, foe.name)}</div></div>
+      <div class="exposter"><div class="tn-sky" aria-hidden="true">${UW.ART.skyline(foe)}</div><div class="exmatch"><div>${card({ id: 'us', name: 'Dirtbags', city: 'Port Hollis', color: '#b8241b' }, 'Dirtbags')}</div><span class="exvs">vs</span><div class="ex-them">${card(foe, foe.name)}</div></div><p class="small">${esc(foe.blurb || '')}</p></div>
       <div class="exform"><label>Opponent <select data-chg="exhib" data-id="opp">${UW.BASE_TEAMS.map(t => `<option value="${esc(t.id)}" ${exhib.opp === t.id ? 'selected' : ''}>${esc(t.city)} ${esc(t.name)}</option>`).join('')}</select></label>
         <label>Loadout <select data-chg="exhib" data-id="kit"><option value="starter" ${exhib.kit === 'starter' ? 'selected' : ''}>Starter kit</option><option value="all" ${exhib.kit === 'all' ? 'selected' : ''}>The whole notebook</option></select></label>
         <label>Difficulty <select data-chg="exhib" data-id="diff">${Object.entries(UW.DIFF).map(([id, d]) => `<option value="${id}" ${exhib.diff === id ? 'selected' : ''}>${d.name}</option>`).join('')}</select></label></div>
+      <p class="small muted exnote">${exhib.kit === 'all' ? 'Every rule the lab can unlock, already assigned.' : 'The rules every new career starts with.'} ${UW.DIFF[exhib.diff] ? UW.DIFF[exhib.diff].desc : ''}</p>
       <div class="mt"><button class="big red" data-act="startexhib">Play ball →</button><button class="ghost" data-act="closeModal">Cancel</button></div>`;
   }
 
   function saveCodeHTML() {
-    return `<h2>Save code</h2>${modal.code ? `<p class="small muted">Copy this somewhere safe. Paste it into "Import save" on any machine.</p><textarea class="report" readonly>${esc(modal.code)}</textarea>
+    const head = (title, text) => `<div class="winhead">${UW.ART.playArt('import', 60)}<div><h2>${title}</h2><p class="small muted">${text}</p></div></div>`;
+    return `${modal.code ? `${head('Save code', 'Copy this somewhere safe. Paste it into "Import save" on any machine.')}<textarea class="report" readonly>${esc(modal.code)}</textarea>
       <div class="mt flexrow"><button data-act="copycode">Copy</button><button class="ghost" data-act="closeModal">Close</button></div>`
-      : `<p class="small muted">Paste a save code. It goes into the first empty slot.</p><textarea class="report" id="importcode"></textarea>
+      : `${head('Import a save', 'Paste a save code. It goes into the first empty slot.')}<textarea class="report" id="importcode" aria-label="Save code"></textarea>
       <div class="mt flexrow"><button data-act="doimport">Import</button><button class="ghost" data-act="closeModal">Cancel</button></div>`}`;
   }
 

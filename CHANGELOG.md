@@ -2,6 +2,19 @@
 
 Newest first. Balance tables from earlier versions are at the end.
 
+## v25: the research lab, the owner's goals and the small windows
+
+No rules, balance or save changes.
+
+| Area | What changed |
+|---|---|
+| **Research** | Every topic has a picture, and locked topics name what they need first. |
+| **Front office** | "Intel & adaptation" is a list of illustrated notes: marked players have faces, and tricks the other team has gotten used to are shown as bars. The owner's goals have the owner's portrait, their patience, and how far along each goal is. |
+| **Player cards** | The back of the card shows ratings as bars and each assigned rule with its picture. |
+| **Exhibition** | A matchup poster with both teams' jerseys and the opponent's city. The difficulty and loadout you pick are explained on the page. |
+| **Newspaper, league notices, save codes** | The newspaper's photo fits its headline. League notices come off the fax machine with the games left on each. The save and report windows have pictures. |
+| **Fixed** | On the research page, connecting lines ran into the text under each heading, and Method Acting looked like it needed Advanced Psychological Warfare. Long team names were cut off on jerseys. At night, the stat headings on the back of a player card were too faint to read. Pitchers' cards showed a batting line of zeros. |
+
 ## v24: the dugout, the Arms Race and the bracket
 
 No rules, balance or save changes.

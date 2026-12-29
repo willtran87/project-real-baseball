@@ -147,6 +147,15 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **The Arms Race** (`armsHTML`) is one open book, and both pages stay paper at night. Stamps go on the picture, never over a rule's name.
 - **The bracket** names each round with `UW.roundName`. Don't write "Championship Series" by hand: the first playoff round is a semifinal. It doesn't show who won the other semifinal until you've won yours.
 
+## The lab, scouting notes and small windows (v25)
+
+- **Research topics** use `ART.playArt('lab_' + id)`. A new topic needs one. The thread between two cards means the second needs the first, so it is drawn only when that is true (`.leads`).
+- **Scouting notes** use `ART.playArt('intel_' + kind)`, one per kind of note in `intelHTML`.
+- **Owner's goals** show progress in `goalsHTML`. A new goal in `UW.OWNER_GOALS` needs an entry there. The bar only fills completely when the goal is met.
+- **The newspaper window** picks its photo from the headline with `ART.photoKind`.
+- **Jerseys** squeeze a long team name to the width of the chest. Don't shorten it.
+- **Small windows** open with `.winhead`: a picture, the title and one sentence.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).
