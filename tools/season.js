@@ -34,7 +34,7 @@ const tally = arr => { const m = {}; arr.forEach(x => { m[x] = (m[x] || 0) + 1; 
   for (let gNo = 1; gNo <= N; gNo++) {
     const brief = await page.evaluate(() => {
       const types = [...document.querySelectorAll('.brief-item h3')].map(h => h.textContent.trim());
-      let g = 0; while (document.querySelector('[data-act="bevent"]') && g++ < 12) document.querySelector('[data-act="bevent"]').click();
+      let g = 0; while (document.querySelector('[data-act="bevent"]:not([disabled])') && g++ < 12) document.querySelector('[data-act="bevent"]:not([disabled])').click();
       const c = document.querySelector('[data-act="closeModal"]'); if (c) c.click();
       return types;
     });
