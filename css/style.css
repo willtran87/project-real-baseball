@@ -1512,20 +1512,6 @@ body.night .rslot.full { color: #1f1b16; }
 /* v18: on a phone the plan tables become one card per player: name, ratings and archetype,
    then the rule slots side by side, all on screen with no sideways scrolling */
 @media (max-width: 600px) {
-  table.plantable, table.plantable tbody { display: block; }
-  table.plantable tr:first-child { display: none; }
-  table.plantable tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--edge); }
-  table.plantable td { display: block; padding: 0; border: 0; }
-  table.plantable td.num { grid-column: 1; grid-row: 1; font-weight: 700; }
-  table.plantable td.who { grid-column: 2 / -1; grid-row: 1; }
-  table.plantable td.mv { grid-column: 4; grid-row: 1; justify-self: end; }
-  table.plantable tr:has(td.mv) td.who { grid-column: 2 / 4; }
-  table.plantable td.st { font-size: 12px; }
-  table.plantable td.st::before { content: attr(data-l) ' '; color: var(--ink-2); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
-  table.plantable td.ar { grid-column: 1 / -1; }
-  table.plantable td.rs { grid-column: span 2; }
-  table.plantable.rot td.rs { grid-column: 1 / -1; }
-  table.plantable .rslot { min-width: 0; }
 }
 /* any table marked .stack becomes one card per row on a phone, each cell labelled */
 @media (max-width: 600px) {
@@ -1562,12 +1548,40 @@ body.night .rslot.full { color: #1f1b16; }
 .plantable td.ar { white-space: nowrap; }
 @media (min-width: 1000px) { .plantable td.ar { padding-right: 3px; } .plantable .arch { font-size: 13px; } .plantable .arch.none { font-size: 12px; } .plantable .rslot { padding-left: 8px; padding-right: 5px; } table.plantable td.who { min-width: 153px; } .plantable td.mv button { padding-left: 7px; padding-right: 7px; min-width: 0; } }
 body.night .plantable .arch-art { box-shadow: 0 0 0 2px #e6dcc4; }
-@media (min-width: 701px) and (max-width: 1240px) { .plantable .arch-art { display: none; } }
+@media (max-width: 959px) {
+  table.plantable, table.plantable tbody { display: block; }
+  table.plantable tr:first-child { display: none; }
+  table.plantable tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--edge); }
+  table.plantable td { display: block; padding: 0; border: 0; }
+  table.plantable td.num { grid-column: 1; grid-row: 1; font-weight: 700; }
+  table.plantable td.who { grid-column: 2 / -1; grid-row: 1; }
+  table.plantable td.mv { grid-column: 4; grid-row: 1; justify-self: end; }
+  table.plantable tr:has(td.mv) td.who { grid-column: 2 / 4; }
+  table.plantable td.st { font-size: 12px; }
+  table.plantable td.st::before { content: attr(data-l) ' '; color: var(--ink-2); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
+  table.plantable td.ar { grid-column: 1 / -1; }
+  table.plantable td.rs { grid-column: span 2; }
+  table.plantable.rot td.rs { grid-column: 1 / -1; }
+  table.plantable .rslot { min-width: 0; }
+}
+@media (min-width: 701px) and (max-width: 959px) { /* two lines a player: who and the numbers, then the type and his rules */
+  table.plantable tr { grid-template-columns: 26px minmax(0, 1fr) repeat(4, 66px) 72px; gap: 6px 10px; }
+  table.plantable td.num { grid-column: 1; } table.plantable.rot td.num { white-space: nowrap; } table.plantable.rot tr { grid-template-columns: 64px minmax(0, 1fr) repeat(4, 66px); }
+  table.plantable tr td.who, table.plantable tr:has(td.mv) td.who { grid-column: 2; grid-row: 1; } table.plantable td.st { grid-row: 1; font-size: 14px; } table.plantable td.mv { grid-column: 7; }
+  table.plantable td.ar { grid-column: 2; grid-row: 2; } table.plantable td.rs { grid-column: 3 / 5; grid-row: 2; } table.plantable td.rs + td.rs { grid-column: 5 / 7; } table.plantable.rot td.rs { grid-column: 3 / 7; }
+}
+@media (min-width: 960px) and (max-width: 1099px) { .plantable .arch-art { display: none; } }
+.plangrid { display: grid; gap: 14px 18px; grid-template-columns: minmax(0, 1fr) 272px; }
+@media (max-width: 1240px) { /* no room beside the table: the lineup card, tactics and field go under it */
+  .plangrid { grid-template-columns: minmax(0, 1fr); }
+  .planside { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; } .planside > .card.mt { margin-top: 0; }
+  .planside > .lineupcard { grid-row: span 2; }
+}
 .infield .alignment { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; border: 2px solid var(--ink); }
 
 .yb-team { margin: 0 0 14px; background: #fff; padding: 7px 7px 8px; box-shadow: 1px 2px 5px rgba(0, 0, 0, .22); }
 .yb-team svg { display: block; width: 100%; height: auto; } .yb-team figcaption { font: 14px/1.25 var(--f-pen); margin-top: 6px; color: #1f1b16; text-align: center; }
-.yb-none.pen { color: #1f1b16; }
+.yb-none.pen, body.hc .yb-none.pen { color: #1f1b16; opacity: 1; }
 .yb-right { display: flex; flex-direction: column; } .yb-right .yb-sigs { flex: 1; } .yb-right .yb-sigs .sig { font-size: 18px; }
 
 .edlist { display: grid; }

@@ -585,7 +585,7 @@
     const status = p => p.injured > 0 ? `<span class="out">INJ ${p.injured}</span>` : p.suspended > 0 ? `<span class="out">SUSP ${p.suspended}</span>` : '';
     const O = S.opps[UW.nextOpp(S)];
     const mark = p => O.grudges[p.id] ? ` <span class="pen" title="Marked by next opponent">${'✖'.repeat(O.grudges[p.id])}</span>` : '';
-    return `<div class="grid" style="grid-template-columns: minmax(0, 1fr) 272px">
+    return `<div class="plangrid">
       <div>
         <div class="card">
           <h3>Batting order</h3>
@@ -621,7 +621,7 @@
         ${projHTML()}
         <div class="mt"><button class="ghost" data-act="project">Run the numbers on this plan</button></div>
       </div>
-      <div>
+      <div class="planside">
         ${lineupCardHTML()}
         <div class="card tape mt">
           <h3>Team tactics</h3>

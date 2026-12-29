@@ -13,7 +13,7 @@ No rules, balance or save changes.
 | **Yearbook** | A team photo every season, built from your actual roster. Repeated front pages are cropped differently, and the signatures fill their page. |
 | **League editor** | Each team shows its crest and jersey, and both change as you type or pick a color. |
 | **Settings** | Systems and the assistant use the same switches as everything else. Notebook papers are shown as samples. |
-| **Fixed** | On phones, the portrait and crest covered the team name in the page header (new in v21). Keyboard hints in Settings were too faint. |
+| **Fixed** | On phones, the portrait and crest covered the team name in the page header (new in v21). On tablets and small laptops, the batting order ran past the edge of its card and hid the move buttons. Keyboard hints in Settings were too faint. |
 
 ## v21: the Manager view, the trophy case and the offseason
 
