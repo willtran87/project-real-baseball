@@ -36,13 +36,13 @@ var UW = globalThis.UW = globalThis.UW || {};
   ART.jersey = (t, home, size) => {
     const col = UW.cleanColor(t.color, '#555555'), tid = esc(t.id);
     const K = UW.KITS[t.id] || {}, body = home ? col : '#c9c5bb', ink = home ? (K.trim || '#f4f2ec') : col;
-    const word = esc(String(t.name).toUpperCase().slice(0, 10));
+    const raw = String(t.name).toUpperCase().slice(0, 14), word = esc(raw); // long names are squeezed to the chest, not cut off
     return `<svg viewBox="0 0 100 100" width="${size || 70}" height="${size || 70}" role="img" aria-label="${esc(t.name)} ${home ? 'home' : 'away'} jersey">
       <defs><clipPath id="jc-${tid}-${home ? 1 : 0}"><path d="M30 12 L42 8 Q50 14 58 8 L70 12 L92 28 L82 44 L74 38 L74 92 L26 92 L26 38 L18 44 L8 28 Z"/></clipPath></defs>
       <path d="M30 12 L42 8 Q50 14 58 8 L70 12 L92 28 L82 44 L74 38 L74 92 L26 92 L26 38 L18 44 L8 28 Z" fill="${body}" stroke="#1f1b16" stroke-width="2.5"/>
       ${home && K.stripes ? `<g clip-path="url(#jc-${tid}-1)" stroke="rgba(255,255,255,.35)" stroke-width="1.4">${Array.from({ length: 12 }, (_, i) => `<path d="M${10 + i * 7} 0 V100"/>`).join('')}</g>` : ''}
       <path d="M42 8 Q50 14 58 8" fill="none" stroke="${ink}" stroke-width="3"/>
-      <text x="50" y="50" text-anchor="middle" font-family="${LETTER_FONT[K.letter || 'block'].replace(/'/g, '')}" font-weight="900" font-size="${word.length > 7 ? 9 : 11}" fill="${ink}" ${K.letter === 'script' ? 'transform="rotate(-8 50 50)"' : ''}>${word}</text>
+      <text x="50" y="50" text-anchor="middle" font-family="${LETTER_FONT[K.letter || 'block'].replace(/'/g, '')}" font-weight="900" font-size="${raw.length > 7 ? 9.5 : 11}" ${raw.length > 6 ? 'textLength="42" lengthAdjust="spacingAndGlyphs"' : ''} fill="${ink}" ${K.letter === 'script' ? 'transform="rotate(-8 50 50)"' : ''}>${word}</text>
       <text x="50" y="74" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="16" fill="${ink}">${hash(t.id) % 60 + 2}</text></svg>`;
   };
 
@@ -926,6 +926,33 @@ var UW = globalThis.UW = globalThis.UW || {};
       hitrun: () => o('M13 14L25 12L28 20Q34 26 43 27Q47 29 45 35H11Q9 24 13 14Z', B) + o('M11 35H45V39H11Z', P, 1.8) + [16, 24, 32, 40].map(x => o(`M${x - 2} 39H${x + 2}L${x} 44Z`, D, 1.300)).join('') + l('M23 19L28 16.500M25.500 23L31 20.500', '#fff', 2.200) + l('M2 18H8M1 25H7M2 32H7', K, 2.200),
       ibb: () => o('M14 46V34Q8 28 7 22Q7 18 11 20L15 25V8Q15 5 18 5Q21 5 21 8V20V5Q21 2 24 2Q27 2 27 5V20V7Q27 4 30 4Q33 4 33 7V22V12Q33 9 36 9Q39 9 39 12V30Q39 35 35 38V46Z', '#e0ac82') + o('M12 41H37V47H12Z', D) + l('M21 20V25M27 20V25M33 22V26', K, 1.600),
       pull: () => o('M8 26H40L44 44H4Z', R) + o('M4 20Q3 8 24 8Q45 8 44 20V24H34V18H14V24H4Z', R) + c(24, 34, 6.500, P) + c(24, 34, 2, K, 1) + l('M17 26V21M31 26V21', K, 2.200),
+      // research topics, keyed lab_<id> (v25)
+      lab_provocation: () => o('M8 36H40V46H8Z', D) + o('M12 36Q12 28 24 28Q36 28 36 36Z', R) + o('M13 7H38V15Q38 20 33 20H25V26Q25 30 21.500 30Q18 30 18 26V19Q13 18 13 12Z', '#e0ac82') + l('M25 20V13.500M29.500 20V14M34 19.500V14', K, 1.6) + o('M11 2H40V8H11Z', B, 1.8),
+      lab_humiliation: () => o('M9 34Q5 18 3 15Q13 11 18 21Q19 9 24 5Q29 9 30 21Q35 11 45 15Q43 18 39 34Z', R) + o('M18 21Q19 9 24 5Q29 9 30 21L28 34H20Z', G) + o('M8 34H40V42H8Z', P) + c(3.500, 15, 2.700, G, 1.5) + c(24, 4.500, 2.700, G, 1.5) + c(44.500, 15, 2.700, G, 1.5) + l('M14 38H34', R, 2),
+      lab_rivalry: () => l('M13 46L32 6', K, 5) + l('M13 46L32 6', N, 2.4) + l('M35 46L16 6', K, 5) + l('M35 46L16 6', N, 2.4) + o('M31 6L46 15L26 20Z', R) + o('M17 6L2 15L22 20Z', B),
+      lab_advpsych: () => o('M24 9Q18 3 12 8Q4 9 6 18Q1 25 8 31Q11 40 20 37Q24 40 28 37Q37 40 40 31Q47 25 42 18Q44 9 36 8Q30 3 24 9Z', '#e9a9a0') + l('M24 10V36M13 14Q18 15 17 20M9 24Q15 23 16 28M35 14Q30 15 31 20M39 24Q33 23 32 28', K, 1.6) + o('M28 13L16 28H23L19 46L34 25H26L31 13Z', G),
+      lab_method: () => o('M24 17Q34 21 45 17Q46 38 34 44Q23 39 24 17Z', S) + l('M29 27Q31 24.500 33 26M37 26Q39 24.500 41 27M30 37Q35 31 40 36', K, 2) + o('M3 7Q14 11 27 7Q28 28 15 34Q2 28 3 7Z', G) + l('M8 17Q10 14 13 16.500M17 16.500Q20 14 22 17', K, 2) + o('M9 22Q15 25 21 22Q20 29 15 29Q10 29 9 22Z', '#8e1a13', 1.6),
+      lab_pace: () => o('M15 9H33Q33 19 26 24Q33 29 33 39H15Q15 29 22 24Q15 19 15 9Z', '#dff2f8') + o('M18 15H30Q28 20 24 23Q20 20 18 15Z', G, 1) + o('M17 39Q19 32 24 31Q29 32 31 39Z', G, 1) + l('M24 23V31', G, 1.6) + o('M11 3H37V9H11Z', N) + o('M11 39H37V45H11Z', N),
+      lab_basepaths: () => o('M18 3Q31 0 33 12Q33 20 30 26Q32 33 31 39Q29 46 22 46Q14 45 14 37Q14 31 17 26Q12 19 13 11Q14 4 18 3Z', D) + l('M19 7Q27 5 29 12', '#7c858d', 2) + [[18, 13], [27, 14], [18.500, 21], [27, 22], [20, 33], [27, 34], [23.500, 41]].map(q => o(`M${q[0] - 2.8} ${q[1] + 2}L${q[0]} ${q[1] - 4}L${q[0] + 2.8} ${q[1] + 2}Z`, '#e6ebef', 1.2)).join('') + l('M7 12L3 9M6 22H1M7 32L3 35M39 12L43 9M40 22H45M39 32L43 35', R, 2.6),
+      lab_umpsych: () => o('M9 14Q24 1 39 14V33Q33 46 24 46Q15 46 9 33Z', D) + o('M14 17H34V32Q30 41 24 41Q18 41 14 32Z', '#e0ac82', 1.6) + l('M19 22L22 23.500M29 22L26 23.500', K, 2.4) + l('M20 36Q24 33 28 36', K, 2) + l('M14 27H34M15.500 33H32.500M24 17V41', K, 3.6) + l('M14 27H34M15.500 33H32.500M24 17V41', S, 1.6),
+      lab_sacred: () => l('M14 7a10 3.500 0 1 0 20 0a10 3.500 0 1 0 -20 0Z', K, 5) + l('M14 7a10 3.500 0 1 0 20 0a10 3.500 0 1 0 -20 0Z', G, 2.4) + o('M15 20L3 16Q4 27 15 26Z', N) + o('M33 20L45 16Q44 27 33 26Z', N) + o('M14 17Q24 12 34 17L32 33H16Z', P) + o('M27 14.500Q33 15 34 17L33 26Q26 25 27 14.500Z', N, 1.4) + c(19, 24, 1.500, K, 1) + c(29.500, 24, 1.500, K, 1) + o('M14 36Q14 30 24 30Q34 30 34 36Q34 45 24 45Q14 45 14 36Z', '#e9a9a0') + l('M20 36V38M28 36V38', K, 2.4),
+      lab_media: () => o('M20 33H28V46H20Z', D) + o('M17 8Q17 2 24 2Q31 2 31 8V21H17Z', S) + l('M17 8H31M17 13H31M22 3V19M27 3V19', K, 1.2) + o('M9 19H39V34H9Z', R) + t(24, 31, 11.5, '#fff', 'NEWS'),
+      lab_office: () => o('M4 17H40L22 4Z', P) + o('M8 17H13V36H8ZM20 17H25V36H20ZM31 17H36V36H31Z', P, 1.8) + o('M3 36H41V42H3Z', P) + o('M36 46Q24 38 26 31Q29 26 36 31Q43 26 46 31Q48 38 36 46Z', R),
+      lab_espionage: () => o('M9 17H33L30 45H12Z', S) + l('M16 22L17.500 40M21 22V40M26 22L24.500 40', K, 1.8) + o('M6 11H36V17H6Z', S) + o('M17 6H25V11H17Z', S) + l('M38 23L44 19M39 29H46M38 35L44 39', R, 2.8),
+      lab_loophole: () => o('M8 3H32L40 11V45H8Z', P) + o('M32 3V11H40Z', '#d9cba8', 1.6) + l('M13 11H25M13 16H20M13 41H35', '#8b7f6a', 1.8) + o('M14 28Q12 20 20 20Q24 17 29 20Q37 21 35 29Q36 37 28 36Q22 39 18 36Q12 35 14 28Z', '#2b2622') + l('M4 28H25M20 23L25.500 28L20 33', K, 5.4) + l('M4 28H25M20 23L25.500 28L20 33', G, 2.6),
+      lab_spray: () => o('M24 45L3 21Q24 -4 45 21Z', V) + o('M24 45L13 32.500Q24 21 35 32.500Z', T) + l('M24 45L3 21M24 45L45 21', '#fff', 1.4) + [[12, 18], [17, 13], [15, 24], [21, 18]].map(q => c(q[0], q[1], 2.300, R, 1.2)).join('') + [[33, 14], [29, 24]].map(q => c(q[0], q[1], 2.300, G, 1.2)).join(''),
+      lab_tunnel: () => o('M29 5H45V43H29Z', '#e8eef0') + l('M29 17.700H45M29 30.300H45', S, 1.4) + l('M10 24H17Q27 24 34 13', R, 3) + l('M10 24H17Q27 24 34 35', B, 3) + ball(8, 24, 6.5) + ball(37, 11.5, 5.5) + ball(37, 36.5, 5.5),
+      lab_composure: () => o('M3 6H45V36H3Z', D) + o('M7 10H41V32H7Z', '#12261c', 1.6) + l('M9 22H15L18 14L23 29L27 18L30 22H39', '#7ee08f', 2.4) + o('M19 36H29V42H19Z', S) + l('M13 43.500H35', K, 3.4),
+      lab_market: () => `<g transform="rotate(-8 24 24)">${o('M4 24L23 5H43V25L24 44Z', G)}${c(36.500, 11.500, 3, P, 1.8)}${t(23.500, 31, 17, K, '%')}</g>` + l('M37 11Q43 2 47 7', N, 2.2),
+      // what you know about tonight's opponent, keyed intel_<kind> (v25)
+      intel_counter: () => o('M24 3L42 9V24Q41 38 24 46Q7 38 6 24V9Z', B) + o('M11 23Q24 10 37 23Q24 35 11 23Z', P, 1.8) + c(24, 23, 5.200, D, 1.6) + c(25.500, 21.500, 1.300, '#fff', .1),
+      intel_carry: () => o('M28 24L17 36H24L20 47L34 32H27L32 24Z', G) + o('M10 28Q2 27 4 19Q6 12 13 13Q17 3 27 6Q35 7 36 15Q45 15 44 23Q43 29 36 28Z', S) + l('M12 19Q14 16 17 17', '#fff', 2),
+      intel_warned: () => o('M24 4L45 42H3Z', G, 2.4) + l('M24 16V29', K, 5) + c(24, 35.500, 2.400, K, 1),
+      intel_marked: () => c(24, 24, 18, P) + c(24, 24, 11.500, R) + c(24, 24, 5, P) + l('M24 1V11M24 37V47M1 24H11M37 24H47', K, 3.2),
+      intel_copycat: () => o('M15 3H44V33H15Z', S) + o('M4 11H34V45H4Z', P) + o('M9 29L10 17L16 21H22L28 17L29 29Q29 39 19 39Q9 39 9 29Z', D) + c(15, 28, 2.300, G, 1) + c(23, 28, 2.300, G, 1) + l('M17.500 33L19 34.500L20.500 33', '#fff', 1.6),
+      intel_numb: () => l('M8 25Q8 5 24 5Q40 5 40 25', K, 6) + l('M8 25Q8 5 24 5Q40 5 40 25', S, 2.8) + o('M12 22Q12 10 24 10Q36 10 36 22V30Q36 44 24 44Q12 44 12 30Z', '#e0ac82') + l('M17 24H21.500M26.500 24H31M19.500 36H28.500', K, 2.4) + o('M4 21H13V35H4Z', R) + o('M35 21H44V35H35Z', R),
+      intel_file: () => o('M5 11H19L23 16H43V42H5Z', '#c79f58') + o('M11 7H37V32H11Z', P) + l('M15 12H29M15 17H33', '#8b7f6a', 1.8) + o('M2 23H46L42 44H6Z', '#e9cb90') + t(24, 38, 12.5, R, 'YOU'),
+      intel_book: () => o('M9 4H41V45H9Z', '#23508e') + o('M9 4H15V45H9Z', '#16325c') + o('M20 11H36V22H20Z', P, 1.6) + l('M23 15H33M23 18.500H30', K, 1.6) + l('M6 11H12M6 19H12M6 27H12M6 35H12', K, 4) + l('M6 11H12M6 19H12M6 27H12M6 35H12', S, 1.8),
       // coaches
       ray: () => bust('#e0ac82', R, eyes + o('M12 15Q12 4 24 4Q36 4 36 15L40 17Q30 13 12 15Z', R) + o('M16 26Q20 22 24 25Q28 22 32 26Q28 28 24 27Q20 28 16 26Z', '#d8d2c4', 1.4) + l('M18 34L24 42L30 34', K, 1.5) + c(24, 43, 2.600, S, 1.4)),
       exump: () => bust('#c68b5f', '#26314a', eyes + o('M12 14Q12 3 24 3Q36 3 36 14Q24 10 12 14Z', D) + l('M14 9Q24 5 34 9M17 4V12M24 3V11M31 4V12', S, 1.8) + l('M20 26H28', K, 2) + o('M9 40H17V45H9Z', P, 1.3)),
@@ -934,6 +961,15 @@ var UW = globalThis.UW = globalThis.UW || {};
       knuckles: () => bust('#f1c9a5', '#5b6470', eyes + o('M14 15Q13 6 24 6Q35 6 34 15Q30 10 24 11Q18 10 14 15Z', '#8a5a2b') + l('M17 17L22 18M31 17L26 18', K, 2) + o('M22.500 20L27 22L25 25.500H21.500Z', '#e5a67f', 1.4) + l('M19 29H29', K, 2) + `<g transform="rotate(-24 31 25)">${o('M27.500 23.500H34.500V26.500H27.500Z', '#f3dfb8', 1.2)}</g>` + o('M4 37Q4 32 9 32Q14 32 14 37V44H4Z', R, 1.8))
     };
     return A[id] ? `<svg class="act-art play-art" viewBox="0 0 48 48" width="${size || 44}" height="${size || 44}" aria-hidden="true">${A[id]()}</svg>` : id === 'villain' ? ART.archArt('villain', size) : '';
+  };
+
+  // The front page of the newspaper window: a photo that fits the headline (v25)
+  const HEADLINE = [[/brawl|benches/i, 'brawl'], [/champion|clinch|playoffs as/i, 'trophy'], [/\bban|rulebook|new rule|fines?\b|investigat|hearing|commissioner|probation|league office/i, 'gavel'], [/ejected|tossed|shown the door/i, 'ejection'], [/chased|pulled in|meltdown|lasts until/i, 'mound'], [/umpire/i, 'argue'], [/sweep|take series from/i, 'celebrate'], [/bunt/i, 'bunt'], [/sign(s|al)|camera/i, 'scandal']];
+  ART.photoKind = (text, us) => {
+    const s = String(text || ''), team = String(us || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (team && new RegExp(`((from|handle|beat|top|past|sweep the) ${team})|(^${team} (drop|fall|lose))`, 'i').test(s)) return 'slump';
+    const hit = HEADLINE.find(h => h[0].test(s));
+    return hit ? hit[1] : team && new RegExp(`^${team} (beat|top|handle|squeak|take)`, 'i').test(s) ? 'handshake' : 'batflip';
   };
 
   // The league's seal, at the foot of the official rulebook (v24)

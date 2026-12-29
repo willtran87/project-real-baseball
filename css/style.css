@@ -880,7 +880,7 @@ body.night .arch.sealed { background: #3a3326; color: var(--ink); }
 
 /* Paper objects (newsprint, printouts, the league's official book, clippings) stay
    paper at night, so they carry the day inks with them. */
-body.night .modal.news, body.night .printout, body.night .book, body.night .shame, body.night .cover .phil, body.night .contract, body.night .draftcard, body.night .calflip .pg {
+body.night .modal.news, body.night .bcard.back, body.night .printout, body.night .book, body.night .shame, body.night .cover .phil, body.night .contract, body.night .draftcard, body.night .calflip .pg {
   --ink: #1f1b16; --ink-2: #5b5246; --ink-3: #7a6f5e; --paper: #f4f2ec; --paper-2: #e9e2d0; --card: #fffaf0; --edge: #cfc6b2;
   --red: #b8241b; --blue: #23508e; --green: #1d6b3a; --gold: #8a6a14; --hi: #fff2a8; --news: #f4f2ec;
   color: var(--ink);
@@ -1742,3 +1742,38 @@ body.night .leadlist .pface { background: #d9cfb4; border-radius: 50%; }
 .bt { display: grid; grid-template-columns: 14px 28px minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 40px; padding: 4px 10px; border-top: 1px solid var(--edge); font-weight: 600; } .bt i { font: 400 12px var(--f-body); color: var(--ink-2); } .bt b { font: 900 20px var(--f-head); } .bt.us { background: color-mix(in srgb, var(--hi) 55%, var(--card)); }
 .bt.gone { font-weight: 400; } .bt.gone svg { filter: grayscale(1); opacity: .5; } .bt.gone span { text-decoration: line-through; color: var(--ink-2); } .bt.tbd { grid-template-columns: 1fr; color: var(--ink-2); font-weight: 400; font-style: italic; }
 @media (max-width: 600px) { .tn-who h2.flexrow { flex-wrap: nowrap; gap: 12px; } .hdr .ps-logo { display: none; } .bk { grid-template-columns: minmax(0, 1fr); gap: 14px; } .bk-semi::after, .bk-final::before, .bk-cup { display: none; } }
+
+/* ---------------------------------------------------------------- v25: scouting notes, owner's goals, the research lab, windows */
+.intel .intel-list { list-style: none; padding: 0; } .intel-list > li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: start; margin: 0; padding: 9px 0; border-top: 1px dashed var(--edge); } .intel-list > li:first-child { border-top: 0; padding-top: 2px; }
+.intel-list .act-art { grid-row: auto; align-self: start; } .intel-list ul { padding: 0; margin: 3px 0 0; list-style: none; } .intel-list ul li { margin: 0; padding: 2px 0; }
+.marks { display: grid; gap: 4px; margin-top: 5px; } .marks > span { display: flex; align-items: center; gap: 7px; } .marks svg { flex: none; }
+.numb { display: grid; grid-template-columns: auto minmax(30px, 1fr) auto; gap: 3px 9px; align-items: center; margin-top: 5px; } .numb i, .ratings i { height: 8px; background: var(--paper-2); border: 1px solid var(--edge); } .numb u, .ratings u { display: block; height: 100%; background: var(--blue); } .numb b { font-weight: 600; }
+
+.goals { container-type: inline-size; } .goalgrid { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: center; margin-bottom: 8px; } .goal-owner { text-align: center; } .goal-owner .meter { text-align: left; }
+.goals ul { list-style: none; margin: 0; padding: 0; } .goals li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 8px 0; border-top: 1px dashed var(--edge); } .goals li:first-child { border-top: 0; } .goals li b { font-size: 14px; }
+.goals .tick { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: var(--r1); font: 700 15px/1 var(--f-body); } .goals .ok .tick { background: #1d6b3a; border-color: #1d6b3a; color: #fff; }
+.far { height: 7px; margin: 5px 0 3px; background: var(--paper-2); border: 1px solid var(--edge); } .far i { display: block; height: 100%; background: var(--gold); } .ok .far i { background: var(--green); }
+
+/* the lab: a thread is drawn only where one topic leads to the next */
+.cork.tree .branch::before, .cork.tree .node::before, .cork.tree .node::after { content: none; }
+.cork.tree .blurb { margin: -4px 0 8px; padding: 0 10px; } .cork.tree .branch > .small.blurb { display: block; min-height: 2.9em; }
+.cork.tree .node { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 11px; padding: 11px 12px; margin-bottom: 20px; } .cork.tree .node > * { grid-column: 2 / 4; } .cork.tree .node .act-art { grid-area: 1 / 1 / 8 / 2; align-self: start; } .cork.tree .node .cost { position: static; grid-area: 1 / 3; } .cork.tree .node .nm { grid-area: 1 / 2; } .cork.tree .node.done .nm { grid-column: 2 / 4; } .cork.tree .node button { justify-self: start; } .cork.tree .node .nm { line-height: 1.2; margin-bottom: 3px; }
+.cork.tree .node.leads::after { content: ''; position: absolute; left: 33px; bottom: -21px; top: auto; margin: 0; width: 0; height: 20px; border: 0; border-left: 3px solid #1f1b16; }
+.cork.tree .node.done.leads::after { border-left-color: #1d6b3a; } .cork.tree .node.locked .act-art { filter: grayscale(1); opacity: .55; }
+.cork.tree .node.locked .nm { font: 400 15px/1.2 var(--f-type); } .node .needs { font-size: 12px; margin-top: 4px; color: #4b4b4b; }
+body.night:not(.hc) .cork.tree .node .needs { color: #cfd6dc; } body.night:not(.hc) .cork.tree .node.leads::after { border-left-color: #8fa3b5; }
+@media (max-width: 1100px) { .cork.tree .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 640px) { .cork.tree .grid.g4 { grid-template-columns: minmax(0, 1fr); } .cork.tree .branch > .small.blurb { min-height: 0; } }
+
+.bback-head { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 2px solid #1f1b16; } .bback-head h3 { margin: 0; border: 0; padding: 0; } body.night .bcard .act-art { background: none; box-shadow: none; }
+.ratings { display: grid; grid-template-columns: auto minmax(0, 1fr) 26px; gap: 6px 12px; align-items: center; font-size: 13px; } .ratings i { height: 11px; background: #d8c8a4; border-color: #8a7158; } .ratings u { background: #b8241b; } .ratings u.md { background: #23508e; } .ratings b { text-align: right; }
+.bback-rules { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; } .bback-rules figure { margin: 0; width: 132px; } .bback-rules svg { display: block; width: 100%; height: 58px; border: 1.5px solid #1f1b16; } .bback-rules figcaption { font-size: 12px; line-height: 1.25; margin-top: 3px; color: #1f1b16; }
+
+.winhead { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; align-items: center; margin-bottom: 12px; } .winhead h2 { margin: 0 0 2px; } .winhead p { margin: 0; } .winhead .act-art { grid-row: auto; }
+.exposter { border: 1px solid var(--edge); background: var(--card); box-shadow: var(--sh1); margin: 10px 0 14px; text-align: center; } .exposter .exmatch { border: 0; box-shadow: none; background: none; margin: 0; padding: 12px 10px 4px; } .exposter .exmatch > div { width: 150px; } .exposter > p { margin: 0; padding: 0 14px 14px; }
+.exposter .tn-sky { height: 74px; overflow: hidden; border-bottom: 2px solid var(--ink); } .exposter .tn-sky svg { width: 100%; height: 100%; display: block; }
+.exkit { position: relative; } .exkit > svg:last-child { position: absolute; right: -14px; bottom: -4px; } .exnote { margin: 10px 0 0; }
+.faxwin { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: center; } .faxwin > svg { max-width: 100%; height: auto; }
+.faxsheet { display: flex; gap: 14px; align-items: center; background: #fbfaf5; color: #1f1b16; border: 1px solid #cfcbc0; border-top: 2px dashed #a49c89; padding: 14px 16px; font: 400 15px/1.45 var(--f-type); } .faxsheet .small { font-family: var(--f-body); color: #5b5246; margin-top: 4px; } .faxsheet svg { flex: none; width: 68px; height: auto; } .faxsheet.case { background: #fdeeea; }
+.m-papers .paper-clip { background: none; border: 0; border-top: 1px solid #8d8577; box-shadow: none; padding: 9px 2px; margin: 0; }
+@container (max-width: 460px) { .goalgrid { grid-template-columns: minmax(0, 1fr); gap: 8px; } .goal-owner { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; } }
+@media (max-width: 600px) { .faxwin { grid-template-columns: minmax(0, 1fr); justify-items: center; } .faxroll { width: 100%; } .exposter .exmatch { gap: 8px; justify-content: space-between; padding-left: 4px; padding-right: 16px; } .exposter .exmatch > div { width: 112px; } .exkit > svg:first-child { width: 88px; height: 88px; } .exkit > svg:last-child { width: 38px; height: auto; right: -12px; } .exvs { font-size: 20px; } }
