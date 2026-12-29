@@ -1192,7 +1192,7 @@ body.night .decision .opts button { --ink: #1f1b16; --ink-2: #5b5246; --ink-3: #
 .gmframe.fired .gm-pic { filter: grayscale(.8); }
 .gmframe figcaption { background: linear-gradient(#e3c06a, #b8913a); color: #1f1b16; margin: 8px auto 0; padding: 4px 6px; max-width: 150px; border-radius: var(--r1); }
 .gm-team { font: 700 13px var(--f-head); }
-.gmhall.vacant { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px 8px; }
+.gmhall.vacant { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px 8px; }
 .gmhall.vacant .gmframe { opacity: .86; }
 .faxidle { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 8px 4px; }
 .faxidle .pen { font-size: 19px; max-width: 260px; margin: 0; }
