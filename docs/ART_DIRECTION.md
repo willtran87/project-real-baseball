@@ -119,6 +119,14 @@ Headline size climbs with severity (`sev1`–`sev3`). Newsprint wears through th
 - **Card photos** (`ART.cardPhoto`): plain grey means unsigned.
 - **Charts** are HTML, not SVG, so their labels keep their size on a phone. Red `#c2281d` is always malice, blue `#2b6cb0` is always everything else, and grey is the past or nothing. Every mark has a `data-tip`, and the game log table holds every number.
 
+## The view from above, and things on shelves (v21)
+
+- **The Manager view's ballpark** (`ART.ballpark` in js/art3.js) is drawn once per game. The bases sit exactly where `FX.field` runs its runners (home 120,172, first 175,120, second 120,65, third 65,120), and tools/live.js measures runners against those points: move one, move all three.
+- **Players from above** (`ART.topman`) face `deg`, where 0 is right. Runners always face the next base. The fielding side, the batting side and the home crowd take their colors from `--fieldc`, `--batc` and `--homec`.
+- **Trophies** (`ART.award`) stand on y 82 of a 100 × 116 sheet, on a shared plinth. The same drawing is the unlit outline, so shapes have to read without color. A new achievement needs one.
+- **Office actions, daily opportunities and legacy perks** (`ART.actionArt`) are one 48 × 48 object each, ink outline and flat color. They sit on a scrap of paper at night. A new one needs a picture.
+- **Paper stays paper at night:** contracts, draft cards and the calendar carry the day inks with them, like the newspaper does.
+
 ## Art packs and print (v13)
 
 - **Art packs** (`art/pack.json`) can replace portraits, newspaper photos and crests. Supplied art should follow the rules above: two-tone ink on paper, the portrait card shape (6:7), the photo shape (8:5).
